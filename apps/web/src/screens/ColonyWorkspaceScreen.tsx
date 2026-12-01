@@ -1,0 +1,780 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  APP_LICENSE,
+  APP_NAME,
+  ROOM_TERM,
+  SOURCE_REPO_URL,
+  type AgentScope,
+} from "@sporeboard/shared";
+import {
+  clearLocalBoardCache,
+  COLONY_CURSOR_COLORS,
+  estimateLocalCacheBytes,
+  type ThemeMode,
+} from "@sporeboard/board";
+import {
+  apiClient,
+  type AgentTokenDTO,
+  type BoardDTO,
+  type ColonyDTO,
+} from "../lib/api.js";
+import type { StoredSession } from "../lib/storage.js";
+import { BoardSkeletonGrid, EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
+
+type WorkspaceTab = "boards" | "trash" | "members" | "agents" | "settings";
+
+export interface ColonyWorkspaceScreenProps {
+  session: StoredSession;
+  theme: ThemeMode;
+  reduceMotion: boolean;
+  onToggleTheme: () => void;
+  onToggleReduceMotion: () => void;
+  onOpenBoard: (board: BoardDTO) => void;
+  onLogout: () => void;
+  onNotify: (text: string) => void;
+}
+
+export function ColonyWorkspaceScreen({
+  session,
+  theme,
+  reduceMotion,
+  onToggleTheme,
+  onToggleReduceMotion,
+  onOpenBoard,
+  onLogout,
+  onNotify,
+}: ColonyWorkspaceScreenProps) {
+  const [tab, setTab] = useState<WorkspaceTab>("boards");
+  const [loading, setLoading] = useState(true);
+  const [offlineErr, setOfflineErr] = useState("");
+  const [colony, setColony] = useState<ColonyDTO | null>(null);
+  const [activeBoards, setActiveBoards] = useState<BoardDTO[]>([]);
+  const [trashedBoards, setTrashedBoards] = useState<BoardDTO[]>([]);
+  const [agents, setAgents] = useState<AgentTokenDTO[]>([]);
+
+  const [newBoardTitle, setNewBoardTitle] = useState("");
+  const [creatingBoard, setCreatingBoard] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<BoardDTO | null>(null);
+  const [confirmTitle, setConfirmTitle] = useState("");
+
+  // State form buat token agent
+  const [agentName, setAgentName] = useState("");
+  const [agentScope, setAgentScope] = useState<AgentScope>("write");
+  const [agentColor, setAgentColor] = useState<string>("#1D4ED8");
+  const [freshAgentToken, setFreshAgentToken] = useState<string>("");
+
+  const [cacheUsage, setCacheUsage] = useState<number>(0);
+
+  const isOwner = session.role === "owner";
+
+  const refreshData = useCallback(async () => {
+    setLoading(true);
+    setOfflineErr("");
+    try {
+      const [colRes, brdRes] = await Promise.all([
+        apiClient.getColony(session.serverUrl, session.token, session.colonyId),
+        apiClient.listBoards(session.serverUrl, session.token, session.colonyId),
+      ]);
+      setColony(colRes);
+      setActiveBoards(brdRes.active);
+      setTrashedBoards(brdRes.trashed);
+
+      try {
+        const agRes = await apiClient.listAgents(session.serverUrl, session.token, session.colonyId);
+        setAgents(agRes.agents ?? []);
+      } catch {
+        setAgents([]);
+      }
+    } catch (err) {
+      setOfflineErr(
+        err instanceof Error
+          ? err.message
+          : "Tidak dapat menghubungi server. Kamu tetap bisa membuka papan yang tersimpan lokal.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [session.serverUrl, session.token, session.colonyId]);
+
+  useEffect(() => {
+    void refreshData();
+  }, [refreshData]);
+
+  useEffect(() => {
+    if (tab === "settings") {
+      void estimateLocalCacheBytes().then((est) => setCacheUsage(est.usageBytes));
+    }
+  }, [tab]);
+
+  const handleCreateBoard = async (e: FormEvent) => {
+    e.preventDefault();
+    const title = newBoardTitle.trim() || "Papan Baru";
+    setCreatingBoard(true);
+    try {
+      const created = await apiClient.createBoard(session.serverUrl, session.token, session.colonyId, title);
+      setNewBoardTitle("");
+      setActiveBoards((prev) => [created, ...prev]);
+      onNotify(`Papan "${created.title}" dibuat.`);
+      onOpenBoard(created);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal membuat papan.");
+    } finally {
+      setCreatingBoard(false);
+    }
+  };
+
+  const handleTrashBoard = async (board: BoardDTO) => {
+    try {
+      await apiClient.trashBoard(session.serverUrl, session.token, board.id);
+      onNotify(`"${board.title}" dipindahkan ke Sampah.`);
+      await refreshData();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal memindahkan papan.");
+    }
+  };
+
+  const handleRestoreBoard = async (board: BoardDTO) => {
+    try {
+      await apiClient.restoreBoard(session.serverUrl, session.token, board.id);
+      onNotify(`"${board.title}" dipulihkan.`);
+      await refreshData();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal memulihkan papan.");
+    }
+  };
+
+  const handlePermanentDelete = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    try {
+      await apiClient.deleteBoardPermanent(session.serverUrl, session.token, deleteTarget.id, confirmTitle);
+      await clearLocalBoardCache(deleteTarget.id);
+      onNotify(`"${deleteTarget.title}" dihapus permanen.`);
+      setDeleteTarget(null);
+      setConfirmTitle("");
+      await refreshData();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal menghapus permanen.");
+    }
+  };
+
+  const handleRotateInvite = async () => {
+    try {
+      const res = await apiClient.rotateInvite(session.serverUrl, session.token, session.colonyId);
+      setColony((prev) => (prev ? { ...prev, inviteCode: res.inviteCode, inviteUrl: res.inviteUrl } : prev));
+      onNotify(`Kode undangan diperbarui menjadi ${res.inviteCode}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal merotasi kode undangan.");
+    }
+  };
+
+  const handleKick = async (userId: string, username: string) => {
+    try {
+      const res = await apiClient.kickMember(session.serverUrl, session.token, session.colonyId, userId);
+      onNotify(`${username} dikeluarkan. Kode undangan diganti ke ${res.newInviteCode}.`);
+      await refreshData();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal mengeluarkan anggota.");
+    }
+  };
+
+  const handleDeleteColony = async () => {
+    if (!window.confirm(`Hapus permanen ${ROOM_TERM.toLowerCase()} "${colony?.name}" beserta seluruh papannya?`)) {
+      return;
+    }
+    try {
+      await apiClient.deleteColony(session.serverUrl, session.token, session.colonyId);
+      onNotify(`${ROOM_TERM} dihapus.`);
+      onLogout();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal menghapus koloni.");
+    }
+  };
+
+  const handleToggleMcp = async () => {
+    if (!colony) return;
+    const next = !colony.mcpEnabled;
+    try {
+      const res = await apiClient.setMcpEnabled(session.serverUrl, session.token, session.colonyId, next);
+      setColony({ ...colony, mcpEnabled: res.mcpEnabled });
+      onNotify(res.mcpEnabled ? "Akses AI Agent diaktifkan untuk koloni ini." : "Akses AI Agent dimatikan.");
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal mengubah izin AI Agent.");
+    }
+  };
+
+  const handleCreateAgent = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = agentName.trim();
+    if (!clean) return;
+    try {
+      const res = await apiClient.createAgent(session.serverUrl, session.token, session.colonyId, {
+        agentName: clean,
+        color: agentColor,
+        scope: agentScope,
+      });
+      setFreshAgentToken(res.token);
+      setAgentName("");
+      setAgents((prev) => [res.agent, ...prev]);
+      onNotify(`Token untuk agent "${res.agent.agentName}" siap disalin.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal membuat token agent.");
+    }
+  };
+
+  const handleRevokeAgent = async (agentId: string) => {
+    try {
+      await apiClient.revokeAgent(session.serverUrl, session.token, agentId);
+      setAgents((prev) => prev.filter((a) => a.agentId !== agentId));
+      onNotify("Token agent dicabut.");
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal mencabut token agent.");
+    }
+  };
+
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onNotify(`${label} disalin.`);
+    } catch {
+      onNotify(`Gagal menyalin otomatis. Salin manual: ${text}`);
+    }
+  };
+
+  const mcpEndpoint = `${session.serverUrl.replace(/\/+$/, "")}/mcp`;
+  const vscodeMcpJson = JSON.stringify(
+    {
+      servers: {
+        sporeboard: {
+          type: "http",
+          url: mcpEndpoint,
+          headers: { Authorization: `Bearer ${freshAgentToken || "<AGENT_TOKEN>"}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
+
+  const antigravityMcpJson = JSON.stringify(
+    {
+      mcpServers: {
+        sporeboard: {
+          serverUrl: mcpEndpoint,
+          headers: { Authorization: `Bearer ${freshAgentToken || "<AGENT_TOKEN>"}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
+
+  return (
+    <div className="workspace-layout">
+      <aside className="workspace-sidebar">
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span className="wordmark">{APP_NAME}</span>
+            <button type="button" className="btn-secondary" onClick={onToggleTheme} style={{ minHeight: 32, padding: "0 10px" }}>
+              {theme === "light" ? "Gelap" : "Terang"}
+            </button>
+          </div>
+          <div style={{ marginTop: 6, fontSize: 13, fontWeight: 600 }}>
+            {colony?.name || session.colonyName}
+          </div>
+          <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+            {session.username} ({isOwner ? "Pemilik" : "Anggota"})
+          </div>
+
+          <nav className="sidebar-nav" aria-label="Navigasi koloni">
+            <button type="button" className={`sidebar-nav-btn ${tab === "boards" ? "is-active" : ""}`} onClick={() => setTab("boards")}>
+              <span>Papan</span>
+              <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{activeBoards.length}</span>
+            </button>
+            <button type="button" className={`sidebar-nav-btn ${tab === "trash" ? "is-active" : ""}`} onClick={() => setTab("trash")}>
+              <span>Sampah</span>
+              <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{trashedBoards.length}</span>
+            </button>
+            <button type="button" className={`sidebar-nav-btn ${tab === "members" ? "is-active" : ""}`} onClick={() => setTab("members")}>
+              <span>Anggota</span>
+              <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{colony?.members?.length ?? 0}</span>
+            </button>
+            <button type="button" className={`sidebar-nav-btn ${tab === "agents" ? "is-active" : ""}`} onClick={() => setTab("agents")}>
+              <span>AI Agent</span>
+              <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{agents.length}</span>
+            </button>
+            <button type="button" className={`sidebar-nav-btn ${tab === "settings" ? "is-active" : ""}`} onClick={() => setTab("settings")}>
+              <span>Pengaturan</span>
+            </button>
+          </nav>
+        </div>
+
+        <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 8 }}>
+          {colony && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => void copyText(colony.inviteCode, "Kode undangan")}
+              title="Salin kode undangan koloni"
+            >
+              Kode: <span className="mono-code">{colony.inviteCode}</span>
+            </button>
+          )}
+          <button type="button" className="btn-secondary" onClick={onLogout}>
+            Keluar perangkat ini
+          </button>
+        </div>
+      </aside>
+
+      <main className="workspace-main">
+        {offlineErr && (
+          <div style={{ marginBottom: 16 }}>
+            <OfflineBanner message={offlineErr} onRetry={() => void refreshData()} />
+          </div>
+        )}
+
+        {tab === "boards" && (
+          <section>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Papan aktif</h1>
+              <form onSubmit={handleCreateBoard} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <input
+                  type="text"
+                  className="input-field"
+                  style={{ width: 220 }}
+                  value={newBoardTitle}
+                  onChange={(e) => setNewBoardTitle(e.target.value)}
+                  placeholder="Judul papan baru..."
+                  aria-label="Judul papan baru"
+                />
+                <button type="submit" className="btn-primary" disabled={creatingBoard}>
+                  {creatingBoard ? "Membuat..." : "Papan baru"}
+                </button>
+              </form>
+            </div>
+
+            {loading ? (
+              <BoardSkeletonGrid />
+            ) : activeBoards.length === 0 ? (
+              <EmptyStateBox
+                title="Belum ada papan"
+                description="Buat papan pertama untuk mulai menyusun catatan, panah hifa, dan diskusi tim."
+                actionLabel="Buat papan pertama"
+                onAction={() => {
+                  setNewBoardTitle("Papan Utama");
+                }}
+              />
+            ) : (
+              <div className="boards-grid">
+                {activeBoards.map((board) => (
+                  <article key={board.id} className="board-card">
+                    <div>
+                      <h2 style={{ margin: "0 0 6px 0", fontSize: 15, fontWeight: 700 }}>{board.title}</h2>
+                      <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                        Diperbarui {new Date(board.updatedAt).toLocaleString("id-ID")}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+                      <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={() => onOpenBoard(board)}>
+                        Buka kanvas
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => void handleTrashBoard(board)}
+                        title="Pindahkan ke Sampah"
+                      >
+                        Sampah
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "trash" && (
+          <section>
+            <h1 style={{ margin: "0 0 8px 0", fontSize: 20, fontWeight: 700 }}>Sampah papan</h1>
+            <p style={{ margin: "0 0 18px 0", fontSize: 13, color: "var(--sb-text-secondary)" }}>
+              Pembuat papan atau pemilik koloni dapat memulihkan papan. Penghapusan permanen hanya dapat dilakukan oleh pembuat papan.
+            </p>
+            {trashedBoards.length === 0 ? (
+              <EmptyStateBox title="Sampah kosong" description="Tidak ada papan yang dihapus sementara." />
+            ) : (
+              <div>
+                {trashedBoards.map((board) => {
+                  const canRestore = isOwner || board.creatorUserId === session.userId;
+                  const canPermanentDelete = board.creatorUserId === session.userId;
+                  return (
+                    <div key={board.id} className="hairline-row">
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{board.title}</div>
+                        <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                          Dipindahkan ke sampah pada {board.trashedAt ? new Date(board.trashedAt).toLocaleString("id-ID") : "-"}
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        {canRestore && (
+                          <button type="button" className="btn-secondary" onClick={() => void handleRestoreBoard(board)}>
+                            Pulihkan
+                          </button>
+                        )}
+                        {canPermanentDelete && (
+                          <button
+                            type="button"
+                            className="btn-danger"
+                            onClick={() => {
+                              setDeleteTarget(board);
+                              setConfirmTitle("");
+                            }}
+                          >
+                            Hapus permanen
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "members" && (
+          <section>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Anggota {ROOM_TERM.toLowerCase()}</h1>
+              {colony && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" className="btn-secondary" onClick={() => void copyText(colony.inviteUrl, "Tautan undangan")}>
+                    Salin tautan undangan
+                  </button>
+                  {isOwner && (
+                    <button type="button" className="btn-secondary" onClick={() => void handleRotateInvite()}>
+                      Rotasi kode undangan
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {colony && (
+              <div
+                style={{
+                  marginTop: 14,
+                  marginBottom: 18,
+                  padding: 14,
+                  borderRadius: 12,
+                  background: "var(--sb-bg-surface)",
+                  border: "1px solid var(--sb-border-hairline)",
+                  fontSize: 13,
+                }}
+              >
+                <div>
+                  Kode undangan aktif: <strong className="mono-code">{colony.inviteCode}</strong>
+                </div>
+                <div style={{ color: "var(--sb-text-muted)", marginTop: 4, wordBreak: "break-all" }}>
+                  Tautan / payload QR: <span className="mono-code">{colony.inviteUrl}</span>
+                </div>
+              </div>
+            )}
+
+            <div>
+              {(colony?.members ?? []).map((m) => (
+                <div key={m.userId} className="hairline-row">
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className="sb-status-dot" style={{ width: 10, height: 10, background: m.color }} />
+                    <div>
+                      <div style={{ fontWeight: 600 }}>
+                        {m.username} {m.userId === session.userId ? "(kamu)" : ""}
+                      </div>
+                      <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                        {m.role === "owner" ? "Pemilik" : "Anggota"} · {m.online ? "Sedang online" : "Offline"}
+                      </div>
+                    </div>
+                  </div>
+                  {isOwner && m.userId !== session.userId && (
+                    <button type="button" className="btn-danger" onClick={() => void handleKick(m.userId, m.username)}>
+                      Keluarkan
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tab === "agents" && (
+          <section style={{ maxWidth: 760 }}>
+            <h1 style={{ margin: "0 0 8px 0", fontSize: 20, fontWeight: 700 }}>AI Agent dan Koneksi IDE</h1>
+            <p style={{ margin: "0 0 16px 0", fontSize: 13, color: "var(--sb-text-secondary)" }}>
+              Saat akses AI Agent dinyalakan, isi papan yang dibaca oleh agent akan dikirim ke penyedia model AI yang kamu gunakan di IDE.
+            </p>
+
+            <div className="hairline-row">
+              <div>
+                <div style={{ fontWeight: 600 }}>Izinkan akses AI Agent di {ROOM_TERM.toLowerCase()} ini</div>
+                <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                  {colony?.mcpEnabled ? "Aktif: agent dengan token valid dapat terhubung." : "Nonaktif secara default demi privasi."}
+                </div>
+              </div>
+              {isOwner ? (
+                <button type="button" className={colony?.mcpEnabled ? "btn-primary" : "btn-secondary"} onClick={() => void handleToggleMcp()}>
+                  {colony?.mcpEnabled ? "Matikan akses agent" : "Nyalakan akses agent"}
+                </button>
+              ) : (
+                <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>Diatur pemilik koloni</span>
+              )}
+            </div>
+
+            <form onSubmit={handleCreateAgent} style={{ marginTop: 20, display: "grid", gap: 12, maxWidth: 480 }}>
+              <div style={{ fontWeight: 600 }}>Buat token AI Agent baru</div>
+              <input
+                type="text"
+                className="input-field"
+                value={agentName}
+                onChange={(e) => setAgentName(e.target.value)}
+                placeholder={`Misal: Agent-${session.username}`}
+                required
+              />
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <select
+                  className="input-field"
+                  style={{ flex: 1 }}
+                  value={agentScope}
+                  onChange={(e) => setAgentScope(e.target.value as AgentScope)}
+                  aria-label="Hak akses agent"
+                >
+                  <option value="write">Baca dan tulis (write)</option>
+                  <option value="read">Hanya baca (read)</option>
+                </select>
+                <select
+                  className="input-field"
+                  style={{ flex: 1 }}
+                  value={agentColor}
+                  onChange={(e) => setAgentColor(e.target.value)}
+                  aria-label="Warna cincin agent"
+                >
+                  {COLONY_CURSOR_COLORS.map((c) => (
+                    <option key={c.hex} value={c.hex}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit" className="btn-primary">
+                  Buat token
+                </button>
+              </div>
+            </form>
+
+            {freshAgentToken && (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 14,
+                  borderRadius: 12,
+                  background: "var(--sb-status-agent-bg)",
+                  color: "var(--sb-status-agent)",
+                  fontSize: 13,
+                }}
+              >
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>Simpan token agent sekarang (hanya ditampilkan sekali):</div>
+                <div className="mono-code" style={{ wordBreak: "break-all", marginBottom: 10 }}>
+                  {freshAgentToken}
+                </div>
+                <button type="button" className="btn-secondary" onClick={() => void copyText(freshAgentToken, "Token agent")}>
+                  Salin token
+                </button>
+              </div>
+            )}
+
+            <div style={{ marginTop: 22 }}>
+              <h2 style={{ fontSize: 15, margin: "0 0 8px 0" }}>Daftar agent terdaftar</h2>
+              {agents.length === 0 ? (
+                <div style={{ fontSize: 13, color: "var(--sb-text-muted)" }}>Belum ada token agent aktif.</div>
+              ) : (
+                agents.map((ag) => (
+                  <div key={ag.agentId} className="hairline-row">
+                    <div>
+                      <div style={{ fontWeight: 600 }}>
+                        {ag.agentName} <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>({ag.scope})</span>
+                      </div>
+                      <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                        Milik {ag.ownerName}
+                      </div>
+                    </div>
+                    {(isOwner || ag.ownerUserId === session.userId) && (
+                      <button type="button" className="btn-danger" onClick={() => void handleRevokeAgent(ag.agentId)}>
+                        Cabut token
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{ marginTop: 24, display: "grid", gap: 14 }}>
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <strong style={{ fontSize: 13 }}>Konfigurasi VS Code (.vscode/mcp.json)</strong>
+                  <button type="button" className="btn-secondary" onClick={() => void copyText(vscodeMcpJson, "Konfigurasi VS Code")}>
+                    Salin JSON
+                  </button>
+                </div>
+                <pre
+                  className="mono-code"
+                  style={{
+                    margin: 0,
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "var(--sb-bg-inset)",
+                    border: "1px solid var(--sb-border-hairline)",
+                    fontSize: 12,
+                    overflowX: "auto",
+                  }}
+                >
+                  {vscodeMcpJson}
+                </pre>
+              </div>
+
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <strong style={{ fontSize: 13 }}>Konfigurasi Antigravity IDE (.agents/mcp_config.json)</strong>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => void copyText(antigravityMcpJson, "Konfigurasi Antigravity IDE")}
+                  >
+                    Salin JSON
+                  </button>
+                </div>
+                <pre
+                  className="mono-code"
+                  style={{
+                    margin: 0,
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "var(--sb-bg-inset)",
+                    border: "1px solid var(--sb-border-hairline)",
+                    fontSize: 12,
+                    overflowX: "auto",
+                  }}
+                >
+                  {antigravityMcpJson}
+                </pre>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {tab === "settings" && (
+          <section style={{ maxWidth: 640 }}>
+            <h1 style={{ margin: "0 0 12px 0", fontSize: 20, fontWeight: 700 }}>Pengaturan perangkat & Tentang</h1>
+
+            <div className="hairline-row">
+              <div>
+                <div style={{ fontWeight: 600 }}>Mode tampilan</div>
+                <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                  Ganti antara Quiet Stone Paper (terang) dan Quiet Graphite Studio (gelap).
+                </div>
+              </div>
+              <button type="button" className="btn-secondary" onClick={onToggleTheme}>
+                {theme === "light" ? "Ubah ke gelap" : "Ubah ke terang"}
+              </button>
+            </div>
+
+            <div className="hairline-row">
+              <div>
+                <div style={{ fontWeight: 600 }}>Matikan animasi</div>
+                <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                  Disarankan untuk perangkat mobile kelas hemat agar kanvas tetap responsif.
+                </div>
+              </div>
+              <button type="button" className={reduceMotion ? "btn-primary" : "btn-secondary"} onClick={onToggleReduceMotion}>
+                {reduceMotion ? "Animasi dimatikan" : "Animasi aktif"}
+              </button>
+            </div>
+
+            <div className="hairline-row">
+              <div>
+                <div style={{ fontWeight: 600 }}>Penyimpanan cache offline lokal</div>
+                <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                  Perkiraan pemakaian penyimpanan: {(cacheUsage / (1024 * 1024)).toFixed(2)} MB
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={async () => {
+                  for (const b of [...activeBoards, ...trashedBoards]) {
+                    await clearLocalBoardCache(b.id);
+                  }
+                  const est = await estimateLocalCacheBytes();
+                  setCacheUsage(est.usageBytes);
+                  onNotify("Cache lokal seluruh papan telah dibersihkan.");
+                }}
+              >
+                Hapus Cache Lokal
+              </button>
+            </div>
+
+            <div className="hairline-row">
+              <div>
+                <div style={{ fontWeight: 600 }}>Tentang {APP_NAME}</div>
+                <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                  Perangkat lunak terbuka berlisensi {APP_LICENSE}. Kode sumber tersedia di repositori resmi.
+                </div>
+              </div>
+              <a href={SOURCE_REPO_URL} target="_blank" rel="noreferrer" className="btn-secondary" style={{ textDecoration: "none" }}>
+                Kode Sumber ({APP_LICENSE})
+              </a>
+            </div>
+
+            {isOwner && (
+              <div style={{ marginTop: 28 }}>
+                <button type="button" className="btn-danger" onClick={() => void handleDeleteColony()}>
+                  Hapus permanen {ROOM_TERM.toLowerCase()} ini
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      {deleteTarget && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Konfirmasi hapus permanen papan">
+          <form className="modal-sheet" onSubmit={handlePermanentDelete}>
+            <h2 style={{ margin: "0 0 8px 0", fontSize: 17 }}>Hapus papan secara permanen?</h2>
+            <p style={{ margin: "0 0 14px 0", fontSize: 13, color: "var(--sb-text-secondary)" }}>
+              Tindakan ini tidak dapat dibatalkan dan akan menghapus seluruh salinan lokal di perangkat anggota. Ketik ulang nama papan{" "}
+              <strong>{deleteTarget.title}</strong> untuk konfirmasi.
+            </p>
+            <input
+              type="text"
+              className="input-field"
+              value={confirmTitle}
+              onChange={(e) => setConfirmTitle(e.target.value)}
+              placeholder={deleteTarget.title}
+              autoFocus
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+              <button type="button" className="btn-secondary" onClick={() => setDeleteTarget(null)}>
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="btn-danger"
+                disabled={confirmTitle.trim() !== deleteTarget.title.trim()}
+              >
+                Hapus permanen
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

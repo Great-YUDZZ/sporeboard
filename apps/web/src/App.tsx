@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useState } from "react";
+import { APP_NAME } from "@sporeboard/shared";
+import type { ThemeMode } from "@sporeboard/board";
+import { apiClient, type BoardDTO } from "./lib/api.js";
+import {
+  clearStoredSession,
+  loadReduceMotion,
+  loadStoredSession,
+  loadThemeMode,
+  saveReduceMotion,
+  saveStoredSession,
+  saveThemeMode,
+  type StoredSession,
+} from "./lib/storage.js";
+import { AppErrorBoundary, ToastStack, type ToastMessage } from "./components/BoundaryStates.js";
+import { JoinColonyScreen } from "./screens/JoinColonyScreen.js";
+import { ColonyWorkspaceScreen } from "./screens/ColonyWorkspaceScreen.js";
+import { BoardRoomScreen } from "./screens/BoardRoomScreen.js";
+
+export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => loadThemeMode());
+  const [reduceMotion, setReduceMotion] = useState<boolean>(() => loadReduceMotion());
+  const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
+  const [activeBoard, setActiveBoard] = useState<BoardDTO | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const isBenchmarkMode =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("benchmark") === "300";
+
+  useEffect(() => {
+    document.title = APP_NAME;
+    saveThemeMode(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    saveReduceMotion(reduceMotion);
+  }, [reduceMotion]);
+
+  const notify = useCallback((text: string) => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, text }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  }, []);
+
+  // Saat sesi tersimpan dibuka ulang, verifikasi diam-diam tanpa meminta ulang kode undangan.
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    void apiClient
+      .joinColony(
+        session.serverUrl,
+        { username: session.username, color: session.color },
+        session.token,
+      )
+      .then((res) => {
+        if (cancelled) return;
+        const refreshed: StoredSession = {
+          ...session,
+          role: res.user.role,
+          username: res.user.username,
+          color: res.user.color,
+          colonyName: res.colony.name,
+        };
+        saveStoredSession(refreshed);
+        setSession(refreshed);
+      })
+      .catch(() => {
+        // Jika offline, pertahankan sesi lokal agar papan IndexedDB tetap dapat dibuka.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "light" ? "dark" : "light"));
+  }, []);
+
+  const toggleReduceMotion = useCallback(() => {
+    setReduceMotion((prev) => !prev);
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    clearStoredSession();
+    setActiveBoard(null);
+    setSession(null);
+  }, []);
+
+  const handleAuthenticated = useCallback(
+    async (newSession: StoredSession, initialBoardId?: string) => {
+      saveStoredSession(newSession);
+      setSession(newSession);
+      if (initialBoardId) {
+        try {
+          const list = await apiClient.listBoards(newSession.serverUrl, newSession.token, newSession.colonyId);
+          const found = list.active.find((b) => b.id === initialBoardId);
+          if (found) setActiveBoard(found);
+        } catch {
+          // Tetap di daftar papan jika fetch awal gagal.
+        }
+      }
+    },
+    [],
+  );
+
+  if (isBenchmarkMode) {
+    const benchSession: StoredSession = session ?? {
+      serverUrl: "http://localhost:8080",
+      token: "bench",
+      userId: "bench_usr",
+      role: "owner",
+      username: "Benchmark",
+      color: "#26684E",
+      colonyId: "bench_col",
+      colonyName: "Benchmark",
+    };
+    const benchBoard: BoardDTO = {
+      id: "benchmark-300",
+      colonyId: benchSession.colonyId,
+      title: "Benchmark 300 Item",
+      creatorUserId: benchSession.userId,
+      status: "active",
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    return (
+      <AppErrorBoundary>
+        <div className={`app-root ${reduceMotion ? "sb-no-motion" : ""}`}>
+          <BoardRoomScreen
+            session={benchSession}
+            board={benchBoard}
+            theme={theme}
+            reduceMotion={reduceMotion}
+            benchmarkMode
+            onToggleTheme={toggleTheme}
+            onToggleReduceMotion={toggleReduceMotion}
+            onBack={() => {
+              window.location.search = "";
+            }}
+            onRevoked={handleLogout}
+            onNotify={notify}
+          />
+          <ToastStack toasts={toasts} />
+        </div>
+      </AppErrorBoundary>
+    );
+  }
+
+  return (
+    <AppErrorBoundary>
+      <div className={`app-root ${reduceMotion ? "sb-no-motion" : ""}`}>
+        {!session ? (
+          <JoinColonyScreen
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onAuthenticated={(s, bid) => void handleAuthenticated(s, bid)}
+            onNotify={notify}
+          />
+        ) : activeBoard ? (
+          <BoardRoomScreen
+            session={session}
+            board={activeBoard}
+            theme={theme}
+            reduceMotion={reduceMotion}
+            onToggleTheme={toggleTheme}
+            onToggleReduceMotion={toggleReduceMotion}
+            onBack={() => setActiveBoard(null)}
+            onRevoked={handleLogout}
+            onNotify={notify}
+          />
+        ) : (
+          <ColonyWorkspaceScreen
+            session={session}
+            theme={theme}
+            reduceMotion={reduceMotion}
+            onToggleTheme={toggleTheme}
+            onToggleReduceMotion={toggleReduceMotion}
+            onOpenBoard={(b) => setActiveBoard(b)}
+            onLogout={handleLogout}
+            onNotify={notify}
+          />
+        )}
+        <ToastStack toasts={toasts} />
+      </div>
+    </AppErrorBoundary>
+  );
+}
