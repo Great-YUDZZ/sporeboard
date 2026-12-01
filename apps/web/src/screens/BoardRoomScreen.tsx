@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   BoardSyncProvider,
+  classifyMediaItemType,
+  DeletedItemsPanel,
+  fileItemKind,
+  imageItemKind,
   ItemKindRegistry,
   noteItemKind,
   populateBenchmarkBoard,
   SporeBoardDoc,
   SporeCanvas,
   SporeCursors,
+  uploadFileInChunks,
   usePresence,
+  videoItemKind,
   type BoardSyncStatus,
   type ThemeMode,
 } from "@sporeboard/board";
@@ -31,6 +37,9 @@ export interface BoardRoomScreenProps {
 export function buildBoardRegistry(): ItemKindRegistry {
   const reg = new ItemKindRegistry();
   reg.register(noteItemKind);
+  reg.register(imageItemKind);
+  reg.register(videoItemKind);
+  reg.register(fileItemKind);
   return reg;
 }
 
@@ -51,8 +60,11 @@ export function BoardRoomScreen({
   const [provider, setProvider] = useState<BoardSyncProvider | null>(null);
   const [syncStatus, setSyncStatus] = useState<BoardSyncStatus>(benchmarkMode ? "connected" : "connecting");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<"discussion" | "deleted">("discussion");
   const [selectedCommentItem, setSelectedCommentItem] = useState<string | null>(null);
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ url: string; title: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const author = useMemo(
     () => ({
@@ -64,7 +76,6 @@ export function BoardRoomScreen({
     [session.userId, session.username, session.color],
   );
 
-  // Pasang mode benchmark 300 item atau sinkronisasi WebSocket + IndexedDB nyata.
   useEffect(() => {
     if (benchmarkMode) {
       const stats = populateBenchmarkBoard(boardDoc.doc, 300, 150);
@@ -109,6 +120,64 @@ export function BoardRoomScreen({
     boardDoc.insertItemMap(id, map);
   }, [registry, author, boardDoc]);
 
+  const handleFileSelected = useCallback(
+    async (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+
+      const mediaKind = classifyMediaItemType(file);
+      const { id, map } = registry.createItemYMap(
+        mediaKind,
+        { x: 260 + Math.random() * 80, y: 160 + Math.random() * 80 },
+        author,
+        {
+          fileName: file.name,
+          fileSize: file.size,
+          fileMime: file.type || "application/octet-stream",
+          uploadStatus: "uploading",
+          uploadProgress: 0,
+        },
+      );
+      boardDoc.insertItemMap(id, map);
+
+      try {
+        const result = await uploadFileInChunks({
+          serverUrl: session.serverUrl,
+          token: session.token,
+          boardId: board.id,
+          file,
+          onProgress: (p) => {
+            boardDoc.updateItemField(id, "uploadProgress", p.percent);
+          },
+        });
+        boardDoc.transactLocal(() => {
+          const target = boardDoc.items.get(id);
+          if (!target) return;
+          target.set("fileHash", result.sha256);
+          target.set("fileName", result.name);
+          target.set("fileSize", result.sizeBytes);
+          target.set("fileMime", result.mime);
+          target.set("uploadStatus", "ready");
+          target.set("uploadProgress", 100);
+        });
+        onNotify(`"${result.name}" selesai diunggah.`);
+      } catch (err) {
+        boardDoc.updateItemField(id, "uploadStatus", "unavailable");
+        onNotify(err instanceof Error ? err.message : "Unggahan gagal atau perangkat offline.");
+      }
+    },
+    [registry, author, boardDoc, session.serverUrl, session.token, board.id, onNotify],
+  );
+
+  const resolveFileUrl = useCallback(
+    (hash: string) => {
+      const base = session.serverUrl.replace(/\/+$/, "");
+      return `${base}/api/files/${encodeURIComponent(hash)}?token=${encodeURIComponent(session.token)}`;
+    },
+    [session.serverUrl, session.token],
+  );
+
   const statusText: Record<BoardSyncStatus, string> = {
     connecting: "Menyambungkan...",
     syncing: "Menyinkronkan...",
@@ -120,6 +189,14 @@ export function BoardRoomScreen({
 
   return (
     <div className="board-room">
+      <input
+        ref={fileInputRef}
+        type="file"
+        style={{ display: "none" }}
+        onChange={(e) => void handleFileSelected(e)}
+        aria-label="Pilih media atau berkas untuk diunggah"
+      />
+
       <div style={{ flex: 1, position: "relative", minWidth: 0 }}>
         <header className="board-topbar">
           <div className="board-topbar-pill">
@@ -157,7 +234,6 @@ export function BoardRoomScreen({
               className="btn-secondary"
               style={{ minHeight: 32, padding: "0 10px" }}
               onClick={onToggleReduceMotion}
-              title="Matikan animasi untuk performa lebih ringan"
             >
               {reduceMotion ? "Animasi mati" : "Animasi aktif"}
             </button>
@@ -199,15 +275,19 @@ export function BoardRoomScreen({
           onSetEditingItem={setEditingItem}
           onOpenComments={(itemId) => {
             setSelectedCommentItem(itemId);
+            setDrawerTab("discussion");
             setDrawerOpen(true);
           }}
+          onTriggerUpload={() => fileInputRef.current?.click()}
+          onOpenLightbox={(url, title) => setLightbox({ url, title })}
+          resolveFileUrl={resolveFileUrl}
           renderOverlay={(rf) => <SporeCursors peers={remotePeers} rfInstance={rf} />}
           emptyState={
             <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: 5 }}>
               <div style={{ pointerEvents: "auto" }}>
                 <EmptyStateBox
                   title="Papan masih kosong"
-                  description="Tambahkan catatan pertama untuk mulai berkolaborasi atau tarik panah hifa antar ide."
+                  description="Tambahkan catatan pertama atau unggah media untuk mulai berkolaborasi."
                   actionLabel="Buat catatan pertama"
                   onAction={handleCreateFirstNote}
                 />
@@ -219,29 +299,84 @@ export function BoardRoomScreen({
 
       {drawerOpen && (
         <aside className="board-drawer" aria-label="Panel informasi papan">
-          <div style={{ padding: "14px 16px", borderBottom: "1px solid var(--sb-border-hairline)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <strong style={{ fontSize: 14 }}>Diskusi & Pemulihan</strong>
+          <div style={{ padding: "12px 14px", borderBottom: "1px solid var(--sb-border-hairline)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                className={drawerTab === "discussion" ? "btn-primary" : "btn-secondary"}
+                style={{ minHeight: 32, padding: "0 10px" }}
+                onClick={() => setDrawerTab("discussion")}
+              >
+                Diskusi
+              </button>
+              <button
+                type="button"
+                className={drawerTab === "deleted" ? "btn-primary" : "btn-secondary"}
+                style={{ minHeight: 32, padding: "0 10px" }}
+                onClick={() => setDrawerTab("deleted")}
+              >
+                Terhapus
+              </button>
+            </div>
             <button type="button" className="btn-secondary" style={{ minHeight: 30, padding: "0 10px" }} onClick={() => setDrawerOpen(false)}>
               Tutup
             </button>
           </div>
           <div style={{ padding: 16, overflowY: "auto", flex: 1 }}>
-            <div style={{ fontSize: 12, color: "var(--sb-text-muted)", marginBottom: 12 }}>
-              {selectedCommentItem ? `Item terpilih: ${selectedCommentItem}` : "Pilih catatan di kanvas untuk melihat komentar terkait."}
-            </div>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ width: "100%" }}
-              onClick={() => {
-                if (selectedCommentItem) setFocusItemId(selectedCommentItem);
-              }}
-              disabled={!selectedCommentItem}
-            >
-              Fokuskan ke item terpilih
-            </button>
+            {drawerTab === "deleted" ? (
+              <DeletedItemsPanel
+                boardDoc={boardDoc}
+                onRestored={(itemId) => {
+                  setFocusItemId(itemId);
+                  onNotify("Item dan panah terkait dipulihkan.");
+                }}
+              />
+            ) : (
+              <div style={{ fontSize: 13, color: "var(--sb-text-secondary)" }}>
+                {selectedCommentItem
+                  ? `Fokus komentar pada item: ${selectedCommentItem}`
+                  : "Pilih item di kanvas untuk membuka komentarnya."}
+              </div>
+            )}
           </div>
         </aside>
+      )}
+
+      {lightbox && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.title}
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            style={{
+              maxWidth: "92vw",
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+              background: "var(--sb-bg-surface)",
+              padding: 14,
+              borderRadius: 14,
+              border: "1px solid var(--sb-border-hairline)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <strong style={{ fontSize: 14 }}>{lightbox.title}</strong>
+              <button type="button" className="btn-secondary" style={{ minHeight: 32 }} onClick={() => setLightbox(null)}>
+                Tutup
+              </button>
+            </div>
+            <img
+              src={lightbox.url}
+              alt={lightbox.title}
+              style={{ maxWidth: "85vw", maxHeight: "76vh", objectFit: "contain", borderRadius: 8 }}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

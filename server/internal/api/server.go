@@ -15,6 +15,7 @@ import (
 
 	"github.com/Great-YUDZZ/sporeboard/server/internal/auth"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/config"
+	"github.com/Great-YUDZZ/sporeboard/server/internal/filestore"
 	boardsync "github.com/Great-YUDZZ/sporeboard/server/internal/sync"
 )
 
@@ -25,6 +26,7 @@ type App struct {
 	Store      *boardsync.SQLiteStore
 	Hub        *boardsync.Hub
 	Limiter    *auth.InviteRateLimiter
+	FileStore  filestore.FileStore
 	mcpHandler http.Handler
 	extraMux   []func(mux *http.ServeMux)
 }
@@ -35,11 +37,20 @@ func NewApp(cfg config.ServerConfig, conn *sql.DB) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	var fs filestore.FileStore
+	if strings.TrimSpace(cfg.DataDir) != "" {
+		localFS, err := filestore.NewLocalFileStore(filepath.Join(cfg.DataDir, "files"))
+		if err != nil {
+			return nil, err
+		}
+		fs = localFS
+	}
 	app := &App{
-		Config:  cfg,
-		DB:      conn,
-		Store:   store,
-		Limiter: auth.NewInviteRateLimiter(config.InviteRateLimitPerMinute, time.Minute),
+		Config:    cfg,
+		DB:        conn,
+		Store:     store,
+		Limiter:   auth.NewInviteRateLimiter(config.InviteRateLimitPerMinute, time.Minute),
+		FileStore: fs,
 	}
 	app.Hub = boardsync.NewHub(boardsync.HubOptions{
 		Store:          store,
@@ -86,6 +97,11 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/boards/{boardId}/trash", a.handleTrashBoard)
 	mux.HandleFunc("POST /api/boards/{boardId}/restore", a.handleRestoreBoard)
 	mux.HandleFunc("DELETE /api/boards/{boardId}", a.handleDeleteBoardPermanent)
+
+	mux.HandleFunc("POST /api/boards/{boardId}/uploads", a.handleInitUpload)
+	mux.HandleFunc("PUT /api/uploads/{uploadId}/chunks/{index}", a.handleUploadChunk)
+	mux.HandleFunc("POST /api/uploads/{uploadId}/complete", a.handleCompleteUpload)
+	mux.HandleFunc("GET /api/files/{hash}", a.handleDownloadFile)
 
 	mux.HandleFunc("GET /ws/boards/{boardId}", a.Hub.ServeWS)
 
