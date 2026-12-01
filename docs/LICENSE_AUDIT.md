@@ -18,6 +18,7 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Go | `github.com/Deln0r/ygo` | `v1.56.1` | MIT | Kompatibel | Implementasi pure-Go Yjs V1/V2, Awareness, dan WebSocket server |
 | Go | `github.com/coder/websocket` | `v1.8.15` (via `ygo`) | ISC | Kompatibel | Transport WebSocket Go |
 | Go | `modernc.org/sqlite` | `v1.34.5` | BSD-3-Clause | Kompatibel | Driver SQLite pure-Go tanpa CGO untuk cross-compile single binary |
+| Go | `github.com/modelcontextprotocol/go-sdk` | `v1.1.0` | MIT / Apache-2.0 | Kompatibel | SDK resmi MCP Go untuk endpoint `/mcp` dan Streamable HTTP |
 
 ## Rencana Dependensi Tahap Berikutnya (Wajib Verifikasi Sebelum Install)
 

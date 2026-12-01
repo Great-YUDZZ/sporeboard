@@ -59,6 +59,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Jalankan background sweeper untuk auto-release klaim Kanban macet >= 30 menit.
+	app.Kanban.StartClaimSweeper(ctx, time.Minute, time.Duration(config.AgentTaskClaimTimeoutMins)*time.Minute)
+
 	go func() {
 		log.Printf("%s server berjalan pada %s (mode=%s, public=%s)", config.AppName, cfg.ListenAddr, cfg.AccessMode, cfg.PublicURL)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

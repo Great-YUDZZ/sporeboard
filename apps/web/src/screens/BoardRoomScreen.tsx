@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
+  AgentChatPanel,
   BoardSyncProvider,
   classifyMediaItemType,
   DeletedItemsPanel,
@@ -7,6 +8,7 @@ import {
   fileItemKind,
   imageItemKind,
   ItemKindRegistry,
+  kanbanItemKind,
   noteItemKind,
   populateBenchmarkBoard,
   progressItemKind,
@@ -21,6 +23,7 @@ import {
   type BoardSyncStatus,
   type ThemeMode,
 } from "@sporeboard/board";
+import type { AgentMessage } from "@sporeboard/shared";
 import { apiClient, type BoardDTO } from "../lib/api.js";
 import type { StoredSession } from "../lib/storage.js";
 import { EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
@@ -44,6 +47,7 @@ export function buildBoardRegistry(): ItemKindRegistry {
   reg.register(progressItemKind);
   reg.register(todoItemKind);
   reg.register(shapeItemKind);
+  reg.register(kanbanItemKind);
   reg.register(imageItemKind);
   reg.register(videoItemKind);
   reg.register(fileItemKind);
@@ -67,14 +71,35 @@ export function BoardRoomScreen({
   const [provider, setProvider] = useState<BoardSyncProvider | null>(null);
   const [syncStatus, setSyncStatus] = useState<BoardSyncStatus>(benchmarkMode ? "connected" : "connecting");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<"discussion" | "deleted">("discussion");
+  const [drawerTab, setDrawerTab] = useState<"discussion" | "agents" | "deleted">("discussion");
   const [selectedCommentItem, setSelectedCommentItem] = useState<string | null>(null);
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; title: string } | null>(null);
+  const [agentMessages, setAgentMessages] = useState<AgentMessage[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const [memberNamesById, setMemberNamesById] = useState<Record<string, string>>({
     [session.userId]: session.username,
   });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadAgentMessages = useCallback(async () => {
+    if (benchmarkMode) return;
+    setLoadingMessages(true);
+    try {
+      const res = await apiClient.listAgentMessages(session.serverUrl, session.token, board.id);
+      setAgentMessages(res.messages ?? []);
+    } catch {
+      // Abaikan jika offline.
+    } finally {
+      setLoadingMessages(false);
+    }
+  }, [benchmarkMode, session.serverUrl, session.token, board.id]);
+
+  useEffect(() => {
+    if (drawerOpen && drawerTab === "agents") {
+      void loadAgentMessages();
+    }
+  }, [drawerOpen, drawerTab, loadAgentMessages]);
 
   useEffect(() => {
     if (benchmarkMode) return;
@@ -305,6 +330,14 @@ export function BoardRoomScreen({
           }}
           onTriggerUpload={() => fileInputRef.current?.click()}
           onOpenLightbox={(url, title) => setLightbox({ url, title })}
+          onKanbanHumanAction={async (action, itemId, payload) => {
+            await apiClient.humanKanbanAction(session.serverUrl, session.token, board.id, {
+              action,
+              itemId,
+              ...payload,
+            });
+            onNotify(action === "mark_done" ? "Tugas ditandai selesai." : "Daftar tugas diperbarui.");
+          }}
           resolveFileUrl={resolveFileUrl}
           renderOverlay={(rf) => <SporeCursors peers={remotePeers} rfInstance={rf} />}
           emptyState={
@@ -336,6 +369,14 @@ export function BoardRoomScreen({
               </button>
               <button
                 type="button"
+                className={drawerTab === "agents" ? "btn-primary" : "btn-secondary"}
+                style={{ minHeight: 32, padding: "0 10px" }}
+                onClick={() => setDrawerTab("agents")}
+              >
+                Agent
+              </button>
+              <button
+                type="button"
                 className={drawerTab === "deleted" ? "btn-primary" : "btn-secondary"}
                 style={{ minHeight: 32, padding: "0 10px" }}
                 onClick={() => setDrawerTab("deleted")}
@@ -355,6 +396,13 @@ export function BoardRoomScreen({
                   setFocusItemId(itemId);
                   onNotify("Item dan panah terkait dipulihkan.");
                 }}
+              />
+            ) : drawerTab === "agents" ? (
+              <AgentChatPanel
+                messages={agentMessages}
+                loading={loadingMessages}
+                onRefresh={() => void loadAgentMessages()}
+                onFocusItem={(itemId) => setFocusItemId(itemId)}
               />
             ) : (
               <DiscussionPanel

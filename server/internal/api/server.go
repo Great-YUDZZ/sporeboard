@@ -16,6 +16,7 @@ import (
 	"github.com/Great-YUDZZ/sporeboard/server/internal/auth"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/config"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/filestore"
+	mcpserver "github.com/Great-YUDZZ/sporeboard/server/internal/mcp"
 	boardsync "github.com/Great-YUDZZ/sporeboard/server/internal/sync"
 )
 
@@ -27,6 +28,7 @@ type App struct {
 	Hub        *boardsync.Hub
 	Limiter    *auth.InviteRateLimiter
 	FileStore  filestore.FileStore
+	Kanban     *mcpserver.KanbanService
 	mcpHandler http.Handler
 	extraMux   []func(mux *http.ServeMux)
 }
@@ -57,6 +59,8 @@ func NewApp(cfg config.ServerConfig, conn *sql.DB) (*App, error) {
 		OriginPatterns: cfg.AllowedOriginPatterns(),
 		AuthorizeBoard: app.authorizeBoardWS,
 	})
+	app.Kanban = mcpserver.NewKanbanService(conn, app.Hub)
+	app.mcpHandler = mcpserver.NewHandler(conn, app.Hub, app.Kanban)
 	return app, nil
 }
 
@@ -102,6 +106,13 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/uploads/{uploadId}/chunks/{index}", a.handleUploadChunk)
 	mux.HandleFunc("POST /api/uploads/{uploadId}/complete", a.handleCompleteUpload)
 	mux.HandleFunc("GET /api/files/{hash}", a.handleDownloadFile)
+
+	mux.HandleFunc("PATCH /api/colonies/{id}/mcp", a.handleToggleMCP)
+	mux.HandleFunc("GET /api/colonies/{id}/agents", a.handleListAgents)
+	mux.HandleFunc("POST /api/colonies/{id}/agents", a.handleCreateAgent)
+	mux.HandleFunc("DELETE /api/agents/{agentId}", a.handleRevokeAgent)
+	mux.HandleFunc("GET /api/boards/{boardId}/agent-messages", a.handleListAgentMessages)
+	mux.HandleFunc("POST /api/boards/{boardId}/kanban", a.handleHumanKanbanAction)
 
 	mux.HandleFunc("GET /ws/boards/{boardId}", a.Hub.ServeWS)
 
