@@ -14,6 +14,7 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Node / TS | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/lang-markdown`, `y-codemirror.next` | `^6.x`, `^0.3.5` | MIT | Kompatibel | Editor kolaboratif ringan terikat `Y.Text` di dalam kartu Note |
 | Node / TS | `motion` | `^12.12.0` | MIT | Kompatibel | Transisi antarmuka dan animasi spora tumbuh |
 | Node / TS | `vitest`, `jsdom` | `^3.2.4`, `^26.1.0` | MIT | Kompatibel | Dev dependency pengujian unit frontend |
+| Node / TS | `esbuild`, `@vscode/vsce`, `@types/vscode`, `@types/node` | `^0.25.0`, `^3.3.2`, `^1.95.0`, `^22.10.0` | MIT | Kompatibel | Bundler, tipe API, dan pengemasan `.vsix` ekstensi VS Code & Antigravity IDE |
 | Go | Standard library | Go 1.23.4 | BSD-3-Clause | Kompatibel | Fondasi server HTTP, kripto, dan CLI |
 | Go | `github.com/Deln0r/ygo` | `v1.56.1` | MIT | Kompatibel | Implementasi pure-Go Yjs V1/V2, Awareness, dan WebSocket server |
 | Go | `github.com/coder/websocket` | `v1.8.15` (via `ygo`) | ISC | Kompatibel | Transport WebSocket Go |

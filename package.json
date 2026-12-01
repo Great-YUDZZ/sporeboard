@@ -5,12 +5,14 @@
   "license": "AGPL-3.0-only",
   "workspaces": [
     "packages/*",
-    "apps/web"
+    "apps/web",
+    "apps/vscode"
   ],
   "scripts": {
-    "typecheck": "tsc -b packages/shared packages/board apps/web",
+    "typecheck": "tsc -b packages/shared packages/board apps/web apps/vscode",
     "test": "vitest run",
     "build:web": "npm run build --workspace=@sporeboard/web",
+    "build:vscode": "npm run build --workspace=sporeboard-ide",
     "test:server": "cd server && /usr/local/go/bin/go test ./..."
   },
   "devDependencies": {

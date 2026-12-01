@@ -1,0 +1,105 @@
+{
+  "name": "sporeboard-ide",
+  "displayName": "Sporeboard",
+  "description": "Buka papan kolaboratif Sporeboard langsung di dalam VS Code dan Antigravity IDE beserta konfigurasi MCP siap tempel.",
+  "version": "0.1.0",
+  "publisher": "sporeboard",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Great-YUDZZ/sporeboard"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "activationEvents": [
+    "onCommand:sporeboard.openBoard",
+    "onCommand:sporeboard.copyMcpConfig",
+    "onCommand:sporeboard.configureServer",
+    "onView:sporeboard.boardsView"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "sporeboard-sidebar",
+          "title": "Sporeboard",
+          "icon": "resources/spore-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "sporeboard-sidebar": [
+        {
+          "id": "sporeboard.boardsView",
+          "name": "Papan Koloni"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "sporeboard.openBoard",
+        "title": "Sporeboard: Open Board"
+      },
+      {
+        "command": "sporeboard.copyMcpConfig",
+        "title": "Sporeboard: Copy MCP Config"
+      },
+      {
+        "command": "sporeboard.configureServer",
+        "title": "Sporeboard: Configure Server & Token"
+      },
+      {
+        "command": "sporeboard.refreshBoards",
+        "title": "Sporeboard: Refresh Boards"
+      }
+    ],
+    "configuration": {
+      "title": "Sporeboard",
+      "properties": {
+        "sporeboard.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:8080",
+          "description": "Alamat server Sporeboard (http/https) yang diizinkan pada CSP webview dan MCP."
+        },
+        "sporeboard.colonyId": {
+          "type": "string",
+          "default": "",
+          "description": "ID koloni aktif yang ditampilkan di sidebar."
+        },
+        "sporeboard.username": {
+          "type": "string",
+          "default": "Developer",
+          "description": "Nama tampilan cursor spora di dalam webview IDE."
+        },
+        "sporeboard.color": {
+          "type": "string",
+          "default": "#26684E",
+          "description": "Warna cursor spora di papan."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "package": "node esbuild.mjs && npx @vscode/vsce package --no-dependencies --allow-missing-repository",
+    "publish:ovsx": "npx ovsx publish"
+  },
+  "dependencies": {
+    "@sporeboard/board": "*",
+    "@sporeboard/shared": "*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^3.3.2",
+    "esbuild": "^0.25.0"
+  }
+}
