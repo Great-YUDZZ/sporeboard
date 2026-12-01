@@ -1,5 +1,5 @@
-# Folder catatan dan breakdown task internal (tidak ikut di-commit)
-internal/
+# Folder catatan dan breakdown task internal di root (tidak ikut di-commit)
+/internal/
 
 # Dependencies & build outputs
 node_modules/
