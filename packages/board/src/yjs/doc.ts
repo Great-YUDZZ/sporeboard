@@ -1,0 +1,373 @@
+import * as Y from "yjs";
+import { DOC_SCHEMA_VERSION, type ItemType } from "@sporeboard/shared";
+
+export interface BoardAuthor {
+  userId: string;
+  name: string;
+  color: string;
+  isAgent: boolean;
+  ownerName?: string;
+}
+
+export interface BoardItemSnapshot {
+  id: string;
+  type: ItemType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  title: string;
+  createdBy: string;
+  createdByName: string;
+  isAgent: boolean;
+  createdAt: number;
+  updatedAt: number;
+  deleted: boolean;
+  rawMap: Y.Map<unknown>;
+}
+
+export interface BoardEdgeSnapshot {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+  createdBy: string;
+  deleted: boolean;
+  deletedWithItem: string;
+}
+
+export interface BoardCommentSnapshot {
+  id: string;
+  itemId: string;
+  parentId: string;
+  authorId: string;
+  authorName: string;
+  isAgent: boolean;
+  text: string;
+  resolved: boolean;
+  createdAt: number;
+}
+
+export function generateClientId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 10);
+  const stamp = Date.now().toString(36);
+  return `${prefix}_${stamp}_${rand}`;
+}
+
+// SporeBoardDoc membungkus Y.Doc kanonik (meta, items, edges, comments) beserta
+// Y.UndoManager yang hanya melacak origin lokal pengguna saat ini.
+export class SporeBoardDoc {
+  readonly doc: Y.Doc;
+  readonly localOrigin: symbol;
+  readonly meta: Y.Map<unknown>;
+  readonly items: Y.Map<Y.Map<unknown>>;
+  readonly edges: Y.Map<Y.Map<unknown>>;
+  readonly comments: Y.Map<Y.Map<unknown>>;
+  readonly undoManager: Y.UndoManager;
+
+  constructor(boardId: string, existingDoc?: Y.Doc) {
+    this.doc = existingDoc ?? new Y.Doc();
+    this.localOrigin = Symbol(`sporeboard-local-${boardId}`);
+    this.meta = this.doc.getMap<unknown>("meta");
+    this.items = this.doc.getMap<Y.Map<unknown>>("items");
+    this.edges = this.doc.getMap<Y.Map<unknown>>("edges");
+    this.comments = this.doc.getMap<Y.Map<unknown>>("comments");
+
+    if (this.meta.get("schemaVersion") === undefined) {
+      this.doc.transact(() => {
+        this.meta.set("schemaVersion", DOC_SCHEMA_VERSION);
+        this.meta.set("boardId", boardId);
+        this.meta.set("updatedAt", Date.now());
+      }, "schema-init");
+    }
+
+    // Track ONLY this user's localOrigin so Ctrl+Z never undoes peers or AI agents.
+    this.undoManager = new Y.UndoManager([this.items, this.edges, this.comments], {
+      trackedOrigins: new Set([this.localOrigin]),
+      captureTimeout: 400,
+    });
+  }
+
+  transactLocal(fn: () => void): void {
+    this.doc.transact(() => {
+      fn();
+      this.meta.set("updatedAt", Date.now());
+    }, this.localOrigin);
+  }
+
+  insertItemMap(id: string, itemMap: Y.Map<unknown>): void {
+    this.transactLocal(() => {
+      this.items.set(id, itemMap);
+    });
+  }
+
+  moveItem(itemId: string, x: number, y: number): void {
+    const item = this.items.get(itemId);
+    if (!item) return;
+    this.transactLocal(() => {
+      item.set("x", Math.round(x));
+      item.set("y", Math.round(y));
+      item.set("updatedAt", Date.now());
+    });
+  }
+
+  resizeItem(itemId: string, width: number, height: number): void {
+    const item = this.items.get(itemId);
+    if (!item) return;
+    this.transactLocal(() => {
+      item.set("width", Math.max(180, Math.round(width)));
+      item.set("height", Math.max(100, Math.round(height)));
+      item.set("updatedAt", Date.now());
+    });
+  }
+
+  updateItemField(itemId: string, key: string, value: unknown): void {
+    const item = this.items.get(itemId);
+    if (!item) return;
+    this.transactLocal(() => {
+      item.set(key, value);
+      item.set("updatedAt", Date.now());
+    });
+  }
+
+  // Soft delete item sekaligus menandai semua panah hifa yang terhubung agar
+  // tersembunyi bersama item dan dapat pulih otomatis saat item direstore.
+  softDeleteItem(itemId: string): void {
+    const item = this.items.get(itemId);
+    if (!item) return;
+    this.transactLocal(() => {
+      item.set("deleted", true);
+      item.set("updatedAt", Date.now());
+      this.edges.forEach((edgeMap) => {
+        const from = String(edgeMap.get("from") ?? "");
+        const to = String(edgeMap.get("to") ?? "");
+        const alreadyDeleted = Boolean(edgeMap.get("deleted"));
+        if (!alreadyDeleted && (from === itemId || to === itemId)) {
+          edgeMap.set("deleted", true);
+          edgeMap.set("deletedWithItem", itemId);
+        }
+      });
+    });
+  }
+
+  restoreItem(itemId: string): void {
+    const item = this.items.get(itemId);
+    if (!item) return;
+    this.transactLocal(() => {
+      item.set("deleted", false);
+      item.set("updatedAt", Date.now());
+      this.edges.forEach((edgeMap) => {
+        const deletedWith = String(edgeMap.get("deletedWithItem") ?? "");
+        if (deletedWith !== itemId) return;
+        const from = String(edgeMap.get("from") ?? "");
+        const to = String(edgeMap.get("to") ?? "");
+        const fromItem = this.items.get(from);
+        const toItem = this.items.get(to);
+        const fromActive = fromItem && !Boolean(fromItem.get("deleted"));
+        const toActive = toItem && !Boolean(toItem.get("deleted"));
+        if (fromActive && toActive) {
+          edgeMap.set("deleted", false);
+          edgeMap.set("deletedWithItem", "");
+        }
+      });
+    });
+  }
+
+  createEdge(from: string, to: string, label: string, createdBy: string): string | null {
+    if (!from || !to || from === to) return null;
+    let existingId: string | null = null;
+    this.edges.forEach((edgeMap, key) => {
+      if (
+        !Boolean(edgeMap.get("deleted")) &&
+        String(edgeMap.get("from")) === from &&
+        String(edgeMap.get("to")) === to
+      ) {
+        existingId = key;
+      }
+    });
+    if (existingId) return existingId;
+
+    const id = generateClientId("edge");
+    this.transactLocal(() => {
+      const m = new Y.Map<unknown>();
+      m.set("id", id);
+      m.set("from", from);
+      m.set("to", to);
+      m.set("label", label.trim());
+      m.set("createdBy", createdBy);
+      m.set("deleted", false);
+      m.set("deletedWithItem", "");
+      this.edges.set(id, m);
+    });
+    return id;
+  }
+
+  updateEdgeLabel(edgeId: string, label: string): void {
+    const edge = this.edges.get(edgeId);
+    if (!edge) return;
+    this.transactLocal(() => {
+      edge.set("label", label.trim());
+    });
+  }
+
+  softDeleteEdge(edgeId: string): void {
+    const edge = this.edges.get(edgeId);
+    if (!edge) return;
+    this.transactLocal(() => {
+      edge.set("deleted", true);
+      edge.set("deletedWithItem", "");
+    });
+  }
+
+  // Voting terbuka berbasis userId dari token (satu suara per userId, klik ulang cabut suara).
+  toggleVote(itemId: string, userId: string): boolean {
+    const item = this.items.get(itemId);
+    if (!item || !userId) return false;
+    let votedNow = false;
+    this.transactLocal(() => {
+      let votes = item.get("votes") as Y.Map<boolean> | undefined;
+      if (!(votes instanceof Y.Map)) {
+        votes = new Y.Map<boolean>();
+        item.set("votes", votes);
+      }
+      if (votes.get(userId)) {
+        votes.delete(userId);
+        votedNow = false;
+      } else {
+        votes.set(userId, true);
+        votedNow = true;
+      }
+    });
+    return votedNow;
+  }
+
+  addComment(itemId: string, text: string, author: BoardAuthor, parentId = ""): string | null {
+    const clean = text.trim();
+    if (!itemId || !clean) return null;
+    const id = generateClientId("cmt");
+    this.transactLocal(() => {
+      const m = new Y.Map<unknown>();
+      m.set("id", id);
+      m.set("itemId", itemId);
+      m.set("parentId", parentId);
+      m.set("authorId", author.userId);
+      m.set("authorName", author.name);
+      m.set("isAgent", author.isAgent);
+      m.set("text", clean);
+      m.set("resolved", false);
+      m.set("createdAt", Date.now());
+      this.comments.set(id, m);
+    });
+    return id;
+  }
+
+  setCommentResolved(commentId: string, resolved: boolean): void {
+    const c = this.comments.get(commentId);
+    if (!c) return;
+    this.transactLocal(() => {
+      c.set("resolved", resolved);
+    });
+  }
+
+  listItems(includeDeleted = false): BoardItemSnapshot[] {
+    const out: BoardItemSnapshot[] = [];
+    this.items.forEach((rawMap, key) => {
+      if (!(rawMap instanceof Y.Map)) return;
+      const deleted = Boolean(rawMap.get("deleted"));
+      if (!includeDeleted && deleted) return;
+      out.push({
+        id: String(rawMap.get("id") ?? key),
+        type: (String(rawMap.get("type") ?? "note") as ItemType),
+        x: Number(rawMap.get("x") ?? 0),
+        y: Number(rawMap.get("y") ?? 0),
+        width: Number(rawMap.get("width") ?? 240),
+        height: Number(rawMap.get("height") ?? 160),
+        title: String(rawMap.get("title") ?? ""),
+        createdBy: String(rawMap.get("createdBy") ?? ""),
+        createdByName: String(rawMap.get("createdByName") ?? "Anggota"),
+        isAgent: Boolean(rawMap.get("isAgent")),
+        createdAt: Number(rawMap.get("createdAt") ?? 0),
+        updatedAt: Number(rawMap.get("updatedAt") ?? 0),
+        deleted,
+        rawMap,
+      });
+    });
+    return out;
+  }
+
+  listActiveEdges(): BoardEdgeSnapshot[] {
+    const out: BoardEdgeSnapshot[] = [];
+    this.edges.forEach((rawMap, key) => {
+      if (!(rawMap instanceof Y.Map)) return;
+      if (Boolean(rawMap.get("deleted"))) return;
+      const from = String(rawMap.get("from") ?? "");
+      const to = String(rawMap.get("to") ?? "");
+      const fromItem = this.items.get(from);
+      const toItem = this.items.get(to);
+      if (!fromItem || !toItem) return;
+      if (Boolean(fromItem.get("deleted")) || Boolean(toItem.get("deleted"))) return;
+      out.push({
+        id: String(rawMap.get("id") ?? key),
+        from,
+        to,
+        label: String(rawMap.get("label") ?? ""),
+        createdBy: String(rawMap.get("createdBy") ?? ""),
+        deleted: false,
+        deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
+      });
+    });
+    return out;
+  }
+
+  listComments(itemId?: string): BoardCommentSnapshot[] {
+    const out: BoardCommentSnapshot[] = [];
+    this.comments.forEach((rawMap, key) => {
+      if (!(rawMap instanceof Y.Map)) return;
+      const cid = String(rawMap.get("itemId") ?? "");
+      if (itemId && cid !== itemId) return;
+      out.push({
+        id: String(rawMap.get("id") ?? key),
+        itemId: cid,
+        parentId: String(rawMap.get("parentId") ?? ""),
+        authorId: String(rawMap.get("authorId") ?? ""),
+        authorName: String(rawMap.get("authorName") ?? "Anggota"),
+        isAgent: Boolean(rawMap.get("isAgent")),
+        text: String(rawMap.get("text") ?? ""),
+        resolved: Boolean(rawMap.get("resolved")),
+        createdAt: Number(rawMap.get("createdAt") ?? 0),
+      });
+    });
+    out.sort((a, b) => a.createdAt - b.createdAt);
+    return out;
+  }
+
+  undo(): void {
+    this.undoManager.undo();
+  }
+
+  redo(): void {
+    this.undoManager.redo();
+  }
+
+  canUndo(): boolean {
+    return this.undoManager.canUndo();
+  }
+
+  canRedo(): boolean {
+    return this.undoManager.canRedo();
+  }
+
+  destroy(): void {
+    this.undoManager.destroy();
+  }
+}
+
+export function getVoterIds(itemMap: Y.Map<unknown>): string[] {
+  const votes = itemMap.get("votes");
+  if (!(votes instanceof Y.Map)) return [];
+  const ids: string[] = [];
+  votes.forEach((val, key) => {
+    if (val) ids.push(key);
+  });
+  return ids;
+}

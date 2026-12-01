@@ -1,0 +1,190 @@
+import type { ItemType } from "@sporeboard/shared";
+
+export interface FloatingDockProps {
+  availableTypes: ItemType[];
+  connectMode: boolean;
+  snapToGrid: boolean;
+  canUndo: boolean;
+  readOnly: boolean;
+  onToggleConnectMode: () => void;
+  onToggleSnapToGrid: () => void;
+  onAddItem: (type: ItemType) => void;
+  onTriggerUpload?: () => void;
+  onUndo: () => void;
+}
+
+export function FloatingDock({
+  availableTypes,
+  connectMode,
+  snapToGrid,
+  canUndo,
+  readOnly,
+  onToggleConnectMode,
+  onToggleSnapToGrid,
+  onAddItem,
+  onTriggerUpload,
+  onUndo,
+}: FloatingDockProps) {
+  const has = (t: ItemType) => availableTypes.includes(t);
+
+  return (
+    <div className="sb-floating-dock" role="toolbar" aria-label="Alat kanvas">
+      <button
+        type="button"
+        className={`sb-dock-btn ${!connectMode ? "is-active" : ""}`}
+        onClick={() => {
+          if (connectMode) onToggleConnectMode();
+        }}
+        title="Mode pilih dan geser"
+        aria-label="Mode pilih"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M3.5 2.5l9 4.7-4.2 1.4-1.4 4.2-3.4-10.3z" strokeLinejoin="round" />
+        </svg>
+        <span className="sb-dock-label">Pilih</span>
+      </button>
+
+      {!readOnly && (
+        <>
+          <button
+            type="button"
+            className={`sb-dock-btn ${connectMode ? "is-active" : ""}`}
+            onClick={onToggleConnectMode}
+            title="Mode panah hifa (ketuk item asal lalu item tujuan)"
+            aria-label="Tarik panah hifa"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M3 12.5C5.5 12.5 6 3.5 13 3.5" strokeLinecap="round" />
+              <path d="M10.5 2l2.5 1.5-2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sb-dock-label">Panah</span>
+          </button>
+
+          <div className="sb-dock-sep" aria-hidden="true" />
+
+          {has("note") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("note")}
+              title="Tambah catatan kolaboratif"
+              aria-label="Tambah catatan"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+                <path d="M5 6h6M5 8.5h6M5 11h3.5" strokeLinecap="round" />
+              </svg>
+              <span className="sb-dock-label">Catatan</span>
+            </button>
+          )}
+
+          {has("progress") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("progress")}
+              title="Tambah kartu progres atau hambatan"
+              aria-label="Tambah progres atau hambatan"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <circle cx="8" cy="8" r="5.5" />
+                <path d="M8 5v3.2l2.2 1.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="sb-dock-label">Progres</span>
+            </button>
+          )}
+
+          {has("todo") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("todo")}
+              title="Tambah daftar tugas"
+              aria-label="Tambah daftar tugas"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M3 5l1.3 1.3L6.8 3.8M3 10.5l1.3 1.3 2.5-2.5M8.5 5h4.5M8.5 10.5h4.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="sb-dock-label">Daftar</span>
+            </button>
+          )}
+
+          {has("shape") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("shape")}
+              title="Tambah bentuk diagram"
+              aria-label="Tambah bentuk"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M8 2.2l5.8 5.8L8 13.8 2.2 8 8 2.2z" strokeLinejoin="round" />
+              </svg>
+              <span className="sb-dock-label">Bentuk</span>
+            </button>
+          )}
+
+          {has("kanban") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("kanban")}
+              title="Tambah papan tugas agent"
+              aria-label="Tambah papan tugas"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <rect x="2.2" y="2.8" width="3.2" height="10.4" rx="1" />
+                <rect x="6.4" y="2.8" width="3.2" height="7.4" rx="1" />
+                <rect x="10.6" y="2.8" width="3.2" height="9" rx="1" />
+              </svg>
+              <span className="sb-dock-label">Tugas</span>
+            </button>
+          )}
+
+          {(has("image") || has("file")) && onTriggerUpload && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={onTriggerUpload}
+              title="Unggah foto, video, atau berkas (maks 100 MB)"
+              aria-label="Unggah media"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M8 10.5V3.5M5.2 6.2L8 3.5l2.8 2.7M3 11.5v1.2a.8.8 0 00.8.8h8.4a.8.8 0 00.8-.8v-1.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="sb-dock-label">Media</span>
+            </button>
+          )}
+
+          <div className="sb-dock-sep" aria-hidden="true" />
+
+          <button
+            type="button"
+            className={`sb-dock-btn ${snapToGrid ? "is-active" : ""}`}
+            onClick={onToggleSnapToGrid}
+            title="Ratakan ke grid"
+            aria-label="Ratakan ke grid"
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M5.5 2.5v11M10.5 2.5v11M2.5 5.5h11M2.5 10.5h11" strokeLinecap="round" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            className="sb-dock-btn"
+            disabled={!canUndo}
+            onClick={onUndo}
+            title="Batalkan aksi terakhir saya (Ctrl+Z)"
+            aria-label="Undo"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M5 6.5H10a3 3 0 110 6H7.5M5 6.5L7.5 4M5 6.5L7.5 9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sb-dock-label">Undo</span>
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

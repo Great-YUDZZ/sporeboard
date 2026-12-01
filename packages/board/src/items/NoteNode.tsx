@@ -1,0 +1,233 @@
+import { memo, useMemo } from "react";
+import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { motion } from "motion/react";
+import * as Y from "yjs";
+import { useBoardContext } from "../canvas/BoardContext.js";
+import { CollaborativeNoteEditor } from "../editor/CollaborativeNoteEditor.js";
+import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
+import { MOTION_EASE } from "../theme/tokens.js";
+import { getVoterIds } from "../yjs/doc.js";
+
+function NoteNodeInner({ id, data, selected }: NodeProps) {
+  const nodeData = data as SporeNodeData;
+  const {
+    boardDoc,
+    awareness,
+    author,
+    reduceMotion,
+    readOnly,
+    editingPeersByItem,
+    memberNamesById,
+    connectMode,
+    connectSourceId,
+    onSetEditingItem,
+    onNodeTapForConnect,
+    onOpenComments,
+  } = useBoardContext();
+
+  const itemMap = nodeData.itemMap;
+  const title = String(itemMap.get("title") ?? "");
+  const isAgent = Boolean(itemMap.get("isAgent"));
+  const createdByName = String(itemMap.get("createdByName") ?? "Anggota");
+  const voterIds = getVoterIds(itemMap);
+  const hasVoted = voterIds.includes(author.userId);
+  const typingPeers = editingPeersByItem[id] ?? [];
+
+  const yText = useMemo(() => {
+    const existing = itemMap.get("text");
+    if (existing instanceof Y.Text) return existing;
+    const created = new Y.Text();
+    if (typeof existing === "string" && existing.length > 0) {
+      created.insert(0, existing);
+    }
+    boardDoc.transactLocal(() => {
+      itemMap.set("text", created);
+    });
+    return created;
+  }, [itemMap, boardDoc]);
+
+  const voterTooltip = voterIds
+    .map((uid) => memberNamesById[uid] ?? (uid === author.userId ? author.name : uid.slice(0, 8)))
+    .join(", ");
+
+  const cardClass = [
+    "sb-node-card",
+    selected ? "is-selected" : "",
+    connectSourceId === id ? "is-connect-source" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <motion.div
+      className={cardClass}
+      initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }}
+      onClick={() => {
+        if (connectMode) {
+          onNodeTapForConnect(id);
+        }
+      }}
+    >
+      <NodeResizer
+        isVisible={Boolean(selected) && !readOnly}
+        minWidth={220}
+        minHeight={130}
+        lineStyle={{ borderColor: "var(--sb-accent-sage)" }}
+        handleStyle={{
+          width: 8,
+          height: 8,
+          borderRadius: 4,
+          background: "var(--sb-bg-surface)",
+          border: "1.5px solid var(--sb-accent-sage)",
+        }}
+        onResizeEnd={(_ev, params) => {
+          boardDoc.resizeItem(id, params.width, params.height);
+        }}
+      />
+
+      <Handle type="target" position={Position.Top} className="sb-handle" />
+      <Handle type="target" position={Position.Left} className="sb-handle" />
+      <Handle type="source" position={Position.Right} className="sb-handle" />
+      <Handle type="source" position={Position.Bottom} className="sb-handle" />
+
+      <div className="sb-node-header">
+        <input
+          type="text"
+          className="sb-node-title-input nodrag"
+          value={title}
+          readOnly={readOnly}
+          placeholder="Judul catatan"
+          aria-label="Judul catatan"
+          onChange={(e) => boardDoc.updateItemField(id, "title", e.target.value)}
+        />
+        {isAgent && (
+          <span className="sb-agent-ring-badge" title={`Dibuat oleh AI agent ${createdByName}`}>
+            <span className="sb-agent-ring-dot" aria-hidden="true" />
+            agent
+          </span>
+        )}
+        {!readOnly && (
+          <button
+            type="button"
+            className="sb-icon-btn nodrag"
+            aria-label="Hapus catatan"
+            title="Hapus catatan (bisa dipulihkan)"
+            onClick={(e) => {
+              e.stopPropagation();
+              boardDoc.softDeleteItem(id);
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M5 4.5l.6 8.5h4.8l.6-8.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      <div className="sb-node-body">
+        <CollaborativeNoteEditor
+          yText={yText}
+          awareness={awareness}
+          undoManager={boardDoc.undoManager}
+          readOnly={readOnly}
+          onFocusChange={(focused) => onSetEditingItem(focused ? id : null)}
+        />
+      </div>
+
+      <div className="sb-node-footer">
+        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {createdByName}
+          </span>
+          {typingPeers.length > 0 && (
+            <span className="sb-typing-pill">
+              {typingPeers[0].user.name} sedang mengetik
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          <button
+            type="button"
+            className="sb-icon-btn nodrag"
+            aria-label="Dukung catatan"
+            title={voterIds.length > 0 ? `Pemilih: ${voterTooltip}` : "Berikan suara"}
+            style={{
+              fontSize: 11,
+              gap: 4,
+              padding: "2px 7px",
+              color: hasVoted ? "var(--sb-accent-sage)" : "var(--sb-text-muted)",
+              background: hasVoted ? "var(--sb-accent-sage-soft)" : "transparent",
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              boardDoc.toggleVote(id, author.userId);
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M8 3l4.5 6H9.8v4H6.2V9H3.5L8 3z" strokeLinejoin="round" />
+            </svg>
+            <span>{voterIds.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className="sb-icon-btn nodrag"
+            aria-label="Buka diskusi catatan"
+            title="Buka diskusi"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenComments(id);
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M3 4.5a1.5 1.5 0 011.5-1.5h7A1.5 1.5 0 0113 4.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.2V11H4.5A1.5 1.5 0 013 9.5v-5z" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+export const NoteNode = memo(NoteNodeInner);
+
+export const noteItemKind: ItemKindDefinition = {
+  type: "note",
+  label: "Catatan",
+  defaultSize: { width: 272, height: 184 },
+  Component: NoteNode,
+  createDefault: (position, createdBy) => ({
+    type: "note",
+    x: position.x,
+    y: position.y,
+    title: "Catatan baru",
+    text: "",
+    createdBy,
+  }),
+  createYMap: (id, position, author, extra) => {
+    const map = buildBaseItemMap(
+      id,
+      "note",
+      position,
+      { width: 272, height: 184 },
+      author,
+      String(extra?.title ?? "Catatan baru"),
+    );
+    const yText = new Y.Text();
+    if (typeof extra?.text === "string" && extra.text.length > 0) {
+      yText.insert(0, extra.text);
+    }
+    map.set("text", yText);
+    return map;
+  },
+  serializeForAgent: (data) => `[note] ${String(data.title ?? "")}: ${String(data.text ?? "")}`,
+  serializeYMapForAgent: (itemMap) => {
+    const title = String(itemMap.get("title") ?? "");
+    const rawText = itemMap.get("text");
+    const content = rawText instanceof Y.Text ? rawText.toString() : String(rawText ?? "");
+    return `[note] ${title}: ${content}`;
+  },
+};

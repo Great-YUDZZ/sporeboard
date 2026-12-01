@@ -1,0 +1,512 @@
+/* Sporeboard Dual Mode Design Tokens (Quiet Stone Paper & Quiet Graphite Studio) */
+
+:root,
+[data-theme="light"] {
+  --sb-bg-canvas: #F7F7F5;
+  --sb-bg-surface: #FFFFFF;
+  --sb-bg-elevated: #F2F2EE;
+  --sb-bg-inset: #EFEFEA;
+  --sb-border-hairline: #E6E6E1;
+  --sb-border-strong: #CFCFC8;
+  --sb-text-primary: #171715;
+  --sb-text-secondary: #575752;
+  --sb-text-muted: #6E6E68;
+  --sb-action-primary-bg: #171715;
+  --sb-action-primary-text: #FFFFFF;
+  --sb-accent-sage: #26684E;
+  --sb-accent-sage-soft: #E9F3EE;
+  --sb-status-blocker: #92400E;
+  --sb-status-blocker-bg: #FEF3C7;
+  --sb-status-agent: #1D4ED8;
+  --sb-status-agent-bg: #EFF6FF;
+  --sb-status-danger: #B91C1C;
+  --sb-status-danger-bg: #FEE2E2;
+  --sb-shadow-card: 0 1px 2px rgba(23, 23, 21, 0.05), 0 4px 12px rgba(23, 23, 21, 0.04);
+  --sb-shadow-dock: 0 4px 16px rgba(23, 23, 21, 0.08);
+  --sb-font-display: "Outfit", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --sb-font-sans: "Plus Jakarta Sans", "Lato", system-ui, -apple-system, sans-serif;
+  --sb-font-mono: "Noto Sans Mono", ui-monospace, SFMono-Regular, monospace;
+  --sb-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+[data-theme="dark"] {
+  --sb-bg-canvas: #111211;
+  --sb-bg-surface: #181918;
+  --sb-bg-elevated: #202220;
+  --sb-bg-inset: #131413;
+  --sb-border-hairline: #262826;
+  --sb-border-strong: #3A3D3A;
+  --sb-text-primary: #EFEFED;
+  --sb-text-secondary: #A1A19B;
+  --sb-text-muted: #82827C;
+  --sb-action-primary-bg: #EFEFED;
+  --sb-action-primary-text: #111211;
+  --sb-accent-sage: #52B788;
+  --sb-accent-sage-soft: #162A21;
+  --sb-status-blocker: #FBBF24;
+  --sb-status-blocker-bg: #272013;
+  --sb-status-agent: #93C5FD;
+  --sb-status-agent-bg: #152033;
+  --sb-status-danger: #F87171;
+  --sb-status-danger-bg: #2B1717;
+  --sb-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sb-shadow-dock: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--sb-bg-canvas);
+  color: var(--sb-text-primary);
+  font-family: var(--sb-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--sb-accent-sage);
+  outline-offset: 2px;
+}
+
+/* Kemunculan item baru: animasi mikro spora tumbuh (200ms, scale 0.95 -> 1) */
+@keyframes sbSporeGrow {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.sb-spore-enter {
+  animation: sbSporeGrow 200ms var(--sb-ease) both;
+}
+
+.sb-no-motion *,
+.sb-no-motion *::before,
+.sb-no-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Kanvas React Flow */
+.sb-canvas-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--sb-bg-canvas);
+  overflow: hidden;
+}
+
+.sb-canvas-shell .react-flow__pane {
+  background: var(--sb-bg-canvas);
+}
+
+.sb-canvas-shell .react-flow__attribution {
+  display: none;
+}
+
+.sb-node-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 220px;
+  min-height: 120px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border-hairline);
+  border-radius: 12px;
+  box-shadow: var(--sb-shadow-card);
+  color: var(--sb-text-primary);
+  transition: border-color 120ms var(--sb-ease), box-shadow 120ms var(--sb-ease);
+}
+
+.sb-node-card.is-selected {
+  border-color: var(--sb-accent-sage);
+  box-shadow: 0 0 0 1px var(--sb-accent-sage), var(--sb-shadow-card);
+}
+
+.sb-node-card.is-connect-source {
+  border-color: var(--sb-accent-sage);
+  box-shadow: 0 0 0 2px var(--sb-accent-sage);
+}
+
+.sb-node-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 6px 12px;
+  border-bottom: 1px solid var(--sb-border-hairline);
+  cursor: grab;
+}
+
+.sb-node-header:active {
+  cursor: grabbing;
+}
+
+.sb-node-title-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sb-text-primary);
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.sb-node-title-input:focus {
+  background: var(--sb-bg-inset);
+  outline: none;
+}
+
+.sb-node-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+
+.sb-node-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 12px 8px 12px;
+  border-top: 1px solid var(--sb-border-hairline);
+  font-size: 11px;
+  color: var(--sb-text-muted);
+}
+
+.sb-agent-ring-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sb-status-agent);
+  background: var(--sb-status-agent-bg);
+}
+
+.sb-agent-ring-dot {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--sb-status-agent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sb-agent-ring-dot::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--sb-status-agent);
+}
+
+.sb-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.sb-typing-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sb-accent-sage);
+  background: var(--sb-accent-sage-soft);
+}
+
+.sb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sb-text-secondary);
+  cursor: pointer;
+  transition: background-color 120ms var(--sb-ease), transform 90ms var(--sb-ease), color 120ms var(--sb-ease);
+}
+
+.sb-icon-btn:hover {
+  background: var(--sb-bg-elevated);
+  color: var(--sb-text-primary);
+}
+
+.sb-icon-btn:active {
+  transform: scale(0.97);
+}
+
+/* CodeMirror 6 di dalam NoteNode */
+.sb-cm-host {
+  width: 100%;
+  flex: 1;
+  min-height: 68px;
+  font-size: 13px;
+  color: var(--sb-text-secondary);
+}
+
+.sb-cm-host .cm-editor {
+  background: transparent;
+  color: var(--sb-text-secondary);
+  height: 100%;
+  outline: none;
+}
+
+.sb-cm-host .cm-scroller {
+  font-family: var(--sb-font-sans);
+  line-height: 1.55;
+}
+
+.sb-cm-host .cm-content {
+  padding: 2px 0;
+  caret-color: var(--sb-accent-sage);
+}
+
+.sb-cm-host .cm-focused {
+  outline: none;
+}
+
+/* Handle koneksi React Flow */
+.sb-handle {
+  width: 10px !important;
+  height: 10px !important;
+  background: var(--sb-bg-surface) !important;
+  border: 1.5px solid var(--sb-border-strong) !important;
+  transition: border-color 120ms var(--sb-ease), background-color 120ms var(--sb-ease);
+}
+
+.sb-handle:hover,
+.sb-node-card.is-selected .sb-handle {
+  border-color: var(--sb-accent-sage) !important;
+  background: var(--sb-accent-sage-soft) !important;
+}
+
+/* Floating Bottom Dock konsentris (radius 14px, padding 6px, tombol 8px) */
+.sb-floating-dock {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border-hairline);
+  border-radius: 14px;
+  box-shadow: var(--sb-shadow-dock);
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+}
+
+.sb-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sb-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--sb-ease), transform 90ms var(--sb-ease), color 120ms var(--sb-ease);
+}
+
+.sb-dock-btn:hover {
+  background: var(--sb-bg-elevated);
+  color: var(--sb-text-primary);
+}
+
+.sb-dock-btn:active {
+  transform: scale(0.97);
+}
+
+.sb-dock-btn.is-active {
+  background: var(--sb-action-primary-bg);
+  color: var(--sb-action-primary-text);
+}
+
+.sb-dock-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sb-dock-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--sb-border-hairline);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/* Panah Hifa Label */
+.sb-hypha-label-wrap {
+  pointer-events: all;
+}
+
+.sb-hypha-label {
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sb-hypha-label-input {
+  width: 120px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-accent-sage);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-primary);
+  font-size: 11px;
+}
+
+/* Cursor Spora & Cincin AI Agent */
+.sb-cursors-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: hidden;
+}
+
+.sb-cursor-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  transition: transform 95ms linear;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sb-cursor-spore {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid var(--sb-bg-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.sb-cursor-agent-ring {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sb-bg-surface);
+}
+
+.sb-cursor-agent-core {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.sb-cursor-tag {
+  padding: 2px 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #FFFFFF;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+
+/* Target sentuh mobile >= 44px */
+@media (max-width: 768px) {
+  .sb-dock-btn {
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 10px;
+  }
+
+  .sb-dock-btn .sb-dock-label {
+    display: none;
+  }
+
+  .sb-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .sb-floating-dock {
+    bottom: 12px;
+  }
+}

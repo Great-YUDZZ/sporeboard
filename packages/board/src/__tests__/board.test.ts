@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
+import { ItemKindRegistry, buildBaseItemMap, type ItemKindDefinition } from "../registry.js";
+import { noteItemKind } from "../items/NoteNode.js";
+import { SporeBoardDoc, type BoardAuthor } from "../yjs/doc.js";
+
+const authorA: BoardAuthor = {
+  userId: "usr_a",
+  name: "Yuda",
+  color: "#26684E",
+  isAgent: false,
+};
+
+const authorB: BoardAuthor = {
+  userId: "usr_b",
+  name: "Budi",
+  color: "#2563EB",
+  isAgent: false,
+};
+
+describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => {
+  it("mengizinkan pendaftaran ItemKind baru tanpa mengubah inti kanvas", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const customShapeKind: ItemKindDefinition = {
+      type: "shape",
+      label: "Bentuk",
+      createDefault: (pos, createdBy) => ({ type: "shape", x: pos.x, y: pos.y, createdBy }),
+      createYMap: (id, pos, author) => {
+        const m = buildBaseItemMap(id, "shape", pos, { width: 180, height: 110 }, author, "Alur");
+        m.set("shapeKind", "diamond");
+        m.set("label", "Keputusan");
+        return m;
+      },
+      serializeForAgent: (d) => `[shape] ${String(d.label ?? "")}`,
+      serializeYMapForAgent: (m) => `[shape:${String(m.get("shapeKind"))}] ${String(m.get("label"))}`,
+    };
+    registry.register(customShapeKind);
+
+    expect(registry.list().map((k) => k.type)).toEqual(["note", "shape"]);
+    const board = new SporeBoardDoc("board-registry");
+    const created = registry.createItemYMap("shape", { x: 100, y: 200 }, authorA);
+    board.insertItemMap(created.id, created.map);
+    const attached = board.items.get(created.id);
+    expect(attached).toBeDefined();
+    expect(registry.serializeItemForAgent(attached!)).toBe("[shape:diamond] Keputusan");
+  });
+
+  it("menghubungkan, menyembunyikan, dan memulihkan panah hifa bersama itemnya", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const board = new SporeBoardDoc("board-edges");
+    const n1 = registry.createItemYMap("note", { x: 0, y: 0 }, authorA, { title: "Ide 1" });
+    const n2 = registry.createItemYMap("note", { x: 300, y: 0 }, authorA, { title: "Ide 2" });
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+
+    const edgeId = board.createEdge(n1.id, n2.id, "berlanjut ke", authorA.userId);
+    expect(edgeId).toBeTruthy();
+    expect(board.listActiveEdges()).toHaveLength(1);
+
+    // Soft delete n1 harus menyembunyikan panah terkait otomatis.
+    board.softDeleteItem(n1.id);
+    expect(board.listItems(false)).toHaveLength(1);
+    expect(board.listActiveEdges()).toHaveLength(0);
+
+    // Restore n1 harus mengembalikan item dan panah hifa yang ikut terhapus.
+    board.restoreItem(n1.id);
+    expect(board.listItems(false)).toHaveLength(2);
+    expect(board.listActiveEdges()).toHaveLength(1);
+    expect(board.listActiveEdges()[0].label).toBe("berlanjut ke");
+  });
+
+  it("Undo per-user hanya membatalkan perubahan sendiri tanpa membatalkan perubahan teman", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const boardA = new SporeBoardDoc("board-undo");
+    const boardB = new SporeBoardDoc("board-undo");
+
+    // Tukar state awal (SyncStep1/2) sebelum streaming incremental update.
+    Y.applyUpdate(boardA.doc, Y.encodeStateAsUpdate(boardB.doc), "remote");
+    Y.applyUpdate(boardB.doc, Y.encodeStateAsUpdate(boardA.doc), "remote");
+
+    // Sinkronkan perubahan dua arah antar boardA dan boardB.
+    boardA.doc.on("update", (u, origin) => {
+      if (origin !== "remote") Y.applyUpdate(boardB.doc, u, "remote");
+    });
+    boardB.doc.on("update", (u, origin) => {
+      if (origin !== "remote") Y.applyUpdate(boardA.doc, u, "remote");
+    });
+
+    const noteA = registry.createItemYMap("note", { x: 40, y: 40 }, authorA, { title: "Catatan A" });
+    boardA.insertItemMap(noteA.id, noteA.map);
+
+    const noteB = registry.createItemYMap("note", { x: 340, y: 40 }, authorB, { title: "Catatan B" });
+    boardB.insertItemMap(noteB.id, noteB.map);
+
+    expect(boardA.listItems(false)).toHaveLength(2);
+    expect(boardB.listItems(false)).toHaveLength(2);
+
+    // User A menekan Undo: hanya Catatan A yang hilang, Catatan B milik teman tetap utuh!
+    boardA.undo();
+
+    const remainingA = boardA.listItems(false).map((i) => i.title);
+    const remainingB = boardB.listItems(false).map((i) => i.title);
+    expect(remainingA).toEqual(["Catatan B"]);
+    expect(remainingB).toEqual(["Catatan B"]);
+  });
+});
