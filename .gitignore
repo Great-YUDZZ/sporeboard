@@ -4,10 +4,14 @@
 # Dependencies & build outputs
 node_modules/
 dist/
+out/
 build/
 .vite/
 .turbo/
 *.tsbuildinfo
+
+# Local backups
+backups/
 
 # Environment & secrets
 .env

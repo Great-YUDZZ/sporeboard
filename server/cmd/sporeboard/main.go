@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Great-YUDZZ/sporeboard/server/internal/api"
+	"github.com/Great-YUDZZ/sporeboard/server/internal/backup"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/config"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/db"
 )
@@ -23,6 +24,15 @@ func main() {
 		switch os.Args[1] {
 		case "recover-owner":
 			runRecoverOwner(os.Args[2:])
+			return
+		case "backup":
+			runBackup(os.Args[2:])
+			return
+		case "restore":
+			runRestore(os.Args[2:])
+			return
+		case "cleanup-files":
+			runCleanupFiles(os.Args[2:])
 			return
 		case "--version", "-version", "version":
 			printVersion()
@@ -59,8 +69,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Jalankan background sweeper untuk auto-release klaim Kanban macet >= 30 menit.
+	// Background sweeper auto-release klaim Kanban macet >= 30 menit.
 	app.Kanban.StartClaimSweeper(ctx, time.Minute, time.Duration(config.AgentTaskClaimTimeoutMins)*time.Minute)
+
+	// Opsional scheduler backup harian via BACKUP_INTERVAL_HOURS (misal 24).
+	if cfg.BackupIntervalHours > 0 {
+		go startBackupScheduler(ctx, cfg, app)
+	}
 
 	go func() {
 		log.Printf("%s server berjalan pada %s (mode=%s, public=%s)", config.AppName, cfg.ListenAddr, cfg.AccessMode, cfg.PublicURL)
@@ -76,6 +91,24 @@ func main() {
 	_ = app.Close(shutdownCtx)
 }
 
+func startBackupScheduler(ctx context.Context, cfg config.ServerConfig, app *api.App) {
+	ticker := time.NewTicker(time.Duration(cfg.BackupIntervalHours) * time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			outDir := filepath.Join(cfg.DataDir, "backups", "backup-"+now.Format("20060102-150405"))
+			if _, err := backup.CreateBackup(ctx, app.DB, app.FileStore, outDir); err != nil {
+				log.Printf("backup terjadwal gagal: %v", err)
+			} else {
+				log.Printf("backup terjadwal selesai di %s", outDir)
+			}
+		}
+	}
+}
+
 func runRecoverOwner(args []string) {
 	fs := flag.NewFlagSet("recover-owner", flag.ExitOnError)
 	colonyID := fs.String("colony", "", "ID koloni yang kepemilikannya akan dipulihkan")
@@ -87,8 +120,7 @@ func runRecoverOwner(args []string) {
 		os.Exit(1)
 	}
 
-	dbPath := filepath.Join(*dataDir, "sporeboard.sqlite")
-	conn, err := db.Open(dbPath)
+	conn, err := db.Open(filepath.Join(*dataDir, "sporeboard.sqlite"))
 	if err != nil {
 		log.Fatalf("gagal membuka database: %v", err)
 	}
@@ -99,6 +131,78 @@ func runRecoverOwner(args []string) {
 		log.Fatalf("gagal memulihkan pemilik koloni: %v", err)
 	}
 	fmt.Printf("Pemilik koloni %s (%s) dipulihkan.\nToken baru (simpan aman, hanya ditampilkan sekali):\n%s\n", *colonyID, ownerID, token)
+}
+
+func runBackup(args []string) {
+	fs := flag.NewFlagSet("backup", flag.ExitOnError)
+	dataDir := fs.String("data-dir", config.LoadFromEnv().DataDir, "direktori data server sumber")
+	outDir := fs.String("out", "", "direktori tujuan backup")
+	_ = fs.Parse(args)
+
+	if *outDir == "" {
+		*outDir = filepath.Join(*dataDir, "backups", "backup-"+time.Now().Format("20060102-150405"))
+	}
+	conn, err := db.Open(filepath.Join(*dataDir, "sporeboard.sqlite"))
+	if err != nil {
+		log.Fatalf("gagal membuka database: %v", err)
+	}
+	defer conn.Close()
+
+	cfg := config.ServerConfig{DataDir: *dataDir, AccessMode: config.AccessModeLocal}
+	app, err := api.NewApp(cfg, conn)
+	if err != nil {
+		log.Fatalf("gagal inisialisasi penyimpanan: %v", err)
+	}
+	defer app.Close(context.Background())
+
+	manifest, err := backup.CreateBackup(context.Background(), conn, app.FileStore, *outDir)
+	if err != nil {
+		log.Fatalf("backup gagal: %v", err)
+	}
+	fmt.Printf("Backup berhasil disimpan di %s (sqlite=%d byte, blob=%d file)\n", *outDir, manifest.DatabaseBytes, len(manifest.Blobs))
+}
+
+func runRestore(args []string) {
+	fs := flag.NewFlagSet("restore", flag.ExitOnError)
+	fromDir := fs.String("from", "", "direktori backup sumber")
+	dataDir := fs.String("data-dir", "", "direktori data tujuan pemulihan")
+	_ = fs.Parse(args)
+
+	if *fromDir == "" || *dataDir == "" {
+		fmt.Fprintln(os.Stderr, "wajib menyertakan --from <dir-backup> dan --data-dir <dir-tujuan>")
+		os.Exit(1)
+	}
+	manifest, err := backup.RestoreBackup(context.Background(), *fromDir, *dataDir)
+	if err != nil {
+		log.Fatalf("restore gagal: %v", err)
+	}
+	fmt.Printf("Restore terverifikasi SHA-256 selesai ke %s (sqlite=%d byte, blob=%d file)\n", *dataDir, manifest.DatabaseBytes, len(manifest.Blobs))
+}
+
+func runCleanupFiles(args []string) {
+	fs := flag.NewFlagSet("cleanup-files", flag.ExitOnError)
+	dataDir := fs.String("data-dir", config.LoadFromEnv().DataDir, "direktori data server")
+	minAgeDays := fs.Int("min-age-days", 30, "masa tunggu minimum hari sebelum file yatim dihapus")
+	_ = fs.Parse(args)
+
+	conn, err := db.Open(filepath.Join(*dataDir, "sporeboard.sqlite"))
+	if err != nil {
+		log.Fatalf("gagal membuka database: %v", err)
+	}
+	defer conn.Close()
+
+	cfg := config.ServerConfig{DataDir: *dataDir, AccessMode: config.AccessModeLocal}
+	app, err := api.NewApp(cfg, conn)
+	if err != nil {
+		log.Fatalf("gagal inisialisasi server: %v", err)
+	}
+	defer app.Close(context.Background())
+
+	report, err := backup.CleanupOrphanFiles(context.Background(), conn, app.FileStore, app.Hub, time.Duration(*minAgeDays)*24*time.Hour)
+	if err != nil {
+		log.Fatalf("cleanup gagal: %v", err)
+	}
+	fmt.Printf("Cleanup selesai: referenced=%d, ditandai_yatim=%d, dihapus=%d\n", report.ReferencedHashes, report.MarkedOrphan, report.DeletedFiles)
 }
 
 func printVersion() {
