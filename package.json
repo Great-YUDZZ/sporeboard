@@ -1,6 +1,6 @@
 {
   "name": "sporeboard-monorepo",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "workspaces": [
@@ -9,9 +9,17 @@
   ],
   "scripts": {
     "typecheck": "tsc -b packages/shared packages/board apps/web",
-    "test:server": "cd server && go test ./..."
+    "test": "vitest run",
+    "build:web": "npm run build --workspace=@sporeboard/web",
+    "test:server": "cd server && /usr/local/go/bin/go test ./..."
   },
   "devDependencies": {
-    "typescript": "^5.7.3"
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "jsdom": "^26.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4"
   }
 }

@@ -6,14 +6,23 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 
 | Ekosistem | Paket | Versi / Modul | Lisensi | Status Kompatibilitas AGPL-3.0 | Catatan |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Node / TS | `typescript` | `^5.7.0` | Apache-2.0 | Kompatibel | Dev dependency untuk typechecking workspace |
-| Go | Standard library | Go 1.23 | BSD-3-Clause | Kompatibel | Fondasi awal server tanpa dependensi eksternal |
+| Node / TS | `typescript` | `^5.7.3` | Apache-2.0 | Kompatibel | Dev dependency untuk typechecking workspace |
+| Node / TS | `react`, `react-dom` | `^19.1.0` | MIT | Kompatibel | Inti antarmuka frontend Web, Tauri, dan Webview IDE |
+| Node / TS | `vite`, `@vitejs/plugin-react` | `^6.3.5`, `^4.5.0` | MIT | Kompatibel | Bundler frontend cepat |
+| Node / TS | `@xyflow/react` | `^12.6.0` | MIT | Kompatibel | Mesin kanvas node dan panah hifa (`packages/board`) |
+| Node / TS | `yjs`, `y-websocket`, `y-indexeddb`, `y-protocols`, `lib0` | `^13.6.24`, `^2.1.0`, `^9.0.12`, `^1.0.6`, `^0.2.104` | MIT | Kompatibel | CRDT sinkronisasi realtime, Awareness, dan offline IndexedDB |
+| Node / TS | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/lang-markdown`, `y-codemirror.next` | `^6.x`, `^0.3.5` | MIT | Kompatibel | Editor kolaboratif ringan terikat `Y.Text` di dalam kartu Note |
+| Node / TS | `motion` | `^12.12.0` | MIT | Kompatibel | Transisi antarmuka dan animasi spora tumbuh |
+| Node / TS | `vitest`, `jsdom` | `^3.2.4`, `^26.1.0` | MIT | Kompatibel | Dev dependency pengujian unit frontend |
+| Go | Standard library | Go 1.23.4 | BSD-3-Clause | Kompatibel | Fondasi server HTTP, kripto, dan CLI |
+| Go | `github.com/Deln0r/ygo` | `v1.56.1` | MIT | Kompatibel | Implementasi pure-Go Yjs V1/V2, Awareness, dan WebSocket server |
+| Go | `github.com/coder/websocket` | `v1.8.15` (via `ygo`) | ISC | Kompatibel | Transport WebSocket Go |
+| Go | `modernc.org/sqlite` | `v1.34.5` | BSD-3-Clause | Kompatibel | Driver SQLite pure-Go tanpa CGO untuk cross-compile single binary |
 
 ## Rencana Dependensi Tahap Berikutnya (Wajib Verifikasi Sebelum Install)
 
 | Tahap | Paket Target | Lisensi Diharapkan | Catatan |
 | :--- | :--- | :--- | :--- |
-| Tahap 0 / 1 | `react`, `react-dom`, `vite`, `@xyflow/react`, `yjs`, `y-indexeddb` | MIT | Periksa versi terbaru sebelum `npm install` |
-| Tahap 0 / 1 | Driver SQLite Go (`modernc.org/sqlite` atau `mattn/go-sqlite3`), WebSocket Go | BSD-3-Clause / MIT | Pilih pure-Go bila ingin cross-compile single binary tanpa CGO |
-| Tahap 5 | MCP Go SDK | MIT / Apache-2.0 | Verifikasi repositori resmi saat Task 09 |
-| Tahap 7 | Tauri 2 | MIT / Apache-2.0 | Audit crate Rust tambahan saat Task 10 |
+| Tahap 5 (Task 09) | `github.com/modelcontextprotocol/go-sdk` (`v1.1.0`) | MIT / Apache-2.0 | SDK resmi MCP Go untuk endpoint `/mcp` |
+| Tahap 6 (Task 11) | `esbuild`, `@vscode/vsce`, `@types/vscode` | MIT | Bundling dan pengemasan `.vsix` ekstensi VS Code & Antigravity IDE |
+| Tahap 7 (Task 10) | `tauri`, `serde`, `serde_json`, `@tauri-apps/cli`, `@tauri-apps/api` | MIT / Apache-2.0 | Packaging native Desktop (Linux/Windows) dan Android |
