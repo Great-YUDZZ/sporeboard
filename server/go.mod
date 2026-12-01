@@ -4,11 +4,11 @@ go 1.23.4
 
 require (
 	github.com/Deln0r/ygo v1.56.1
+	github.com/coder/websocket v1.8.15
 	modernc.org/sqlite v1.34.5
 )
 
 require (
-	github.com/coder/websocket v1.8.15 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
