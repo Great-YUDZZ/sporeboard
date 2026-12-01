@@ -1,0 +1,17 @@
+{
+  "name": "sporeboard-monorepo",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "workspaces": [
+    "packages/*",
+    "apps/web"
+  ],
+  "scripts": {
+    "typecheck": "tsc -b packages/shared packages/board apps/web",
+    "test:server": "cd server && go test ./..."
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

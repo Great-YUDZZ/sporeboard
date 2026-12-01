@@ -1,0 +1,36 @@
+# Folder catatan dan breakdown task internal (tidak ikut di-commit)
+internal/
+
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+.vite/
+.turbo/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Go binaries & local server runtime data
+server/bin/
+server/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Rust / Tauri build artifacts
+target/
+apps/desktop/src-tauri/gen/
+
+# VS Code extension packaging
+*.vsix
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
