@@ -3,21 +3,25 @@ import {
   BoardSyncProvider,
   classifyMediaItemType,
   DeletedItemsPanel,
+  DiscussionPanel,
   fileItemKind,
   imageItemKind,
   ItemKindRegistry,
   noteItemKind,
   populateBenchmarkBoard,
+  progressItemKind,
+  shapeItemKind,
   SporeBoardDoc,
   SporeCanvas,
   SporeCursors,
+  todoItemKind,
   uploadFileInChunks,
   usePresence,
   videoItemKind,
   type BoardSyncStatus,
   type ThemeMode,
 } from "@sporeboard/board";
-import type { BoardDTO } from "../lib/api.js";
+import { apiClient, type BoardDTO } from "../lib/api.js";
 import type { StoredSession } from "../lib/storage.js";
 import { EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
 
@@ -37,6 +41,9 @@ export interface BoardRoomScreenProps {
 export function buildBoardRegistry(): ItemKindRegistry {
   const reg = new ItemKindRegistry();
   reg.register(noteItemKind);
+  reg.register(progressItemKind);
+  reg.register(todoItemKind);
+  reg.register(shapeItemKind);
   reg.register(imageItemKind);
   reg.register(videoItemKind);
   reg.register(fileItemKind);
@@ -64,7 +71,24 @@ export function BoardRoomScreen({
   const [selectedCommentItem, setSelectedCommentItem] = useState<string | null>(null);
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; title: string } | null>(null);
+  const [memberNamesById, setMemberNamesById] = useState<Record<string, string>>({
+    [session.userId]: session.username,
+  });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (benchmarkMode) return;
+    void apiClient
+      .getColony(session.serverUrl, session.token, session.colonyId)
+      .then((col) => {
+        const next: Record<string, string> = { [session.userId]: session.username };
+        for (const m of col.members ?? []) {
+          next[m.userId] = m.username;
+        }
+        setMemberNamesById(next);
+      })
+      .catch(() => {});
+  }, [benchmarkMode, session.serverUrl, session.token, session.colonyId, session.userId, session.username]);
 
   const author = useMemo(
     () => ({
@@ -269,6 +293,7 @@ export function BoardRoomScreen({
           awareness={provider?.awareness ?? null}
           reduceMotion={reduceMotion}
           editingPeersByItem={editingPeersByItem}
+          memberNamesById={memberNamesById}
           focusItemId={focusItemId}
           onFocusHandled={() => setFocusItemId(null)}
           onCursorMove={updateCursor}
@@ -332,11 +357,13 @@ export function BoardRoomScreen({
                 }}
               />
             ) : (
-              <div style={{ fontSize: 13, color: "var(--sb-text-secondary)" }}>
-                {selectedCommentItem
-                  ? `Fokus komentar pada item: ${selectedCommentItem}`
-                  : "Pilih item di kanvas untuk membuka komentarnya."}
-              </div>
+              <DiscussionPanel
+                boardDoc={boardDoc}
+                author={author}
+                selectedItemId={selectedCommentItem}
+                mentionTargets={Object.values(memberNamesById)}
+                onFocusItem={(itemId) => setFocusItemId(itemId)}
+              />
             )}
           </div>
         </aside>
