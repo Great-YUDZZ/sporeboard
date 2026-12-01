@@ -113,6 +113,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/agents/{agentId}", a.handleRevokeAgent)
 	mux.HandleFunc("GET /api/boards/{boardId}/agent-messages", a.handleListAgentMessages)
 	mux.HandleFunc("POST /api/boards/{boardId}/kanban", a.handleHumanKanbanAction)
+	mux.HandleFunc("POST /api/sync/{boardId}/outbox", a.handleMobileSyncOutbox)
+	mux.HandleFunc("GET /api/sync/{boardId}/inbox", a.handleMobileSyncInbox)
 
 	mux.HandleFunc("GET /ws/boards/{boardId}", a.Hub.ServeWS)
 

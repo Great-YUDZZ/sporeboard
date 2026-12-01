@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   AgentChatPanel,
+  applyNativeInboxUpdates,
   BoardSyncProvider,
   classifyMediaItemType,
   DeletedItemsPanel,
   DiscussionPanel,
+  enqueueNativeOutboxUpdate,
   fileItemKind,
   imageItemKind,
   ItemKindRegistry,
@@ -134,12 +136,17 @@ export function BoardRoomScreen({
       };
     }
 
+    void applyNativeInboxUpdates(board.id, boardDoc.doc);
+
     const syncProvider = new BoardSyncProvider({
       boardId: board.id,
       serverUrl: session.serverUrl,
       token: session.token,
       doc: boardDoc.doc,
       onStatusChange: setSyncStatus,
+      onOfflineUpdate: (update) => {
+        void enqueueNativeOutboxUpdate(board.id, update);
+      },
       onTombstoned: () => {
         onNotify("Papan ini telah dihapus permanen dan salinan lokal dibersihkan.");
         onBack();

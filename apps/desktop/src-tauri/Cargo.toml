@@ -1,0 +1,20 @@
+[package]
+name = "sporeboard-desktop"
+version = "0.1.0"
+description = "Sporeboard native desktop and Android wrapper powered by Tauri 2"
+authors = ["Sporeboard Contributors"]
+license = "AGPL-3.0-only"
+edition = "2021"
+
+[lib]
+name = "sporeboard_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
