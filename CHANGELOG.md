@@ -1,0 +1,48 @@
+# Changelog
+
+Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
+
+---
+
+## [v0.2.0-beta] - 2026-12-02
+
+### Fitur Baru
+- **Sidecar Server Otomatis di Aplikasi Desktop (Linux & Windows)**:
+  - Binary `sporeboard-server` sekarang dibundel langsung ke dalam installer desktop (`.deb`, `.AppImage`, `.msi`, `.exe`) dan otomatis menyala di latar belakang saat aplikasi dibuka (mencari port kosong mulai dari `8080`, menyimpan data di folder data aplikasi, tetap hidup saat diminimalkan ke system tray, dan berhenti bersih saat Keluar).
+  - Pengguna desktop tidak perlu lagi menjalankan terminal atau mengetik URL server secara manual untuk membuat koloni.
+- **Deteksi IP LAN Otomatis & Web UI Tertanam (`embedweb`)**:
+  - Server Go mendeteksi alamat IP Wi-Fi/LAN lokal secara otomatis untuk tautan undangan dan menyajikan Web UI langsung dari satu binary, sehingga rekan satu jaringan bisa langsung bergabung lewat browser tanpa instalasi tambahan.
+- **Berbagi ke Internet (Cloudflare Quick Tunnel & Tailscale)**:
+  - Menambahkan panel **Akses Jaringan dan Bagikan ke Internet** pada tab Anggota untuk pemilik koloni di Desktop.
+  - Mendukung Cloudflare Quick Tunnel (dengan unduhan otomatis binary resmi saat pertama kali diklik) serta deteksi otomatis Tailscale/MagicDNS.
+  - Endpoint kontrol lokal `POST /api/local/public-url` diamankan dengan secret acak loopback-only dan validasi exact-host CORS/WebSocket Origin.
+- **Layar Awal Ramah Pengguna Awam**:
+  - Kolom `Alamat server` disembunyikan di balik toggle **Pengaturan server (Lanjutan)** dan diganti pill status server lokal yang ringkas.
+  - Tab **Pakai kode undangan** memakai input pintar yang menerima tautan undangan lengkap (otomatis memecah alamat server dan kode 6 karakter) maupun kode 6 karakter saja.
+- **Kanban Lengkap untuk Manusia dan AI Agent**:
+  - Menambahkan aksi `move` (`Belum`, `Dikerjakan`, `Tinjau`, `Selesai`) dan `delete` di server Go serta tombol pindah kolom (`<`, `>`), hapus (`x`), dan drag-and-drop tugas antar kolom di UI Kanban.
+  - Aturan keamanan AI Agent via `/mcp` tetap berlaku (klaim atomik dan hanya manusia yang dapat memindahkan tugas ke Selesai).
+- **Pure Foto/Video & Pratinjau Inline Docs/Excel**:
+  - Foto dan video yang selesai diunggah tampil murni tanpa kotak card, header, atau footer pembungkus, dengan rasio aspek otomatis dan tombol aksi melayang saat hover atau terpilih.
+  - Pratinjau inline di dalam kanvas untuk berkas `.docx` (`mammoth` dengan sanitasi HTML anti-XSS), `.xlsx` multi-sheet (`read-excel-file`), `.csv`, `.txt`/`.md`, dan `.pdf` dengan ukuran kartu otomatis menyesuaikan isi.
+
+### Perbaikan & Peningkatan Interaksi Kanvas
+- **Perbaikan Tuntas Kedipan (Flicker) Saat Menggeser Item**:
+  - Memindahkan pengelolaan node kanvas ke `useState` + `applyNodeChanges` dengan rekonsiliasi Yjs (`nodeReconcile.ts`) agar `measured`, dimensi node, dan `handleBounds` React Flow v12 tidak pernah terhapus menjadi `visibility: hidden` saat drag.
+  - Menambahkan `arePeerListsEqual` di `usePresence.ts` dan stabilisasi callback di `BoardRoomScreen.tsx` serta ekstensi IDE agar gerakan kursor lokal tidak memicu re-render berulang.
+- **Geser Kartu Gaya FigJam/Miro**:
+  - Seluruh badan dan header 6 jenis kartu bisa langsung ditarik untuk menggeser posisi; klik ganda membuka mode edit teks/judul (`Esc` atau klik kanvas kosong untuk keluar).
+- **Panah Hifa 4 Sisi Bebas, Preview Live, Hapus, & Pindah Ujung**:
+  - Keempat sisi kartu (`top`, `right`, `bottom`, `left`) bebas dipakai sebagai asal maupun tujuan (`ConnectionMode.Loose`), lengkap dengan kurva preview yang mengikuti kursor secara live.
+  - Menghapus tombol `+ Label` yang tidak diperlukan dan menyisakan tombol **Hapus** plus shortcut `Delete`/`Backspace`.
+  - Menambahkan 2 titik pegangan terlihat di pangkal dan ujung panah terpilih untuk memindahkan panah ke sisi/item lain lewat klik maupun seret (otomatis batal aman ke posisi awal bila dilepas di area kosong).
+- **Pembersihan Topbar**: Menghapus tombol `Animasi aktif/mati` dari topbar kanvas (preferensi `prefers-reduced-motion` OS tetap otomatis dipatuhi).
+
+---
+
+## [v0.1.0-beta.1] - 2026-12-02
+
+### Rilis Perdana Beta
+- Fondasi monorepo open source Sporeboard berlisensi AGPL-3.0 (`packages/shared`, `packages/board`, `apps/web`, `apps/desktop`, `apps/vscode`, `server/`).
+- Server tunggal Go + SQLite WAL + CRDT Yjs (`Deln0r/ygo`), autentikasi kode undangan 6 karakter, matriks RBAC koloni, chunked upload hingga 100 MB, backup/restore `VACUUM INTO`, dan server MCP `/mcp` dengan komunikasi antar AI agent.
+- Kanvas kolaboratif offline-first berbasis React Flow, CodeMirror 6 (`Y.Text`), `y-indexeddb`, cursor spora real-time, Dual Mode (`Quiet Stone Paper` & `Quiet Graphite Studio`), 6 tipe kartu modular, pembungkus Tauri 2 (Linux, Windows, Android WorkManager), serta ekstensi `.vsix` untuk VS Code dan Antigravity IDE.

@@ -38,6 +38,7 @@ jobs:
         with:
           go-version: "1.23.4"
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run build:web
       - name: Embed Web UI & Build static Go single binaries (Linux & Windows)
         run: |
