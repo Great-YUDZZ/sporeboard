@@ -4,10 +4,19 @@ import type { ItemType, PresenceState } from "@sporeboard/shared";
 import { MOTION_EASE } from "../theme/tokens.js";
 import type { BoardAuthor, HandleSide, SporeBoardDoc } from "../yjs/doc.js";
 
-export interface PendingConnectionState {
-  sourceId: string;
-  sourceHandle: HandleSide;
-}
+export type PendingConnectionState =
+  | {
+      kind: "create";
+      sourceId: string;
+      sourceHandle: HandleSide;
+    }
+  | {
+      kind: "reconnect";
+      edgeId: string;
+      movingEnd: "source" | "target";
+      fixedNodeId: string;
+      fixedHandle: HandleSide;
+    };
 
 export interface HandleTargetRef {
   nodeId: string;
@@ -33,6 +42,11 @@ export interface BoardContextValue {
   onNodeTapForConnect: (itemId: string) => void;
   onHandleClick: (nodeId: string, handleId: HandleSide) => void;
   onHandleHover: (target: HandleTargetRef | null) => void;
+  onStartEdgeReconnect: (
+    edgeId: string,
+    movingEnd: "source" | "target",
+    pointerClientPos: { x: number; y: number },
+  ) => void;
   onOpenComments: (itemId: string) => void;
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
   onOpenLightbox?: (url: string, title: string) => void;

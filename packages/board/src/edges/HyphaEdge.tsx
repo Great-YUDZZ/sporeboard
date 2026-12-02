@@ -1,9 +1,34 @@
-import { memo, useState } from "react";
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, type EdgeProps } from "@xyflow/react";
+import { memo } from "react";
+import {
+  BaseEdge,
+  EdgeLabelRenderer,
+  getBezierPath,
+  Position,
+  type EdgeProps,
+} from "@xyflow/react";
 import { useBoardContext } from "../canvas/BoardContext.js";
 
+function offsetEndpoint(
+  x: number,
+  y: number,
+  pos: Position,
+  distance: number,
+): { x: number; y: number } {
+  switch (pos) {
+    case Position.Top:
+      return { x, y: y - distance };
+    case Position.Bottom:
+      return { x, y: y + distance };
+    case Position.Left:
+      return { x: x - distance, y };
+    case Position.Right:
+      return { x: x + distance, y };
+  }
+}
+
 // Panah organik bergaya hifa dengan kurva bezier halus (1.5px), cabang tipis
-// organik di dekat pangkal, ujung panah tegas, serta edit label inline di tengah garis.
+// organik di dekat pangkal, tombol hapus saat terpilih, serta 2 titik pegangan
+// pangkal & ujung untuk memindahkan panah ke titik sisi/item lain.
 function HyphaEdgeInner({
   id,
   sourceX,
@@ -13,13 +38,12 @@ function HyphaEdgeInner({
   sourcePosition,
   targetPosition,
   selected,
-  data,
   markerEnd,
 }: EdgeProps) {
-  const { boardDoc, readOnly } = useBoardContext();
-  const label = String((data as Record<string, unknown> | undefined)?.label ?? "");
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(label);
+  const { boardDoc, readOnly, pendingConnection, onStartEdgeReconnect } = useBoardContext();
+
+  const isReconnectingThis =
+    pendingConnection?.kind === "reconnect" && pendingConnection.edgeId === id;
 
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -43,11 +67,8 @@ function HyphaEdgeInner({
   const branchPath = `M ${branchStartX} ${branchStartY} Q ${branchCtrlX} ${branchCtrlY} ${branchEndX} ${branchEndY}`;
 
   const strokeColor = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
-
-  const commitLabel = () => {
-    setEditing(false);
-    boardDoc.updateEdgeLabel(id, draft);
-  };
+  const sourceGrab = offsetEndpoint(sourceX, sourceY, sourcePosition, 16);
+  const targetGrab = offsetEndpoint(targetX, targetY, targetPosition, 16);
 
   return (
     <>
@@ -59,7 +80,8 @@ function HyphaEdgeInner({
         style={{
           stroke: strokeColor,
           strokeWidth: selected ? 2 : 1.5,
-          transition: "stroke 120ms cubic-bezier(0.23, 1, 0.32, 1)",
+          opacity: isReconnectingThis ? 0.2 : 1,
+          transition: "stroke 120ms cubic-bezier(0.23, 1, 0.32, 1), opacity 120ms ease",
         }}
       />
       <path
@@ -67,68 +89,68 @@ function HyphaEdgeInner({
         fill="none"
         stroke={strokeColor}
         strokeWidth={1}
-        strokeOpacity={selected ? 0.55 : 0.3}
+        strokeOpacity={isReconnectingThis ? 0.1 : selected ? 0.55 : 0.3}
         strokeLinecap="round"
         style={{ pointerEvents: "none" }}
       />
-      <EdgeLabelRenderer>
-        <div
-          className="sb-hypha-label-wrap nodrag nopan"
-          style={{
-            position: "absolute",
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-          }}
-        >
-          {editing && !readOnly ? (
-            <input
-              type="text"
-              className="sb-hypha-label-input"
-              value={draft}
-              autoFocus
-              placeholder="Label panah"
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commitLabel}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitLabel();
-                if (e.key === "Escape") {
-                  setDraft(label);
-                  setEditing(false);
-                }
+      {selected && !readOnly && !isReconnectingThis && (
+        <EdgeLabelRenderer>
+          <div
+            className="sb-hypha-label-wrap nodrag nopan"
+            style={{
+              position: "absolute",
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
+          >
+            <button
+              type="button"
+              className="sb-hypha-delete-btn"
+              aria-label="Hapus panah"
+              title="Hapus panah (atau tekan Delete)"
+              onClick={(e) => {
+                e.stopPropagation();
+                boardDoc.softDeleteEdge(id);
               }}
-            />
-          ) : (
-            (label || selected) && (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                <button
-                  type="button"
-                  className="sb-hypha-label"
-                  onClick={() => {
-                    if (readOnly) return;
-                    setDraft(label);
-                    setEditing(true);
-                  }}
-                >
-                  {label || "+ Label"}
-                </button>
-                {selected && !readOnly && (
-                  <button
-                    type="button"
-                    className="sb-hypha-delete-btn"
-                    aria-label="Hapus panah"
-                    title="Hapus panah (atau tekan Delete)"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      boardDoc.softDeleteEdge(id);
-                    }}
-                  >
-                    Hapus
-                  </button>
-                )}
-              </div>
-            )
-          )}
-        </div>
-      </EdgeLabelRenderer>
+            >
+              Hapus
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="sb-edge-endpoint nodrag nopan"
+            aria-label="Pindahkan pangkal panah"
+            title="Klik atau seret untuk memindahkan pangkal panah"
+            style={{
+              position: "absolute",
+              transform: `translate(-50%, -50%) translate(${sourceGrab.x}px, ${sourceGrab.y}px)`,
+            }}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.stopPropagation();
+              e.preventDefault();
+              onStartEdgeReconnect(id, "source", { x: e.clientX, y: e.clientY });
+            }}
+          />
+
+          <button
+            type="button"
+            className="sb-edge-endpoint is-target nodrag nopan"
+            aria-label="Pindahkan ujung panah"
+            title="Klik atau seret untuk memindahkan ujung panah"
+            style={{
+              position: "absolute",
+              transform: `translate(-50%, -50%) translate(${targetGrab.x}px, ${targetGrab.y}px)`,
+            }}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.stopPropagation();
+              e.preventDefault();
+              onStartEdgeReconnect(id, "target", { x: e.clientX, y: e.clientY });
+            }}
+          />
+        </EdgeLabelRenderer>
+      )}
     </>
   );
 }

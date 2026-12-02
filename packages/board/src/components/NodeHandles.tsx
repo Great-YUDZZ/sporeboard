@@ -28,6 +28,18 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
 
   const pointerStartRef = useRef<{ x: number; y: number; side: HandleSide } | null>(null);
 
+  const lockedNodeId = pendingConnection
+    ? pendingConnection.kind === "create"
+      ? pendingConnection.sourceId
+      : pendingConnection.fixedNodeId
+    : null;
+
+  const lockedHandleId = pendingConnection
+    ? pendingConnection.kind === "create"
+      ? pendingConnection.sourceHandle
+      : pendingConnection.fixedHandle
+    : null;
+
   const handlePointerDown = (side: HandleSide, e: ReactPointerEvent<HTMLDivElement>) => {
     if (readOnly) return;
     pointerStartRef.current = { x: e.clientX, y: e.clientY, side };
@@ -48,10 +60,8 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
   return (
     <>
       {HANDLE_SIDES.map((h) => {
-        const isPendingSource =
-          pendingConnection?.sourceId === nodeId && pendingConnection?.sourceHandle === h.id;
-        const isPendingTarget =
-          Boolean(pendingConnection) && pendingConnection?.sourceId !== nodeId;
+        const isPendingSource = lockedNodeId === nodeId && lockedHandleId === h.id;
+        const isPendingTarget = Boolean(pendingConnection) && lockedNodeId !== nodeId;
         const isHoveredTarget =
           hoveredTargetHandle?.nodeId === nodeId && hoveredTargetHandle?.handleId === h.id;
 
@@ -72,11 +82,13 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
             type="source"
             position={h.position}
             className={cls}
+            data-sb-node={nodeId}
+            data-sb-handle={h.id}
             aria-label={`${h.label} kartu`}
             onPointerDown={(e) => handlePointerDown(h.id, e)}
             onPointerUp={(e) => handlePointerUp(h.id, e)}
             onPointerEnter={() => {
-              if (pendingConnection && pendingConnection.sourceId !== nodeId) {
+              if (pendingConnection && lockedNodeId !== nodeId) {
                 onHandleHover({ nodeId, handleId: h.id });
               }
             }}

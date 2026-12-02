@@ -44,11 +44,11 @@ function computeHandleAnchor(
 }
 
 function inferCursorPosition(
-  sourcePt: { x: number; y: number },
-  targetPt: { x: number; y: number },
+  anchorPt: { x: number; y: number },
+  cursorPt: { x: number; y: number },
 ): Position {
-  const dx = targetPt.x - sourcePt.x;
-  const dy = targetPt.y - sourcePt.y;
+  const dx = cursorPt.x - anchorPt.x;
+  const dy = cursorPt.y - anchorPt.y;
   if (Math.abs(dx) >= Math.abs(dy)) {
     return dx >= 0 ? Position.Left : Position.Right;
   }
@@ -115,29 +115,45 @@ export interface PendingHyphaOverlayProps {
   hoveredTargetHandle: HandleTargetRef | null;
 }
 
-// Overlay panah hifa live di ruang koordinat flow saat user klik sisi asal lalu menggerakkan kursor ke tujuan.
+// Overlay panah hifa live di ruang koordinat flow untuk pembuatan panah baru maupun pemindahan pangkal/ujung panah.
 export function PendingHyphaOverlay({
   pendingConnection,
   nodes,
   pointerFlowPos,
   hoveredTargetHandle,
 }: PendingHyphaOverlayProps) {
-  const sourceNode = nodes.find((n) => n.id === pendingConnection.sourceId);
-  if (!sourceNode) return null;
+  const fixedNodeId =
+    pendingConnection.kind === "create"
+      ? pendingConnection.sourceId
+      : pendingConnection.fixedNodeId;
+  const fixedSide =
+    pendingConnection.kind === "create"
+      ? pendingConnection.sourceHandle
+      : pendingConnection.fixedHandle;
+  const movingSource =
+    pendingConnection.kind === "reconnect" && pendingConnection.movingEnd === "source";
 
-  const sourceAnchor = computeHandleAnchor(sourceNode, pendingConnection.sourceHandle);
-  const sourcePos = sideToPosition(pendingConnection.sourceHandle);
+  const fixedNode = nodes.find((n) => n.id === fixedNodeId);
+  if (!fixedNode) return null;
 
-  let targetAnchor = pointerFlowPos ?? sourceAnchor;
-  let targetPos = inferCursorPosition(sourceAnchor, targetAnchor);
+  const fixedAnchor = computeHandleAnchor(fixedNode, fixedSide);
+  const fixedPos = sideToPosition(fixedSide);
+
+  let dynamicAnchor = pointerFlowPos ?? fixedAnchor;
+  let dynamicPos = inferCursorPosition(fixedAnchor, dynamicAnchor);
 
   if (hoveredTargetHandle) {
-    const targetNode = nodes.find((n) => n.id === hoveredTargetHandle.nodeId);
-    if (targetNode) {
-      targetAnchor = computeHandleAnchor(targetNode, hoveredTargetHandle.handleId);
-      targetPos = sideToPosition(hoveredTargetHandle.handleId);
+    const hoverNode = nodes.find((n) => n.id === hoveredTargetHandle.nodeId);
+    if (hoverNode) {
+      dynamicAnchor = computeHandleAnchor(hoverNode, hoveredTargetHandle.handleId);
+      dynamicPos = sideToPosition(hoveredTargetHandle.handleId);
     }
   }
+
+  const sourceAnchor = movingSource ? dynamicAnchor : fixedAnchor;
+  const sourcePos = movingSource ? dynamicPos : fixedPos;
+  const targetAnchor = movingSource ? fixedAnchor : dynamicAnchor;
+  const targetPos = movingSource ? fixedPos : dynamicPos;
 
   const [edgePath] = getBezierPath({
     sourceX: sourceAnchor.x,

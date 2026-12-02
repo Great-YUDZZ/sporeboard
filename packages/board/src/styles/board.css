@@ -497,6 +497,35 @@ a:focus-visible {
   background: var(--sb-status-danger-bg);
 }
 
+/* Titik pegangan pangkal & ujung panah saat panah dipilih */
+.sb-edge-endpoint {
+  pointer-events: all;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid var(--sb-accent-sage);
+  background: var(--sb-bg-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  cursor: grab;
+  z-index: 20;
+  transition: transform 110ms var(--sb-ease), background-color 110ms var(--sb-ease), box-shadow 110ms var(--sb-ease);
+}
+
+.sb-edge-endpoint.is-target {
+  background: var(--sb-accent-sage);
+  border-color: var(--sb-bg-surface);
+  box-shadow: 0 0 0 1.5px var(--sb-accent-sage), 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+
+.sb-edge-endpoint:hover {
+  box-shadow: 0 0 0 4px var(--sb-accent-sage-soft);
+}
+
+.sb-edge-endpoint:active {
+  cursor: grabbing;
+}
+
 .sb-hypha-label-input {
   width: 120px;
   padding: 3px 8px;

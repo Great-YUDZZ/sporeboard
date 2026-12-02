@@ -104,8 +104,11 @@ function SporeCanvasInner({
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<Set<string>>(() => new Set());
   const draggingIdsRef = useRef<Set<string>>(new Set());
   const lastDragPosRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const hoveredTargetRef = useRef<HandleTargetRef | null>(null);
   const seenItemIdsRef = useRef<Set<string>>(new Set());
   const rfInstanceRef = useRef<ReactFlowInstance<Node<SporeNodeData>, Edge> | null>(null);
+
+  hoveredTargetRef.current = hoveredTargetHandle;
 
   const [nodes, setNodes] = useState<Node<SporeNodeData>[]>(() =>
     reconcileNodesFromYjs([], boardDoc.listItems(false), 0, draggingIdsRef.current),
@@ -327,22 +330,117 @@ function SporeCanvasInner({
     [boardDoc, readOnly],
   );
 
+  const handleStartEdgeReconnect = useCallback(
+    (
+      edgeId: string,
+      movingEnd: "source" | "target",
+      pointerClientPos: { x: number; y: number },
+    ) => {
+      if (readOnly) return;
+      const edgeMap = boardDoc.edges.get(edgeId);
+      if (!edgeMap || Boolean(edgeMap.get("deleted"))) return;
+      const from = String(edgeMap.get("from") ?? "");
+      const to = String(edgeMap.get("to") ?? "");
+      const srcSide = normalizeHandleSide(edgeMap.get("sourceHandle"), "right");
+      const dstSide = normalizeHandleSide(edgeMap.get("targetHandle"), "left");
+      if (!from || !to) return;
+
+      const fixedNodeId = movingEnd === "source" ? to : from;
+      const fixedHandle = movingEnd === "source" ? dstSide : srcSide;
+
+      setActiveEditItemId(null);
+      setHoveredTargetHandle(null);
+      setPointerFlowPos(rf.screenToFlowPosition(pointerClientPos));
+      setPendingConnection({
+        kind: "reconnect",
+        edgeId,
+        movingEnd,
+        fixedNodeId,
+        fixedHandle,
+      });
+
+      const onWindowPointerUp = (upEv: PointerEvent) => {
+        window.removeEventListener("pointerup", onWindowPointerUp, true);
+        const dist = Math.hypot(
+          upEv.clientX - pointerClientPos.x,
+          upEv.clientY - pointerClientPos.y,
+        );
+        // Jika user menyeret (dist > 6px), langsung cek apakah dilepas di atas titik sisi valid;
+        // jika dilepas di ruang kosong, batalkan dan kembalikan panah ke titik semula.
+        if (dist > 6) {
+          let targetNodeId: string | null = hoveredTargetRef.current?.nodeId ?? null;
+          let targetSide: HandleSide | null = hoveredTargetRef.current?.handleId ?? null;
+
+          if (!targetNodeId || !targetSide) {
+            const el = document
+              .elementFromPoint(upEv.clientX, upEv.clientY)
+              ?.closest("[data-sb-node][data-sb-handle]") as HTMLElement | null;
+            if (el) {
+              targetNodeId = el.getAttribute("data-sb-node");
+              targetSide = normalizeHandleSide(el.getAttribute("data-sb-handle"), "left");
+            }
+          }
+
+          if (targetNodeId && targetSide && targetNodeId !== fixedNodeId) {
+            if (movingEnd === "source") {
+              boardDoc.reconnectEdge(edgeId, targetNodeId, fixedNodeId, targetSide, fixedHandle);
+            } else {
+              boardDoc.reconnectEdge(edgeId, fixedNodeId, targetNodeId, fixedHandle, targetSide);
+            }
+          }
+          setPendingConnection(null);
+          setHoveredTargetHandle(null);
+        }
+      };
+
+      window.addEventListener("pointerup", onWindowPointerUp, true);
+    },
+    [readOnly, boardDoc, rf],
+  );
+
   const handleHandleClick = useCallback(
     (nodeId: string, handleId: HandleSide) => {
       if (readOnly) return;
       setActiveEditItemId(null);
       if (!pendingConnection) {
-        setPendingConnection({ sourceId: nodeId, sourceHandle: handleId });
+        setPendingConnection({ kind: "create", sourceId: nodeId, sourceHandle: handleId });
         setHoveredTargetHandle(null);
         return;
       }
+
+      if (pendingConnection.kind === "reconnect") {
+        if (nodeId === pendingConnection.fixedNodeId) {
+          return;
+        }
+        if (pendingConnection.movingEnd === "source") {
+          boardDoc.reconnectEdge(
+            pendingConnection.edgeId,
+            nodeId,
+            pendingConnection.fixedNodeId,
+            handleId,
+            pendingConnection.fixedHandle,
+          );
+        } else {
+          boardDoc.reconnectEdge(
+            pendingConnection.edgeId,
+            pendingConnection.fixedNodeId,
+            nodeId,
+            pendingConnection.fixedHandle,
+            handleId,
+          );
+        }
+        setPendingConnection(null);
+        setHoveredTargetHandle(null);
+        return;
+      }
+
       if (pendingConnection.sourceId === nodeId && pendingConnection.sourceHandle === handleId) {
         setPendingConnection(null);
         setHoveredTargetHandle(null);
         return;
       }
       if (pendingConnection.sourceId === nodeId) {
-        setPendingConnection({ sourceId: nodeId, sourceHandle: handleId });
+        setPendingConnection({ kind: "create", sourceId: nodeId, sourceHandle: handleId });
         return;
       }
       boardDoc.createEdge(
@@ -459,6 +557,7 @@ function SporeCanvasInner({
       onNodeTapForConnect: handleNodeTapForConnect,
       onHandleClick: handleHandleClick,
       onHandleHover: setHoveredTargetHandle,
+      onStartEdgeReconnect: handleStartEdgeReconnect,
       onOpenComments: handleOpenComments,
       onRequestUploadMedia,
       onOpenLightbox,
@@ -483,6 +582,7 @@ function SporeCanvasInner({
       handleSetEditingItem,
       handleNodeTapForConnect,
       handleHandleClick,
+      handleStartEdgeReconnect,
       handleOpenComments,
       onRequestUploadMedia,
       onOpenLightbox,
@@ -590,7 +690,9 @@ function SporeCanvasInner({
             }}
           >
             {pendingConnection
-              ? "Gerakkan kursor lalu klik titik sisi pada kartu tujuan (Esc atau klik kosong untuk batal)."
+              ? pendingConnection.kind === "reconnect"
+                ? "Pilih titik sisi baru untuk memindahkan panah (Esc atau klik kosong untuk batal)."
+                : "Gerakkan kursor lalu klik titik sisi pada kartu tujuan (Esc atau klik kosong untuk batal)."
               : connectSourceId
                 ? "Sekarang ketuk kartu tujuan atau klik titik sisinya."
                 : "Klik salah satu titik sisi kartu (atas/kanan/bawah/kiri) untuk mulai membuat panah (Esc untuk batal)."}
