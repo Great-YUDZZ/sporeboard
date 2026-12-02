@@ -3,9 +3,12 @@ import type { ItemType } from "@sporeboard/shared";
 export interface FloatingDockProps {
   availableTypes: ItemType[];
   connectMode: boolean;
+  selectionMode: boolean;
   snapToGrid: boolean;
   canUndo: boolean;
   readOnly: boolean;
+  onSelectDefaultMode: () => void;
+  onToggleSelectionMode: () => void;
   onToggleConnectMode: () => void;
   onToggleSnapToGrid: () => void;
   onAddItem: (type: ItemType) => void;
@@ -16,9 +19,12 @@ export interface FloatingDockProps {
 export function FloatingDock({
   availableTypes,
   connectMode,
+  selectionMode,
   snapToGrid,
   canUndo,
   readOnly,
+  onSelectDefaultMode,
+  onToggleSelectionMode,
   onToggleConnectMode,
   onToggleSnapToGrid,
   onAddItem,
@@ -31,17 +37,29 @@ export function FloatingDock({
     <div className="sb-floating-dock" role="toolbar" aria-label="Alat kanvas">
       <button
         type="button"
-        className={`sb-dock-btn ${!connectMode ? "is-active" : ""}`}
-        onClick={() => {
-          if (connectMode) onToggleConnectMode();
-        }}
-        title="Mode pilih dan geser"
-        aria-label="Mode pilih"
+        className={`sb-dock-btn ${!connectMode && !selectionMode ? "is-active" : ""}`}
+        onClick={onSelectDefaultMode}
+        title="Mode pilih dan geser kanvas (tahan area kosong untuk menggeser)"
+        aria-label="Mode pilih dan geser"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
           <path d="M3.5 2.5l9 4.7-4.2 1.4-1.4 4.2-3.4-10.3z" strokeLinejoin="round" />
         </svg>
         <span className="sb-dock-label">Pilih</span>
+      </button>
+
+      <button
+        type="button"
+        className={`sb-dock-btn ${selectionMode && !connectMode ? "is-active" : ""}`}
+        onClick={onToggleSelectionMode}
+        title="Mode kotak seleksi (atau tahan Shift + geser)"
+        aria-label="Mode kotak seleksi"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M3 5V3.5A.5.5 0 013.5 3H5M11 3h1.5a.5.5 0 01.5.5V5M13 11v1.5a.5.5 0 01-.5.5H11M5 13H3.5a.5.5 0 01-.5-.5V11" strokeLinecap="round" />
+          <path d="M7.5 3h1M7.5 13h1M3 7.5v1M13 7.5v1" strokeLinecap="round" />
+        </svg>
+        <span className="sb-dock-label">Seleksi</span>
       </button>
 
       {!readOnly && (

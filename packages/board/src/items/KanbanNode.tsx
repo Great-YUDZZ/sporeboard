@@ -3,9 +3,8 @@ import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
 import type { TaskStatus } from "@sporeboard/shared";
-import { useBoardContext } from "../canvas/BoardContext.js";
+import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
-import { MOTION_EASE } from "../theme/tokens.js";
 import { generateClientId } from "../yjs/doc.js";
 
 const COLUMNS: { status: TaskStatus; label: string }[] = [
@@ -17,9 +16,9 @@ const COLUMNS: { status: TaskStatus; label: string }[] = [
 
 function KanbanNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
+  const entryMotion = useNodeEntryMotion(id);
   const {
     boardDoc,
-    reduceMotion,
     readOnly,
     connectMode,
     connectSourceId,
@@ -124,9 +123,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
   return (
     <motion.div
       className={cardClass}
-      initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }}
+      {...entryMotion}
       onClick={() => {
         if (connectMode) onNodeTapForConnect(id);
       }}

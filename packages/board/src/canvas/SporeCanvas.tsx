@@ -86,9 +86,11 @@ function SporeCanvasInner({
   const [revision, setRevision] = useState(0);
   const [connectMode, setConnectMode] = useState(false);
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const dragDraftPos = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const seenItemIdsRef = useRef<Set<string>>(new Set());
   const rfInstanceRef = useRef<ReactFlowInstance<Node<SporeNodeData>, Edge> | null>(null);
 
   // Amati seluruh perubahan Yjs pada items & edges (deep) dengan throttle microtask.
@@ -132,14 +134,15 @@ function SporeCanvasInner({
           boardDoc.undo();
         }
       }
-      if (e.key === "Escape" && connectMode) {
+      if (e.key === "Escape" && (connectMode || selectionMode)) {
         setConnectMode(false);
         setConnectSourceId(null);
+        setSelectionMode(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [boardDoc, readOnly, connectMode]);
+  }, [boardDoc, readOnly, connectMode, selectionMode]);
 
   // Fokus kamera ke item tertentu saat diklik dari panel Diskusi / Obrolan Agent.
   useEffect(() => {
@@ -277,6 +280,14 @@ function SporeCanvasInner({
     onCursorMove?.(null);
   }, [onCursorMove]);
 
+  const shouldAnimateEntry = useCallback((itemId: string) => {
+    if (seenItemIdsRef.current.has(itemId)) {
+      return false;
+    }
+    seenItemIdsRef.current.add(itemId);
+    return true;
+  }, []);
+
   const contextValue = useMemo(
     () => ({
       boardDoc,
@@ -288,6 +299,7 @@ function SporeCanvasInner({
       memberNamesById,
       connectMode,
       connectSourceId,
+      shouldAnimateEntry,
       onSetEditingItem: (itemId: string | null) => onSetEditingItem?.(itemId),
       onNodeTapForConnect: handleNodeTapForConnect,
       onOpenComments: (itemId: string) => onOpenComments?.(itemId),
@@ -307,6 +319,7 @@ function SporeCanvasInner({
       memberNamesById,
       connectMode,
       connectSourceId,
+      shouldAnimateEntry,
       onSetEditingItem,
       handleNodeTapForConnect,
       onOpenComments,
@@ -318,10 +331,19 @@ function SporeCanvasInner({
     ],
   );
 
+  const shellClassName = [
+    "sb-canvas-shell",
+    reduceMotion ? "sb-no-motion" : "",
+    selectionMode && !connectMode ? "is-selection-mode" : "",
+    connectMode ? "is-connect-mode" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <BoardProvider value={contextValue}>
       <div
-        className={`sb-canvas-shell ${reduceMotion ? "sb-no-motion" : ""}`}
+        className={shellClassName}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
       >
@@ -340,8 +362,9 @@ function SporeCanvasInner({
           snapGrid={[16, 16]}
           minZoom={0.2}
           maxZoom={2.5}
-          panOnDrag
-          selectionOnDrag={!connectMode}
+          panOnDrag={selectionMode ? [1, 2] : true}
+          selectionOnDrag={selectionMode && !connectMode}
+          selectionKeyCode="Shift"
           panOnScroll={false}
           zoomOnPinch
           deleteKeyCode={readOnly ? null : ["Delete"]}
@@ -392,10 +415,22 @@ function SporeCanvasInner({
         <FloatingDock
           availableTypes={availableTypes}
           connectMode={connectMode}
+          selectionMode={selectionMode}
           snapToGrid={snapToGrid}
           canUndo={boardDoc.canUndo()}
           readOnly={readOnly}
+          onSelectDefaultMode={() => {
+            setConnectMode(false);
+            setConnectSourceId(null);
+            setSelectionMode(false);
+          }}
+          onToggleSelectionMode={() => {
+            setConnectMode(false);
+            setConnectSourceId(null);
+            setSelectionMode((prev) => !prev);
+          }}
           onToggleConnectMode={() => {
+            setSelectionMode(false);
             setConnectMode((prev) => !prev);
             setConnectSourceId(null);
           }}

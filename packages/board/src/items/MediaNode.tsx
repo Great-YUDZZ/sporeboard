@@ -2,9 +2,8 @@ import { memo } from "react";
 import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ItemType } from "@sporeboard/shared";
-import { useBoardContext } from "../canvas/BoardContext.js";
+import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
-import { MOTION_EASE } from "../theme/tokens.js";
 import { getVoterIds } from "../yjs/doc.js";
 
 function formatBytes(bytes: number): string {
@@ -15,10 +14,10 @@ function formatBytes(bytes: number): string {
 
 function MediaNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
+  const entryMotion = useNodeEntryMotion(id);
   const {
     boardDoc,
     author,
-    reduceMotion,
     readOnly,
     connectMode,
     connectSourceId,
@@ -53,9 +52,7 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
   return (
     <motion.div
       className={cardClass}
-      initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }}
+      {...entryMotion}
       onClick={() => {
         if (connectMode) onNodeTapForConnect(id);
       }}

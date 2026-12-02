@@ -2,10 +2,9 @@ import { memo } from "react";
 import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ShapeKind } from "@sporeboard/shared";
-import { useBoardContext } from "../canvas/BoardContext.js";
+import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
-import { MOTION_EASE } from "../theme/tokens.js";
 
 const SHAPE_OPTIONS: { kind: ShapeKind; label: string }[] = [
   { kind: "rectangle", label: "Persegi" },
@@ -15,9 +14,9 @@ const SHAPE_OPTIONS: { kind: ShapeKind; label: string }[] = [
 
 function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
+  const entryMotion = useNodeEntryMotion(id);
   const {
     boardDoc,
-    reduceMotion,
     readOnly,
     connectMode,
     connectSourceId,
@@ -34,9 +33,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   return (
     <motion.div
       style={{ position: "relative", width: "100%", height: "100%", minWidth: 160, minHeight: 100 }}
-      initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }}
+      {...entryMotion}
       onClick={() => {
         if (connectMode) onNodeTapForConnect(id);
       }}
