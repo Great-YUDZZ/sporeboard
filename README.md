@@ -1,33 +1,58 @@
 # Sporeboard
 
-Whiteboard kolaboratif open source (AGPL-3.0) yang bisa di-host sendiri di laptop pemilik koloni, berjalan lintas platform (Web, Windows, Linux, Android, VS Code, dan Antigravity IDE), serta mendukung kolaborasi manusia bersama AI agent termasuk komunikasi antar AI agent lewat protokol MCP.
+Whiteboard kolaboratif open source (AGPL-3.0) yang berjalan otomatis di perangkat pemilik koloni maupun server mandiri, mendukung lintas platform (Windows, Linux, Android, Web, serta ekstensi VS Code dan Antigravity IDE), dan dirancang untuk kolaborasi manusia bersama AI agent lewat protokol MCP.
+
+Lihat riwayat pembaruan lengkap di [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Unduh Sporeboard (`v0.2.0-beta`)
+
+Untuk pengguna laptop/PC biasa, cukup unduh dan pasang aplikasi desktop sesuai sistem operasi. Server lokal sudah dibundel dan otomatis menyala saat aplikasi dibuka tanpa perlu terminal.
+
+| Platform | Paket Unduhan | Keterangan |
+| :--- | :--- | :--- |
+| **Windows (64-bit)** | [Sporeboard_0.2.0_x64-setup.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_x64-setup.exe) / [Sporeboard_0.2.0_x64_en-US.msi](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_x64_en-US.msi) | Installer desktop (server lokal otomatis aktif) |
+| **Linux (Ubuntu / Debian)** | [Sporeboard_0.2.0_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
+| **Linux (Portable)** | [Sporeboard_0.2.0_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
+| **Android** | [app-universal-release-unsigned.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/app-universal-release-unsigned.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
+| **VS Code & Antigravity IDE** | [sporeboard-ide-0.2.0.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-ide-0.2.0.vsix) | Ekstensi webview kanvas + generator config MCP |
+
+Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v0.2.0-beta).
+
+### Server Mandiri (Opsional untuk VPS / Self-Host 24 Jam)
+
+Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini hanya untuk pengguna yang ingin menghosting Sporeboard di VPS, Raspberry Pi, atau server kantor lewat terminal (Web UI sudah tertanam di dalamnya):
+
+- **Linux x86_64**: [sporeboard-server-linux-amd64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-server-linux-amd64)
+- **Linux ARM64**: [sporeboard-server-linux-arm64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-server-linux-arm64)
+- **Windows x86_64**: [sporeboard-server-windows-amd64.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-server-windows-amd64.exe)
+
+---
 
 ## Fitur Utama
 
+- **Siap Pakai Tanpa Setup Server Manual**: Aplikasi desktop otomatis menyalakan sidecar server Go di port kosong, mendeteksi IP Wi-Fi/LAN untuk tautan undangan browser, serta menyediakan tombol opsional **Bagikan ke Internet** (Cloudflare Quick Tunnel auto-unduh dan Tailscale).
 - **Kanvas Kolaboratif Offline-First**: Berbasis React Flow, Yjs CRDT, CodeMirror 6 (`Y.Text`), dan `y-indexeddb` dengan cursor spora real-time serta undo per-pengguna (`Ctrl+Z`).
-- **Navigasi Kanvas Intuitif**: Klik-tahan pada area kosong untuk menggeser kanvas, `Shift + geser` atau tombol **Seleksi** di Floating Dock untuk kotak seleksi, serta mode **Panah** untuk menghubungkan panah hifa antar kartu.
-- **Tipe Kartu Modular (`ItemKind`)**: Catatan Markdown kolaboratif, Daftar Tugas, Papan Kanban (dengan atomic claim untuk AI agent), Progres/Hambatan, Bentuk Diagram, serta Media (gambar, video, berkas hingga 100 MB).
+- **Interaksi Kanvas Intuitif**:
+  - Tarik kartu dari seluruh area badan atau header untuk menggeser; klik ganda untuk mengedit teks atau judul.
+  - Panah hifa 4 sisi bebas (`atas`, `kanan`, `bawah`, `kiri`) dengan preview live mengikuti kursor, tombol **Hapus** / `Delete`, serta 2 titik pegangan untuk memindahkan pangkal atau ujung panah.
+- **Tipe Kartu Modular (`ItemKind`)**:
+  - Catatan Markdown kolaboratif, Daftar Kerja, Progres/Hambatan, Bentuk Diagram.
+  - **Kanban Manusia dan AI Agent**: Drag-and-drop tugas antar kolom atau klik tombol pindah cepat; AI agent tetap memakai klaim atomik di SQLite dan maksimal memindahkan tugas sampai tahap Tinjau.
+  - **Media & Pratinjau Dokumen Inline**: Foto dan video tampil murni tanpa card pembungkus, sedangkan berkas `.docx`, `.xlsx` (multi-sheet), `.csv`, `.txt`/`.md`, dan `.pdf` dapat dilihat isinya langsung di dalam kanvas.
 - **Integrasi AI Agent via MCP (`/mcp`)**: Endpoint Model Context Protocol bawaan untuk membaca konteks papan, mengklaim tugas Kanban, dan berkirim pesan antar AI agent.
-- **Keamanan & Kontrol Akses**: Autentikasi kode undangan 6 karakter, RBAC per koloni di server Go + SQLite, mitigasi prompt injection pada payload MCP, serta backup/restore `VACUUM INTO`.
-
-## Unduhan Rilis Beta
-
-Paket rilis beta tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases) untuk platform berikut:
-
-- **Windows**: Installer `.msi` / `.exe` (Tauri 2) dan `sporeboard-server-windows-amd64.exe`
-- **Linux**: Paket `.deb`, `.AppImage` (Tauri 2), serta binary server statis `sporeboard-server-linux-amd64` dan `sporeboard-server-linux-arm64`
-- **Android**: Paket `.apk` (Tauri 2 + sinkronisasi latar belakang WorkManager)
-- **VS Code & Antigravity IDE**: Ekstensi `sporeboard-ide-*.vsix`
+- **Keamanan & Kontrol Akses**: Autentikasi kode undangan 6 karakter, RBAC per koloni di server Go + SQLite, sanitasi HTML dokumen, mitigasi prompt injection pada payload MCP, serta backup/restore `VACUUM INTO`.
 
 ## Ringkasan Arsitektur
 
-- **Frontend kanvas bersama (`packages/board`)**: React, TypeScript, Vite, React Flow, Yjs, CodeMirror 6, dan IndexedDB (`y-indexeddb`).
+- **Frontend kanvas bersama (`packages/board`)**: React, TypeScript, Vite, React Flow, Yjs, CodeMirror 6, IndexedDB (`y-indexeddb`), `mammoth`, dan `read-excel-file`.
 - **Konstanta dan tipe bersama (`packages/shared`)**: Identitas aplikasi terpusat (`APP_NAME`), istilah domain, dan kontrak data klien-server.
 - **Klien aplikasi**:
   - `apps/web`: Aplikasi web Vite + React (Dual Mode: Quiet Stone Paper & Quiet Graphite Studio).
-  - `apps/desktop`: Pembungkus Tauri 2 untuk Windows, Linux, dan Android.
+  - `apps/desktop`: Pembungkus Tauri 2 untuk Windows, Linux (dengan sidecar otomatis), dan Android.
   - `apps/vscode`: Ekstensi webview untuk VS Code dan Antigravity IDE.
-- **Server tunggal (`server/`)**: Go single binary dengan SQLite (WAL mode), penyimpanan file di balik interface `FileStore`, sinkronisasi realtime, hak akses koloni, dan endpoint `/mcp`.
+- **Server tunggal (`server/`)**: Go single binary dengan SQLite (WAL mode), Web UI tertanam (`-tags embedweb`), penyimpanan file di balik interface `FileStore`, sinkronisasi realtime, hak akses koloni, dan endpoint `/mcp`.
 
 ## Struktur Direktori
 
@@ -38,9 +63,9 @@ sporeboard/
     board/          # Mesin kanvas bersama (ItemKind registry, panah hifa, cursor spora)
   apps/
     web/            # Aplikasi web utama
-    desktop/        # Target Tauri 2 (Windows, Linux, Android)
+    desktop/        # Target Tauri 2 (Windows, Linux + sidecar, Android)
     vscode/         # Ekstensi webview untuk VS Code & Antigravity IDE
-  server/           # Server Go single binary (HTTP API, WebSocket, SQLite, MCP)
+  server/           # Server Go single binary (HTTP API, WebSocket, SQLite, MCP, EmbedWeb)
   scripts/          # Skrip build rilis lokal lintas target
   docs/             # Dokumentasi lisensi dependensi dan catatan keamanan
 ```
@@ -57,7 +82,7 @@ npm test
 npm run build:web
 
 # 3. Verifikasi server Go
-cd server && go test ./...
+cd server && go test -race ./...
 ```
 
 ## Lisensi
