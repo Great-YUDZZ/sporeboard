@@ -4,6 +4,7 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
+    "tauri": "npx --yes @tauri-apps/cli@2",
     "build:web": "npm run build --workspace=@sporeboard/web",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
