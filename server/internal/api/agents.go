@@ -294,6 +294,7 @@ type humanKanbanRequest struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Acceptance  string `json:"acceptance"`
+	Status      string `json:"status"`
 }
 
 func (a *App) handleHumanKanbanAction(w http.ResponseWriter, r *http.Request) {
@@ -333,6 +334,19 @@ func (a *App) handleHumanKanbanAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, map[string]any{"task": task})
+	case "move":
+		task, err := a.Kanban.HumanMoveTask(r.Context(), colonyID, boardID, req.TaskID, req.Status, principal.UserID, principal.Username)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"task": task})
+	case "delete":
+		if err := a.Kanban.HumanDeleteTask(r.Context(), colonyID, boardID, req.TaskID); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
 	case "mark_done":
 		task, err := a.Kanban.HumanSetStatus(r.Context(), colonyID, boardID, req.TaskID, "done")
 		if err != nil {

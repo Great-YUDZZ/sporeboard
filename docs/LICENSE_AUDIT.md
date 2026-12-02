@@ -13,6 +13,8 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Node / TS | `yjs`, `y-websocket`, `y-indexeddb`, `y-protocols`, `lib0` | `^13.6.24`, `^2.1.0`, `^9.0.12`, `^1.0.6`, `^0.2.104` | MIT | Kompatibel | CRDT sinkronisasi realtime, Awareness, dan offline IndexedDB |
 | Node / TS | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/lang-markdown`, `y-codemirror.next` | `^6.x`, `^0.3.5` | MIT | Kompatibel | Editor kolaboratif ringan terikat `Y.Text` di dalam kartu Note |
 | Node / TS | `motion` | `^12.12.0` | MIT | Kompatibel | Transisi antarmuka dan animasi spora tumbuh |
+| Node / TS | `mammoth` | `^1.x` | BSD-2-Clause | Kompatibel | Konversi dokumen `.docx` ke HTML ter-sanitasi untuk pratinjau inline di kanvas |
+| Node / TS | `read-excel-file` | `^5.x` / `^7.x` | MIT | Kompatibel | Pembaca spreadsheet `.xlsx` multi-sheet untuk pratinjau tabel inline di kanvas |
 | Node / TS | `vitest`, `jsdom` | `^3.2.4`, `^26.1.0` | MIT | Kompatibel | Dev dependency pengujian unit frontend |
 | Node / TS | `esbuild`, `@vscode/vsce`, `@types/vscode`, `@types/node` | `^0.25.0`, `^3.3.2`, `^1.95.0`, `^22.10.0` | MIT | Kompatibel | Bundler, tipe API, dan pengemasan `.vsix` ekstensi VS Code & Antigravity IDE |
 | Go | Standard library | Go 1.23.4 | BSD-3-Clause | Kompatibel | Fondasi server HTTP, kripto, dan CLI |

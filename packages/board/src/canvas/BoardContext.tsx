@@ -51,7 +51,7 @@ export interface BoardContextValue {
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
   onOpenLightbox?: (url: string, title: string) => void;
   onKanbanHumanAction?: (
-    action: "create" | "mark_done" | "reopen",
+    action: "create" | "move" | "mark_done" | "reopen" | "delete",
     itemId: string,
     payload: Record<string, unknown>,
   ) => Promise<void>;

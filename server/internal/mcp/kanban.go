@@ -271,6 +271,11 @@ func (k *KanbanService) UpdateTaskByAgent(
 
 // HumanSetStatus allows a human colony member to mark a task done or reopen it to todo.
 func (k *KanbanService) HumanSetStatus(ctx context.Context, colonyID, boardID, taskID, status string) (KanbanTask, error) {
+	return k.HumanMoveTask(ctx, colonyID, boardID, taskID, status, "", "")
+}
+
+// HumanMoveTask lets a human move any Kanban task across todo, doing, review, and done.
+func (k *KanbanService) HumanMoveTask(ctx context.Context, colonyID, boardID, taskID, status, actorID, actorName string) (KanbanTask, error) {
 	status = strings.ToLower(strings.TrimSpace(status))
 	if status != "todo" && status != "doing" && status != "review" && status != "done" {
 		return KanbanTask{}, fmt.Errorf("status tidak valid: %s", status)
@@ -278,14 +283,36 @@ func (k *KanbanService) HumanSetStatus(ctx context.Context, colonyID, boardID, t
 	now := time.Now().UnixMilli()
 	var res sql.Result
 	var err error
-	if status == "todo" {
+	switch status {
+	case "todo":
 		res, err = k.db.ExecContext(
 			ctx,
 			`UPDATE kanban_tasks SET status = 'todo', claimed_by = '', claimed_by_name = '', claimed_at = 0, updated_at = ?
 			 WHERE id = ? AND colony_id = ? AND board_id = ?`,
 			now, taskID, colonyID, boardID,
 		)
-	} else {
+	case "doing":
+		if strings.TrimSpace(actorName) != "" {
+			res, err = k.db.ExecContext(
+				ctx,
+				`UPDATE kanban_tasks
+				 SET status = 'doing',
+				     claimed_by = CASE WHEN claimed_by = '' THEN ? ELSE claimed_by END,
+				     claimed_by_name = CASE WHEN claimed_by_name = '' THEN ? ELSE claimed_by_name END,
+				     claimed_at = CASE WHEN claimed_at = 0 THEN ? ELSE claimed_at END,
+				     updated_at = ?
+				 WHERE id = ? AND colony_id = ? AND board_id = ?`,
+				actorID, actorName, now, now, taskID, colonyID, boardID,
+			)
+		} else {
+			res, err = k.db.ExecContext(
+				ctx,
+				`UPDATE kanban_tasks SET status = 'doing', updated_at = ?
+				 WHERE id = ? AND colony_id = ? AND board_id = ?`,
+				now, taskID, colonyID, boardID,
+			)
+		}
+	default:
 		res, err = k.db.ExecContext(
 			ctx,
 			`UPDATE kanban_tasks SET status = ?, updated_at = ?
@@ -317,6 +344,31 @@ func (k *KanbanService) HumanSetStatus(ctx context.Context, colonyID, boardID, t
 	}
 	_ = k.SyncItemToDoc(ctx, boardID, t.ItemID)
 	return t, nil
+}
+
+// HumanDeleteTask removes a Kanban task from SQLite and syncs the board Yjs document.
+func (k *KanbanService) HumanDeleteTask(ctx context.Context, colonyID, boardID, taskID string) error {
+	var itemID string
+	err := k.db.QueryRowContext(
+		ctx,
+		`SELECT item_id FROM kanban_tasks WHERE id = ? AND colony_id = ? AND board_id = ?`,
+		taskID, colonyID, boardID,
+	).Scan(&itemID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrTaskNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := k.db.ExecContext(
+		ctx,
+		`DELETE FROM kanban_tasks WHERE id = ? AND colony_id = ? AND board_id = ?`,
+		taskID, colonyID, boardID,
+	); err != nil {
+		return err
+	}
+	_ = k.SyncItemToDoc(ctx, boardID, itemID)
+	return nil
 }
 
 // ReleaseStaleClaims releases any 'doing' claims idle longer than maxIdle back to 'todo'.

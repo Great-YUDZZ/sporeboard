@@ -526,6 +526,180 @@ a:focus-visible {
   cursor: grabbing;
 }
 
+/* Pure Foto & Video tanpa card pembungkus */
+.sb-media-pure {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  cursor: grab;
+  transition: box-shadow 120ms var(--sb-ease);
+}
+
+.sb-media-pure:active {
+  cursor: grabbing;
+}
+
+.sb-media-pure.is-selected {
+  box-shadow: 0 0 0 2px var(--sb-accent-sage);
+}
+
+.sb-media-pure.is-connect-source {
+  box-shadow: 0 0 0 2px var(--sb-accent-sage);
+}
+
+.sb-media-pure-el {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 10px;
+  object-fit: cover;
+  user-select: none;
+}
+
+.sb-media-float-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 9px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border-hairline);
+  box-shadow: var(--sb-shadow-card);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--sb-ease);
+}
+
+.sb-media-pure:hover .sb-media-float-actions,
+.sb-media-float-actions.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Pratinjau inline Docs (.docx), Excel (.xlsx/.csv), & Teks */
+.sb-doc-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sb-text-primary);
+  padding: 2px 4px;
+  user-select: text;
+}
+
+.sb-doc-preview p {
+  margin: 0 0 8px 0;
+}
+
+.sb-doc-preview h1,
+.sb-doc-preview h2,
+.sb-doc-preview h3 {
+  margin: 10px 0 6px 0;
+  font-weight: 700;
+}
+
+.sb-doc-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+.sb-doc-preview th,
+.sb-doc-preview td {
+  border: 1px solid var(--sb-border-hairline);
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.sb-doc-text-preview {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--sb-bg-inset);
+  font-family: var(--sb-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.sb-sheet-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sb-sheet-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.sb-sheet-tab {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-inset);
+  color: var(--sb-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sb-sheet-tab.is-active {
+  background: var(--sb-accent-sage-soft);
+  border-color: var(--sb-accent-sage);
+  color: var(--sb-accent-sage);
+}
+
+.sb-xlsx-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--sb-border-hairline);
+  border-radius: 8px;
+  background: var(--sb-bg-canvas);
+}
+
+.sb-xlsx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  user-select: text;
+}
+
+.sb-xlsx-table th,
+.sb-xlsx-table td {
+  border-right: 1px solid var(--sb-border-hairline);
+  border-bottom: 1px solid var(--sb-border-hairline);
+  padding: 5px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sb-xlsx-table th {
+  position: sticky;
+  top: 0;
+  background: var(--sb-bg-elevated);
+  font-weight: 700;
+  color: var(--sb-text-primary);
+}
+
 .sb-hypha-label-input {
   width: 120px;
   padding: 3px 8px;

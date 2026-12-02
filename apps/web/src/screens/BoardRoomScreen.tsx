@@ -254,7 +254,7 @@ export function BoardRoomScreen({
 
   const handleKanbanHumanAction = useCallback(
     async (
-      action: "create" | "mark_done" | "reopen",
+      action: "create" | "move" | "mark_done" | "reopen" | "delete",
       itemId: string,
       payload: Record<string, unknown>,
     ) => {
@@ -263,7 +263,15 @@ export function BoardRoomScreen({
         itemId,
         ...payload,
       });
-      onNotify(action === "mark_done" ? "Tugas ditandai selesai." : "Daftar tugas diperbarui.");
+      if (action === "mark_done") {
+        onNotify("Tugas ditandai selesai.");
+      } else if (action === "delete") {
+        onNotify("Tugas dihapus dari papan Kanban.");
+      } else if (action === "move") {
+        onNotify("Status tugas Kanban diperbarui.");
+      } else {
+        onNotify("Daftar tugas diperbarui.");
+      }
     },
     [session.serverUrl, session.token, board.id, onNotify],
   );
@@ -342,14 +350,6 @@ export function BoardRoomScreen({
             <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
               {remotePeers.length + 1} online
             </span>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ minHeight: 32, padding: "0 10px" }}
-              onClick={onToggleReduceMotion}
-            >
-              {reduceMotion ? "Animasi mati" : "Animasi aktif"}
-            </button>
             <button
               type="button"
               className="btn-secondary"

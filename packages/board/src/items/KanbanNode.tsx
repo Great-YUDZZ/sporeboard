@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type FormEvent } from "react";
+import { memo, useMemo, useState, type DragEvent, type FormEvent } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
@@ -15,11 +15,14 @@ const COLUMNS: { status: TaskStatus; label: string }[] = [
   { status: "done", label: "Selesai" },
 ];
 
+const COLUMN_ORDER: TaskStatus[] = ["todo", "doing", "review", "done"];
+
 function KanbanNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
   const {
     boardDoc,
+    author,
     readOnly,
     connectMode,
     connectSourceId,
@@ -33,10 +36,12 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
   const isEditing = !readOnly && activeEditItemId === id;
 
   const itemMap = nodeData.itemMap;
-  const title = String(itemMap.get("title") ?? "Tugas agent");
+  const title = String(itemMap.get("title") ?? "Papan Kanban");
   const [taskTitle, setTaskTitle] = useState("");
   const [taskAcceptance, setTaskAcceptance] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const [dropCol, setDropCol] = useState<TaskStatus | null>(null);
 
   const tasksArray = useMemo(() => {
     const existing = itemMap.get("tasks");
@@ -92,28 +97,72 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
     }
   };
 
-  const handleMarkDone = async (taskId: string, raw: Y.Map<unknown>) => {
+  const handleMoveTask = async (
+    taskId: string,
+    raw: Y.Map<unknown>,
+    nextStatus: TaskStatus,
+  ) => {
     if (readOnly) return;
-    if (onKanbanHumanAction) {
-      await onKanbanHumanAction("mark_done", id, { taskId });
-    } else {
+    if (String(raw.get("status") ?? "todo") === nextStatus) return;
+
+    const applyLocal = () => {
       boardDoc.transactLocal(() => {
-        raw.set("status", "done");
+        raw.set("status", nextStatus);
+        if (nextStatus === "todo") {
+          raw.set("claimedBy", "");
+          raw.set("claimedByName", "");
+          raw.set("claimedAt", 0);
+        } else if (nextStatus === "doing" && !String(raw.get("claimedBy") ?? "")) {
+          raw.set("claimedBy", author.userId);
+          raw.set("claimedByName", author.name);
+          raw.set("claimedAt", Date.now());
+        }
       });
+    };
+
+    if (onKanbanHumanAction) {
+      try {
+        await onKanbanHumanAction("move", id, { taskId, status: nextStatus });
+      } catch {
+        // Fallback lokal agar tetap responsif saat offline atau tugas belum disinkron ke SQLite.
+        applyLocal();
+      }
+    } else {
+      applyLocal();
     }
   };
 
-  const handleReopen = async (taskId: string, raw: Y.Map<unknown>) => {
+  const handleDeleteTask = async (taskId: string, index: number) => {
     if (readOnly) return;
-    if (onKanbanHumanAction) {
-      await onKanbanHumanAction("reopen", id, { taskId });
-    } else {
+    const deleteLocal = () => {
       boardDoc.transactLocal(() => {
-        raw.set("status", "todo");
-        raw.set("claimedBy", "");
-        raw.set("claimedByName", "");
-        raw.set("claimedAt", 0);
+        if (index >= 0 && index < tasksArray.length) {
+          tasksArray.delete(index, 1);
+        }
       });
+    };
+
+    if (onKanbanHumanAction) {
+      try {
+        await onKanbanHumanAction("delete", id, { taskId });
+      } catch {
+        deleteLocal();
+      }
+    } else {
+      deleteLocal();
+    }
+  };
+
+  const handleDropOnColumn = (e: DragEvent<HTMLDivElement>, targetStatus: TaskStatus) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const droppedId = e.dataTransfer.getData("text/spore-kanban-task") || draggingTaskId;
+    setDropCol(null);
+    setDraggingTaskId(null);
+    if (!droppedId) return;
+    const found = tasks.find((t) => t.id === droppedId);
+    if (found && found.status !== targetStatus) {
+      void handleMoveTask(found.id, found.raw, targetStatus);
     }
   };
 
@@ -142,8 +191,8 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
     >
       <NodeResizer
         isVisible={Boolean(selected) && !readOnly}
-        minWidth={460}
-        minHeight={260}
+        minWidth={480}
+        minHeight={280}
         lineStyle={{ borderColor: "var(--sb-accent-sage)" }}
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
@@ -158,10 +207,10 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
           readOnly={readOnly || !isEditing}
           tabIndex={isEditing ? 0 : -1}
           style={isEditing ? undefined : { pointerEvents: "none" }}
-          aria-label="Judul papan tugas agent"
+          aria-label="Judul papan Kanban"
           onChange={(e) => boardDoc.updateItemField(id, "title", e.target.value)}
         />
-        <span className="sb-agent-ring-badge">
+        <span className="sb-agent-ring-badge" title="Dapat digunakan bersama oleh manusia dan AI agent">
           <span className="sb-agent-ring-dot" aria-hidden="true" />
           Kanban
         </span>
@@ -182,25 +231,40 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div
-        className={isEditing ? "sb-node-body nodrag nowheel" : "sb-node-body"}
-        onPointerDown={isEditing ? (e) => e.stopPropagation() : undefined}
-      >
+      <div className="sb-node-body nowheel">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, flex: 1, minHeight: 140 }}>
           {COLUMNS.map((col) => {
             const colTasks = tasks.filter((t) => t.status === col.status);
+            const colIdx = COLUMN_ORDER.indexOf(col.status);
+            const prevStatus = colIdx > 0 ? COLUMN_ORDER[colIdx - 1] : null;
+            const nextStatus = colIdx < COLUMN_ORDER.length - 1 ? COLUMN_ORDER[colIdx + 1] : null;
+            const isDropTarget = dropCol === col.status;
+
             return (
               <div
                 key={col.status}
+                onDragOver={(e) => {
+                  if (readOnly) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dropCol !== col.status) setDropCol(col.status);
+                }}
+                onDragLeave={() => {
+                  if (dropCol === col.status) setDropCol(null);
+                }}
+                onDrop={(e) => handleDropOnColumn(e, col.status)}
                 style={{
                   display: "flex",
                   flexDirection: "column",
                   gap: 6,
                   padding: 8,
                   borderRadius: 8,
-                  background: "var(--sb-bg-inset)",
-                  border: "1px solid var(--sb-border-hairline)",
+                  background: isDropTarget ? "var(--sb-accent-sage-soft)" : "var(--sb-bg-inset)",
+                  border: isDropTarget
+                    ? "1px dashed var(--sb-accent-sage)"
+                    : "1px solid var(--sb-border-hairline)",
                   overflowY: "auto",
+                  transition: "background-color 120ms ease, border-color 120ms ease",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, fontWeight: 700, color: "var(--sb-text-secondary)" }}>
@@ -210,6 +274,18 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
                 {colTasks.map((t) => (
                   <div
                     key={t.id}
+                    draggable={!readOnly}
+                    className="nodrag"
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      setDraggingTaskId(t.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/spore-kanban-task", t.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingTaskId(null);
+                      setDropCol(null);
+                    }}
                     style={{
                       padding: 8,
                       borderRadius: 8,
@@ -219,50 +295,94 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
                       display: "flex",
                       flexDirection: "column",
                       gap: 4,
+                      cursor: readOnly ? "default" : "grab",
+                      opacity: draggingTaskId === t.id ? 0.55 : 1,
                     }}
                   >
-                    <strong style={{ fontSize: 12 }}>{t.title}</strong>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 4 }}>
+                      <strong style={{ fontSize: 12, wordBreak: "break-word" }}>{t.title}</strong>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="nodrag"
+                          aria-label={`Hapus tugas ${t.title}`}
+                          title="Hapus tugas"
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "var(--sb-text-muted)",
+                            fontSize: 11,
+                            lineHeight: 1,
+                            padding: "2px 4px",
+                            cursor: "pointer",
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleDeleteTask(t.id, t.index);
+                          }}
+                        >
+                          x
+                        </button>
+                      )}
+                    </div>
                     {t.acceptance && (
-                      <div style={{ fontSize: 11, color: "var(--sb-text-muted)" }}>{t.acceptance}</div>
+                      <div style={{ fontSize: 11, color: "var(--sb-text-muted)", wordBreak: "break-word" }}>
+                        {t.acceptance}
+                      </div>
                     )}
                     {t.claimedByName && (
                       <div style={{ fontSize: 11, color: "var(--sb-status-agent)" }}>
-                        Diklaim: {t.claimedByName}
+                        Pelaksana: {t.claimedByName}
                       </div>
                     )}
-                    {!readOnly && col.status === "review" && (
+                    {!readOnly && (
                       <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-                        <button
-                          type="button"
-                          style={{
-                            flex: 1,
-                            padding: "4px 6px",
-                            borderRadius: 6,
-                            border: "none",
-                            background: "var(--sb-accent-sage)",
-                            color: "#FFFFFF",
-                            fontSize: 11,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                          }}
-                          onClick={() => void handleMarkDone(t.id, t.raw)}
-                        >
-                          Tandai selesai
-                        </button>
-                        <button
-                          type="button"
-                          style={{
-                            padding: "4px 6px",
-                            borderRadius: 6,
-                            border: "1px solid var(--sb-border-hairline)",
-                            background: "transparent",
-                            fontSize: 11,
-                            cursor: "pointer",
-                          }}
-                          onClick={() => void handleReopen(t.id, t.raw)}
-                        >
-                          Ulang
-                        </button>
+                        {prevStatus && (
+                          <button
+                            type="button"
+                            className="nodrag"
+                            title={`Pindah ke ${COLUMNS[colIdx - 1].label}`}
+                            style={{
+                              padding: "3px 6px",
+                              borderRadius: 6,
+                              border: "1px solid var(--sb-border-hairline)",
+                              background: "transparent",
+                              color: "var(--sb-text-secondary)",
+                              fontSize: 11,
+                              cursor: "pointer",
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleMoveTask(t.id, t.raw, prevStatus);
+                            }}
+                          >
+                            &lt;
+                          </button>
+                        )}
+                        {nextStatus && (
+                          <button
+                            type="button"
+                            className="nodrag"
+                            title={`Pindah ke ${COLUMNS[colIdx + 1].label}`}
+                            style={{
+                              flex: 1,
+                              padding: "3px 6px",
+                              borderRadius: 6,
+                              border: nextStatus === "done" ? "none" : "1px solid var(--sb-border-hairline)",
+                              background: nextStatus === "done" ? "var(--sb-accent-sage)" : "var(--sb-bg-inset)",
+                              color: nextStatus === "done" ? "#FFFFFF" : "var(--sb-text-primary)",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleMoveTask(t.id, t.raw, nextStatus);
+                            }}
+                          >
+                            {COLUMNS[colIdx + 1].label} &gt;
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -273,12 +393,18 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
         </div>
 
         {!readOnly && (
-          <form onSubmit={(e) => void handleCreateTask(e)} style={{ display: "flex", gap: 6, marginTop: 6 }}>
+          <form
+            className="nodrag"
+            onPointerDown={(e) => e.stopPropagation()}
+            onSubmit={(e) => void handleCreateTask(e)}
+            style={{ display: "flex", gap: 6, marginTop: 6 }}
+          >
             <input
               type="text"
+              className="nodrag"
               value={taskTitle}
               onChange={(e) => setTaskTitle(e.target.value)}
-              placeholder="Tambah tugas baru untuk agent..."
+              placeholder="Tambah tugas baru (manusia atau AI agent)..."
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -291,6 +417,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
             />
             <input
               type="text"
+              className="nodrag"
               value={taskAcceptance}
               onChange={(e) => setTaskAcceptance(e.target.value)}
               placeholder="Kriteria selesai (opsional)"
@@ -306,6 +433,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
             />
             <button
               type="submit"
+              className="nodrag"
               disabled={submitting}
               style={{
                 padding: "6px 12px",
@@ -325,7 +453,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
       </div>
 
       <div className="sb-node-footer">
-        <span>Hanya manusia yang dapat memindahkan tugas ke Selesai</span>
+        <span>Seret atau klik tombol kolom untuk memindahkan tugas (AI agent maksimal sampai Tinjau)</span>
         <button type="button" className="sb-icon-btn nodrag" aria-label="Diskusi Kanban" onClick={() => onOpenComments(id)}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M3 4.5a1.5 1.5 0 011.5-1.5h7A1.5 1.5 0 0113 4.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.2V11H4.5A1.5 1.5 0 013 9.5v-5z" strokeLinejoin="round" />
@@ -340,14 +468,14 @@ export const KanbanNode = memo(KanbanNodeInner);
 
 export const kanbanItemKind: ItemKindDefinition = {
   type: "kanban",
-  label: "Tugas agent",
-  defaultSize: { width: 580, height: 320 },
+  label: "Kanban",
+  defaultSize: { width: 620, height: 340 },
   Component: KanbanNode,
   createDefault: (position, createdBy) => ({
     type: "kanban",
     x: position.x,
     y: position.y,
-    title: "Tugas agent",
+    title: "Papan Kanban",
     tasks: [],
     createdBy,
   }),
@@ -356,22 +484,22 @@ export const kanbanItemKind: ItemKindDefinition = {
       id,
       "kanban",
       position,
-      { width: 580, height: 320 },
+      { width: 620, height: 340 },
       author,
-      String(extra?.title ?? "Tugas agent"),
+      String(extra?.title ?? "Papan Kanban"),
     );
     map.set("tasks", new Y.Array<Y.Map<unknown>>());
     return map;
   },
-  serializeForAgent: (data) => `[kanban] ${String(data.title ?? "Tugas agent")}`,
+  serializeForAgent: (data) => `[kanban] ${String(data.title ?? "Papan Kanban")}`,
   serializeYMapForAgent: (itemMap) => {
-    const title = String(itemMap.get("title") ?? "Tugas agent");
+    const title = String(itemMap.get("title") ?? "Papan Kanban");
     const raw = itemMap.get("tasks");
     const items: string[] = [];
     if (raw instanceof Y.Array) {
-      raw.toArray().forEach((t) => {
-        if (t instanceof Y.Map) {
-          items.push(`${String(t.get("title") ?? "")} (${String(t.get("status") ?? "todo")})`);
+      raw.toArray().forEach((entry) => {
+        if (entry instanceof Y.Map) {
+          items.push(`[${String(entry.get("status") ?? "todo")}] ${String(entry.get("title") ?? "")}`);
         }
       });
     }

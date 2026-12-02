@@ -1,9 +1,14 @@
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ItemType } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { NodeHandles } from "../components/NodeHandles.js";
+import {
+  detectPreviewKind,
+  loadDocumentPreview,
+  type DocumentPreviewResult,
+} from "../media/documentPreview.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { getVoterIds } from "../yjs/doc.js";
 
@@ -11,6 +16,15 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function fitAspectSize(naturalW: number, naturalH: number, maxW = 440, maxH = 380): { width: number; height: number } {
+  if (naturalW <= 0 || naturalH <= 0) return { width: 320, height: 240 };
+  const scale = Math.min(maxW / naturalW, maxH / naturalH, 1);
+  return {
+    width: Math.max(160, Math.round(naturalW * scale)),
+    height: Math.max(110, Math.round(naturalH * scale)),
+  };
 }
 
 function MediaNodeInner({ id, data, selected }: NodeProps) {
@@ -36,11 +50,201 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
   const fileMime = String(itemMap.get("fileMime") ?? "application/octet-stream");
   const uploadStatus = String(itemMap.get("uploadStatus") ?? "unavailable");
   const uploadProgress = Number(itemMap.get("uploadProgress") ?? 0);
+  const autoSized = Boolean(itemMap.get("autoSized"));
   const voterIds = getVoterIds(itemMap);
   const hasVoted = voterIds.includes(author.userId);
 
   const fileUrl = fileHash && resolveFileUrl ? resolveFileUrl(fileHash) : "";
   const isReady = uploadStatus === "ready" && Boolean(fileUrl);
+  const isPureVisual = (itemType === "image" || itemType === "video") && isReady;
+  const previewKind = itemType === "file" ? detectPreviewKind(fileName, fileMime) : "binary";
+
+  const [docPreview, setDocPreview] = useState<DocumentPreviewResult | null>(null);
+  const [docLoading, setDocLoading] = useState(false);
+  const [docError, setDocError] = useState("");
+  const [activeSheetIdx, setActiveSheetIdx] = useState(0);
+
+  // Muat pratinjau inline untuk Docs (.docx), Excel (.xlsx/.csv), Teks/MD, dan PDF.
+  useEffect(() => {
+    if (itemType !== "file" || !isReady || previewKind === "binary") {
+      setDocPreview(null);
+      setDocError("");
+      return;
+    }
+    let cancelled = false;
+    let createdBlobUrl: string | undefined;
+    setDocLoading(true);
+    setDocError("");
+
+    void loadDocumentPreview(fileUrl, previewKind)
+      .then((res) => {
+        if (cancelled) {
+          if (res.pdfBlobUrl) URL.revokeObjectURL(res.pdfBlobUrl);
+          return;
+        }
+        createdBlobUrl = res.pdfBlobUrl;
+        setDocPreview(res);
+        setActiveSheetIdx(0);
+        if (!autoSized && !readOnly) {
+          boardDoc.transactLocal(() => {
+            itemMap.set("width", res.idealSize.width);
+            itemMap.set("height", res.idealSize.height);
+            itemMap.set("autoSized", true);
+            itemMap.set("updatedAt", Date.now());
+          });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDocError(err instanceof Error ? err.message : "Gagal memuat isi berkas.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDocLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
+    };
+  }, [itemType, isReady, previewKind, fileUrl, autoSized, readOnly, boardDoc, itemMap]);
+
+  const applyNaturalVisualSize = (naturalW: number, naturalH: number) => {
+    if (autoSized || readOnly || naturalW <= 0 || naturalH <= 0) return;
+    const fitted = fitAspectSize(naturalW, naturalH);
+    boardDoc.transactLocal(() => {
+      itemMap.set("width", fitted.width);
+      itemMap.set("height", fitted.height);
+      itemMap.set("autoSized", true);
+      itemMap.set("updatedAt", Date.now());
+    });
+  };
+
+  // Mode pure tanpa card pembungkus untuk foto dan video yang sudah siap.
+  if (isPureVisual) {
+    const pureClass = [
+      "sb-media-pure",
+      selected ? "is-selected" : "",
+      connectSourceId === id ? "is-connect-source" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    return (
+      <motion.div
+        className={pureClass}
+        {...entryMotion}
+        onClick={() => {
+          if (connectMode) onNodeTapForConnect(id);
+        }}
+        onDoubleClick={(e) => {
+          if (itemType === "image" && !connectMode) {
+            e.stopPropagation();
+            onOpenLightbox?.(fileUrl, fileName);
+          }
+        }}
+      >
+        <NodeResizer
+          isVisible={Boolean(selected) && !readOnly}
+          minWidth={140}
+          minHeight={100}
+          keepAspectRatio={itemType === "image"}
+          lineStyle={{ borderColor: "var(--sb-accent-sage)" }}
+          onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
+        />
+
+        <NodeHandles nodeId={id} />
+
+        {itemType === "image" ? (
+          <img
+            src={fileUrl}
+            alt={fileName}
+            draggable={false}
+            loading="lazy"
+            className="sb-media-pure-el"
+            onLoad={(e) => {
+              applyNaturalVisualSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
+            }}
+          />
+        ) : (
+          <video
+            src={fileUrl}
+            controls
+            preload="metadata"
+            className="sb-media-pure-el"
+            onLoadedMetadata={(e) => {
+              applyNaturalVisualSize(e.currentTarget.videoWidth, e.currentTarget.videoHeight);
+            }}
+          />
+        )}
+
+        <div className={`sb-media-float-actions nodrag ${selected ? "is-visible" : ""}`}>
+          {itemType === "image" && (
+            <button
+              type="button"
+              className="sb-icon-btn nodrag"
+              aria-label="Perbesar foto"
+              title="Perbesar foto"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenLightbox?.(fileUrl, fileName);
+              }}
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M6 2.5H2.5V6M10 2.5h3.5V6M6 13.5H2.5V10M10 13.5h3.5V10" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+          <button
+            type="button"
+            className="sb-icon-btn nodrag"
+            aria-label="Dukung media"
+            style={{
+              fontSize: 11,
+              padding: "2px 6px",
+              color: hasVoted ? "var(--sb-accent-sage)" : "var(--sb-text-secondary)",
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              boardDoc.toggleVote(id, author.userId);
+            }}
+          >
+            +{voterIds.length}
+          </button>
+          <button
+            type="button"
+            className="sb-icon-btn nodrag"
+            aria-label="Diskusi media"
+            title="Buka diskusi"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenComments(id);
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M3 4.5a1.5 1.5 0 011.5-1.5h7A1.5 1.5 0 0113 4.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.2V11H4.5A1.5 1.5 0 013 9.5v-5z" strokeLinejoin="round" />
+            </svg>
+          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="sb-icon-btn nodrag"
+              aria-label="Hapus media"
+              title="Hapus media"
+              onClick={(e) => {
+                e.stopPropagation();
+                boardDoc.softDeleteItem(id);
+              }}
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M5 4.5l.6 8.5h4.8l.6-8.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+        </div>
+      </motion.div>
+    );
+  }
 
   const cardClass = [
     "sb-node-card",
@@ -49,6 +253,8 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
   ]
     .filter(Boolean)
     .join(" ");
+
+  const activeSheet = docPreview?.sheets?.[activeSheetIdx] ?? docPreview?.sheets?.[0];
 
   return (
     <motion.div
@@ -60,7 +266,7 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
     >
       <NodeResizer
         isVisible={Boolean(selected) && !readOnly}
-        minWidth={220}
+        minWidth={240}
         minHeight={150}
         lineStyle={{ borderColor: "var(--sb-accent-sage)" }}
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
@@ -82,11 +288,24 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
         >
           {fileName}
         </span>
+        {isReady && (
+          <a
+            href={`${fileUrl}${fileUrl.includes("?") ? "&" : "?"}download=1`}
+            download={fileName}
+            className="sb-icon-btn nodrag"
+            title="Unduh berkas"
+            aria-label="Unduh berkas"
+            style={{ fontSize: 11, padding: "2px 7px", textDecoration: "none" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            Unduh
+          </a>
+        )}
         {!readOnly && (
           <button
             type="button"
             className="sb-icon-btn nodrag"
-            aria-label="Hapus media"
+            aria-label="Hapus berkas"
             onClick={(e) => {
               e.stopPropagation();
               boardDoc.softDeleteItem(id);
@@ -99,7 +318,7 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body" style={{ justifyContent: "center", alignItems: "center" }}>
+      <div className="sb-node-body nowheel" style={{ padding: previewKind === "pdf" ? 0 : undefined }}>
         {!isReady ? (
           <div style={{ textAlign: "center", width: "100%", padding: 8 }}>
             <div style={{ fontSize: 12, color: "var(--sb-text-muted)", marginBottom: 6 }}>
@@ -119,42 +338,75 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
               </div>
             )}
           </div>
-        ) : itemType === "image" ? (
-          <button
-            type="button"
-            className="nodrag"
-            style={{
-              border: "none",
-              padding: 0,
-              background: "transparent",
-              width: "100%",
-              height: "100%",
-              cursor: "zoom-in",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenLightbox?.(fileUrl, fileName);
-            }}
-          >
-            <img
-              src={fileUrl}
-              alt={fileName}
-              loading="lazy"
-              style={{ maxWidth: "100%", maxHeight: "100%", borderRadius: 8, objectFit: "contain" }}
+        ) : previewKind !== "binary" ? (
+          docLoading ? (
+            <div style={{ fontSize: 12, color: "var(--sb-text-muted)", padding: 10 }}>
+              Memuat isi dokumen...
+            </div>
+          ) : docError ? (
+            <div style={{ fontSize: 12, color: "var(--sb-status-danger)", padding: 8 }}>
+              {docError}
+            </div>
+          ) : docPreview?.kind === "docx" ? (
+            <div
+              className="sb-doc-preview nodrag nowheel"
+              onPointerDown={(e) => e.stopPropagation()}
+              dangerouslySetInnerHTML={{ __html: docPreview.html ?? "" }}
             />
-          </button>
-        ) : itemType === "video" ? (
-          <video
-            src={fileUrl}
-            controls
-            preload="metadata"
-            className="nodrag"
-            style={{ width: "100%", maxHeight: "100%", borderRadius: 8, background: "#000" }}
-            onPointerDown={(e) => e.stopPropagation()}
-          />
+          ) : docPreview?.kind === "xlsx" || docPreview?.kind === "csv" ? (
+            <div className="sb-sheet-container nodrag nowheel" onPointerDown={(e) => e.stopPropagation()}>
+              {docPreview.sheets && docPreview.sheets.length > 1 && (
+                <div className="sb-sheet-tabs">
+                  {docPreview.sheets.map((s, idx) => (
+                    <button
+                      key={s.name}
+                      type="button"
+                      className={`sb-sheet-tab ${idx === activeSheetIdx ? "is-active" : ""}`}
+                      onClick={() => setActiveSheetIdx(idx)}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="sb-xlsx-scroll">
+                <table className="sb-xlsx-table">
+                  <tbody>
+                    {(activeSheet?.rows ?? []).map((row, rIdx) => (
+                      <tr key={rIdx} className={rIdx === 0 ? "is-header-row" : undefined}>
+                        {row.map((cell, cIdx) =>
+                          rIdx === 0 ? (
+                            <th key={cIdx}>{cell}</th>
+                          ) : (
+                            <td key={cIdx}>{cell}</td>
+                          ),
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {activeSheet?.truncated && (
+                  <div style={{ fontSize: 11, color: "var(--sb-text-muted)", padding: "6px 4px" }}>
+                    Menampilkan 150 baris pertama. Unduh berkas untuk melihat seluruh isi.
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : docPreview?.kind === "text" ? (
+            <pre
+              className="sb-doc-text-preview nodrag nowheel"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              {docPreview.text}
+            </pre>
+          ) : docPreview?.kind === "pdf" && docPreview.pdfBlobUrl ? (
+            <iframe
+              src={docPreview.pdfBlobUrl}
+              title={fileName}
+              className="nodrag"
+              style={{ width: "100%", height: "100%", border: "none", flex: 1 }}
+            />
+          ) : null
         ) : (
           <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
             <div style={{ fontSize: 12, color: "var(--sb-text-secondary)" }}>
@@ -227,7 +479,7 @@ export const MediaNode = memo(MediaNodeInner);
 
 function makeMediaKind(type: "image" | "video" | "file", label: string): ItemKindDefinition {
   const defaultSize =
-    type === "file" ? { width: 260, height: 150 } : { width: 320, height: 240 };
+    type === "file" ? { width: 380, height: 240 } : { width: 320, height: 240 };
 
   return {
     type,
