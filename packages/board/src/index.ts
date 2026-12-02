@@ -17,6 +17,7 @@ export * from "./panel/AgentChatPanel.js";
 export * from "./edges/HyphaEdge.js";
 export * from "./canvas/BoardContext.js";
 export * from "./canvas/FloatingDock.js";
+export * from "./canvas/nodeReconcile.js";
 export * from "./canvas/SporeCanvas.js";
 export * from "./sync/provider.js";
 export * from "./sync/tauriBridge.js";

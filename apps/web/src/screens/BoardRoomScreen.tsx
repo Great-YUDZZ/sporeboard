@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentProps } from "react";
 import {
   AgentChatPanel,
   applyNativeInboxUpdates,
@@ -234,6 +234,63 @@ export function BoardRoomScreen({
     [session.serverUrl, session.token],
   );
 
+  const handleFocusHandled = useCallback(() => {
+    setFocusItemId(null);
+  }, []);
+
+  const handleOpenComments = useCallback((itemId: string) => {
+    setSelectedCommentItem(itemId);
+    setDrawerTab("discussion");
+    setDrawerOpen(true);
+  }, []);
+
+  const handleTriggerUpload = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleOpenLightbox = useCallback((url: string, title: string) => {
+    setLightbox({ url, title });
+  }, []);
+
+  const handleKanbanHumanAction = useCallback(
+    async (
+      action: "create" | "mark_done" | "reopen",
+      itemId: string,
+      payload: Record<string, unknown>,
+    ) => {
+      await apiClient.humanKanbanAction(session.serverUrl, session.token, board.id, {
+        action,
+        itemId,
+        ...payload,
+      });
+      onNotify(action === "mark_done" ? "Tugas ditandai selesai." : "Daftar tugas diperbarui.");
+    },
+    [session.serverUrl, session.token, board.id, onNotify],
+  );
+
+  const renderCursorOverlay = useCallback(
+    (rf: Parameters<NonNullable<ComponentProps<typeof SporeCanvas>["renderOverlay"]>>[0]) => (
+      <SporeCursors peers={remotePeers} rfInstance={rf} />
+    ),
+    [remotePeers],
+  );
+
+  const emptyStateNode = useMemo(
+    () => (
+      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: 5 }}>
+        <div style={{ pointerEvents: "auto" }}>
+          <EmptyStateBox
+            title="Papan masih kosong"
+            description="Tambahkan catatan pertama atau unggah media untuk mulai berkolaborasi."
+            actionLabel="Buat catatan pertama"
+            onAction={handleCreateFirstNote}
+          />
+        </div>
+      </div>
+    ),
+    [handleCreateFirstNote],
+  );
+
   const statusText: Record<BoardSyncStatus, string> = {
     connecting: "Menyambungkan...",
     syncing: "Menyinkronkan...",
@@ -327,38 +384,16 @@ export function BoardRoomScreen({
           editingPeersByItem={editingPeersByItem}
           memberNamesById={memberNamesById}
           focusItemId={focusItemId}
-          onFocusHandled={() => setFocusItemId(null)}
+          onFocusHandled={handleFocusHandled}
           onCursorMove={updateCursor}
           onSetEditingItem={setEditingItem}
-          onOpenComments={(itemId) => {
-            setSelectedCommentItem(itemId);
-            setDrawerTab("discussion");
-            setDrawerOpen(true);
-          }}
-          onTriggerUpload={() => fileInputRef.current?.click()}
-          onOpenLightbox={(url, title) => setLightbox({ url, title })}
-          onKanbanHumanAction={async (action, itemId, payload) => {
-            await apiClient.humanKanbanAction(session.serverUrl, session.token, board.id, {
-              action,
-              itemId,
-              ...payload,
-            });
-            onNotify(action === "mark_done" ? "Tugas ditandai selesai." : "Daftar tugas diperbarui.");
-          }}
+          onOpenComments={handleOpenComments}
+          onTriggerUpload={handleTriggerUpload}
+          onOpenLightbox={handleOpenLightbox}
+          onKanbanHumanAction={handleKanbanHumanAction}
           resolveFileUrl={resolveFileUrl}
-          renderOverlay={(rf) => <SporeCursors peers={remotePeers} rfInstance={rf} />}
-          emptyState={
-            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: 5 }}>
-              <div style={{ pointerEvents: "auto" }}>
-                <EmptyStateBox
-                  title="Papan masih kosong"
-                  description="Tambahkan catatan pertama atau unggah media untuk mulai berkolaborasi."
-                  actionLabel="Buat catatan pertama"
-                  onAction={handleCreateFirstNote}
-                />
-              </div>
-            </div>
-          }
+          renderOverlay={renderCursorOverlay}
+          emptyState={emptyStateNode}
         />
       </div>
 

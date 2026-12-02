@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { CURSOR_MAX_HZ } from "@sporeboard/shared";
+import { CURSOR_MAX_HZ, type PresenceState } from "@sporeboard/shared";
+import { arePeerListsEqual } from "../presence/usePresence.js";
 import { buildBoardCacheKey, toWebSocketBaseUrl } from "../sync/provider.js";
 
 describe("Realtime sync helper & cursor throttle constraints", () => {
@@ -25,5 +26,25 @@ describe("Realtime sync helper & cursor throttle constraints", () => {
     }
     expect(sent).toBeLessThanOrEqual(3);
     vi.useRealTimers();
+  });
+
+  it("arePeerListsEqual mencegah re-render sia-sia saat daftar peer remote tidak berubah", () => {
+    expect(arePeerListsEqual([], [])).toBe(true);
+    const peerA: PresenceState = {
+      user: { userId: "u1", name: "Yuda", color: "#26684E", isAgent: false },
+      cursor: { x: 100, y: 200 },
+      editingItemId: null,
+    };
+    const peerACopy: PresenceState = {
+      user: { userId: "u1", name: "Yuda", color: "#26684E", isAgent: false },
+      cursor: { x: 100, y: 200 },
+      editingItemId: null,
+    };
+    const peerAMoved: PresenceState = {
+      ...peerACopy,
+      cursor: { x: 120, y: 200 },
+    };
+    expect(arePeerListsEqual([peerA], [peerACopy])).toBe(true);
+    expect(arePeerListsEqual([peerA], [peerAMoved])).toBe(false);
   });
 });

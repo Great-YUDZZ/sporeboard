@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  applyNodeChanges,
   ConnectionMode,
   Controls,
   MarkerType,
@@ -35,6 +36,7 @@ import {
   type PendingConnectionState,
 } from "./BoardContext.js";
 import { FloatingDock } from "./FloatingDock.js";
+import { reconcileNodesFromYjs } from "./nodeReconcile.js";
 
 export interface SporeCanvasProps {
   boardDoc: SporeBoardDoc;
@@ -99,12 +101,23 @@ function SporeCanvasInner({
   const [activeEditItemId, setActiveEditItemId] = useState<string | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<Set<string>>(() => new Set());
-  const [dragPositions, setDragPositions] = useState<Record<string, { x: number; y: number }>>({});
-  const dragPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
+  const draggingIdsRef = useRef<Set<string>>(new Set());
+  const lastDragPosRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const seenItemIdsRef = useRef<Set<string>>(new Set());
   const rfInstanceRef = useRef<ReactFlowInstance<Node<SporeNodeData>, Edge> | null>(null);
+
+  const [nodes, setNodes] = useState<Node<SporeNodeData>[]>(() =>
+    reconcileNodesFromYjs([], boardDoc.listItems(false), 0, draggingIdsRef.current),
+  );
+
+  // Selaraskan state nodes React Flow setiap kali Yjs (boardDoc atau revision) berubah,
+  // sambil mempertahankan `measured`, `dragging`, dan `selected` agar tidak pernah berkedip.
+  useEffect(() => {
+    setNodes((prev) =>
+      reconcileNodesFromYjs(prev, boardDoc.listItems(false), revision, draggingIdsRef.current),
+    );
+  }, [boardDoc, revision]);
 
   // Amati seluruh perubahan Yjs pada items & edges (deep) dengan throttle microtask.
   useEffect(() => {
@@ -175,7 +188,12 @@ function SporeCanvasInner({
       const x = Number(item.get("x") ?? 0) + Number(item.get("width") ?? 240) / 2;
       const y = Number(item.get("y") ?? 0) + Number(item.get("height") ?? 160) / 2;
       rf.setCenter(x, y, { zoom: 1, duration: reduceMotion ? 0 : 220 });
-      setSelectedIds(new Set([focusItemId]));
+      setNodes((prev) =>
+        prev.map((n) => {
+          const shouldSelect = n.id === focusItemId;
+          return n.selected === shouldSelect ? n : { ...n, selected: shouldSelect };
+        }),
+      );
     }
     onFocusHandled?.();
   }, [focusItemId, boardDoc, rf, reduceMotion, onFocusHandled]);
@@ -183,98 +201,66 @@ function SporeCanvasInner({
   const nodeTypes = useMemo(() => registry.buildReactFlowNodeTypes(), [registry]);
   const availableTypes = useMemo(() => registry.list().map((k) => k.type), [registry]);
 
-  const nodes: Node<SporeNodeData>[] = useMemo(() => {
-    const snapshots = boardDoc.listItems(false);
-    return snapshots.map((item) => {
-      const pendingPos = dragPositions[item.id];
+  const edges: Edge[] = useMemo(() => {
+    return boardDoc.listActiveEdges().map((edge) => {
+      const isSelected = selectedEdgeIds.has(edge.id);
       return {
-        id: item.id,
-        type: item.type,
-        position: pendingPos ?? { x: item.x, y: item.y },
-        style: { width: item.width, height: item.height },
-        selected: selectedIds.has(item.id),
-        data: {
-          itemId: item.id,
-          itemType: item.type,
-          itemMap: item.rawMap,
-          revision,
+        id: edge.id,
+        source: edge.from,
+        target: edge.to,
+        sourceHandle: edge.sourceHandle,
+        targetHandle: edge.targetHandle,
+        type: "hypha",
+        selected: isSelected,
+        data: { label: edge.label },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 16,
+          height: 16,
+          color: isSelected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)",
         },
       };
     });
-  }, [boardDoc, revision, selectedIds, dragPositions]);
-
-  const edges: Edge[] = useMemo(() => {
-    return boardDoc.listActiveEdges().map((edge) => ({
-      id: edge.id,
-      source: edge.from,
-      target: edge.to,
-      sourceHandle: edge.sourceHandle,
-      targetHandle: edge.targetHandle,
-      type: "hypha",
-      selected: selectedEdgeIds.has(edge.id),
-      data: { label: edge.label },
-      markerEnd: {
-        type: MarkerType.ArrowClosed,
-        width: 16,
-        height: 16,
-        color: selectedEdgeIds.has(edge.id) ? "var(--sb-accent-sage)" : "var(--sb-border-strong)",
-      },
-    }));
   }, [boardDoc, revision, selectedEdgeIds]);
 
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      const draftUpdates: Record<string, { x: number; y: number } | null> = {};
-      let hasDraftChange = false;
+    (changes: NodeChange<Node<SporeNodeData>>[]) => {
+      const nonRemoveChanges: NodeChange<Node<SporeNodeData>>[] = [];
 
       for (const ch of changes) {
         if (ch.type === "position") {
           if (ch.dragging) {
+            draggingIdsRef.current.add(ch.id);
             if (ch.position) {
-              dragPositionsRef.current[ch.id] = ch.position;
-              draftUpdates[ch.id] = ch.position;
-              hasDraftChange = true;
+              lastDragPosRef.current.set(ch.id, ch.position);
             }
           } else {
-            const finalPos = ch.position ?? dragPositionsRef.current[ch.id];
+            draggingIdsRef.current.delete(ch.id);
+            const finalPos = ch.position ?? lastDragPosRef.current.get(ch.id);
+            lastDragPosRef.current.delete(ch.id);
             if (finalPos && !readOnly) {
-              // Tulis posisi akhir ke Yjs lebih dulu sebelum menghapus draft agar tidak terjadi kedipan snap-back 1 frame.
               boardDoc.moveItem(ch.id, finalPos.x, finalPos.y);
             }
-            if (ch.id in dragPositionsRef.current) {
-              delete dragPositionsRef.current[ch.id];
-              draftUpdates[ch.id] = null;
-              hasDraftChange = true;
-            }
           }
+          nonRemoveChanges.push(ch);
         } else if (ch.type === "select") {
-          setSelectedIds((prev) => {
-            const next = new Set(prev);
-            if (ch.selected) next.add(ch.id);
-            else next.delete(ch.id);
-            return next;
-          });
           if (!ch.selected) {
             setActiveEditItemId((prev) => (prev === ch.id ? null : prev));
           }
-        } else if (ch.type === "remove" && !readOnly) {
-          boardDoc.softDeleteItem(ch.id);
-          setActiveEditItemId((prev) => (prev === ch.id ? null : prev));
+          nonRemoveChanges.push(ch);
+        } else if (ch.type === "remove") {
+          if (!readOnly) {
+            boardDoc.softDeleteItem(ch.id);
+            setActiveEditItemId((prev) => (prev === ch.id ? null : prev));
+          }
+        } else {
+          // Pertahankan `dimensions` dan perubahan internal lain lewat applyNodeChanges.
+          nonRemoveChanges.push(ch);
         }
       }
 
-      if (hasDraftChange) {
-        setDragPositions((prev) => {
-          const next = { ...prev };
-          for (const [id, pos] of Object.entries(draftUpdates)) {
-            if (pos === null) {
-              delete next[id];
-            } else {
-              next[id] = pos;
-            }
-          }
-          return next;
-        });
+      if (nonRemoveChanges.length > 0) {
+        setNodes((prev) => applyNodeChanges(nonRemoveChanges, prev));
       }
     },
     [boardDoc, readOnly],
@@ -282,17 +268,10 @@ function SporeCanvasInner({
 
   const handleNodeDragStop = useCallback(
     (_ev: unknown, node: Node<SporeNodeData>) => {
-      if (!readOnly && node.position) {
+      const hadPending = lastDragPosRef.current.delete(node.id);
+      draggingIdsRef.current.delete(node.id);
+      if (hadPending && !readOnly && node.position) {
         boardDoc.moveItem(node.id, node.position.x, node.position.y);
-      }
-      if (node.id in dragPositionsRef.current) {
-        delete dragPositionsRef.current[node.id];
-        setDragPositions((prev) => {
-          if (!(node.id in prev)) return prev;
-          const next = { ...prev };
-          delete next[node.id];
-          return next;
-        });
       }
     },
     [boardDoc, readOnly],
@@ -303,6 +282,8 @@ function SporeCanvasInner({
       for (const ch of changes) {
         if (ch.type === "select") {
           setSelectedEdgeIds((prev) => {
+            const has = prev.has(ch.id);
+            if ((ch.selected && has) || (!ch.selected && !has)) return prev;
             const next = new Set(prev);
             if (ch.selected) next.add(ch.id);
             else next.delete(ch.id);
@@ -406,10 +387,18 @@ function SporeCanvasInner({
       const centerY = (-vp.y + window.innerHeight * 0.36) / vp.zoom + (Math.random() * 48 - 24);
       const { id, map } = registry.createItemYMap(type, { x: centerX, y: centerY }, author);
       boardDoc.insertItemMap(id, map);
-      setSelectedIds(new Set([id]));
       setActiveEditItemId(null);
+      setNodes((prev) => {
+        const reconciled = reconcileNodesFromYjs(
+          prev,
+          boardDoc.listItems(false),
+          revision + 1,
+          draggingIdsRef.current,
+        );
+        return reconciled.map((n) => ({ ...n, selected: n.id === id }));
+      });
     },
-    [readOnly, rf, registry, author, boardDoc],
+    [readOnly, rf, registry, author, boardDoc, revision],
   );
 
   const handlePointerMove = useCallback(
@@ -436,6 +425,20 @@ function SporeCanvasInner({
     return true;
   }, []);
 
+  const handleSetEditingItem = useCallback(
+    (itemId: string | null) => {
+      onSetEditingItem?.(itemId);
+    },
+    [onSetEditingItem],
+  );
+
+  const handleOpenComments = useCallback(
+    (itemId: string) => {
+      onOpenComments?.(itemId);
+    },
+    [onOpenComments],
+  );
+
   const contextValue = useMemo(
     () => ({
       boardDoc,
@@ -451,12 +454,12 @@ function SporeCanvasInner({
       pendingConnection,
       hoveredTargetHandle,
       shouldAnimateEntry,
-      onSetEditingItem: (itemId: string | null) => onSetEditingItem?.(itemId),
-      onSetActiveEditItem: (itemId: string | null) => setActiveEditItemId(itemId),
+      onSetEditingItem: handleSetEditingItem,
+      onSetActiveEditItem: setActiveEditItemId,
       onNodeTapForConnect: handleNodeTapForConnect,
       onHandleClick: handleHandleClick,
       onHandleHover: setHoveredTargetHandle,
-      onOpenComments: (itemId: string) => onOpenComments?.(itemId),
+      onOpenComments: handleOpenComments,
       onRequestUploadMedia,
       onOpenLightbox,
       onKanbanHumanAction,
@@ -477,10 +480,10 @@ function SporeCanvasInner({
       pendingConnection,
       hoveredTargetHandle,
       shouldAnimateEntry,
-      onSetEditingItem,
+      handleSetEditingItem,
       handleNodeTapForConnect,
       handleHandleClick,
-      onOpenComments,
+      handleOpenComments,
       onRequestUploadMedia,
       onOpenLightbox,
       onKanbanHumanAction,

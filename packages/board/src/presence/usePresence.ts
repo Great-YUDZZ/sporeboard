@@ -4,6 +4,27 @@ import { CURSOR_MAX_HZ, type PresenceState, type PresenceUser } from "@sporeboar
 
 const MIN_CURSOR_INTERVAL_MS = Math.ceil(1000 / CURSOR_MAX_HZ); // >= 100ms (maks 10 Hz)
 
+export function arePeerListsEqual(a: PresenceState[], b: PresenceState[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const pa = a[i];
+    const pb = b[i];
+    if (
+      pa.user.userId !== pb.user.userId ||
+      pa.user.name !== pb.user.name ||
+      pa.user.color !== pb.user.color ||
+      pa.user.isAgent !== pb.user.isAgent ||
+      pa.editingItemId !== pb.editingItemId ||
+      (pa.cursor?.x ?? null) !== (pb.cursor?.x ?? null) ||
+      (pa.cursor?.y ?? null) !== (pb.cursor?.y ?? null)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export interface UsePresenceResult {
   remotePeers: PresenceState[];
   editingPeersByItem: Record<string, PresenceState[]>;
@@ -58,7 +79,7 @@ export function usePresence(
           editingItemId: candidate.editingItemId ?? null,
         });
       });
-      setRemotePeers(peers);
+      setRemotePeers((prev) => (arePeerListsEqual(prev, peers) ? prev : peers));
     };
 
     syncPeers();

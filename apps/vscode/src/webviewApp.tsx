@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useMemo, useState } from "react";
+import { StrictMode, useCallback, useEffect, useMemo, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import "@sporeboard/board/styles.css";
 import {
@@ -87,6 +87,13 @@ function WebviewBoardApp({ cfg }: { cfg: IdeBootConfig }) {
     author,
   );
 
+  const renderOverlay = useCallback(
+    (rf: Parameters<NonNullable<ComponentProps<typeof SporeCanvas>["renderOverlay"]>>[0]) => (
+      <SporeCursors peers={remotePeers} rfInstance={rf} />
+    ),
+    [remotePeers],
+  );
+
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative" }}>
       <div
@@ -127,7 +134,7 @@ function WebviewBoardApp({ cfg }: { cfg: IdeBootConfig }) {
         editingPeersByItem={editingPeersByItem}
         onCursorMove={updateCursor}
         onSetEditingItem={setEditingItem}
-        renderOverlay={(rf) => <SporeCursors peers={remotePeers} rfInstance={rf} />}
+        renderOverlay={renderOverlay}
       />
     </div>
   );

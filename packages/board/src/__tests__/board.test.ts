@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { applyNodeChanges } from "@xyflow/react";
 import * as Y from "yjs";
+import { reconcileNodesFromYjs } from "../canvas/nodeReconcile.js";
 import { ItemKindRegistry, buildBaseItemMap, type ItemKindDefinition } from "../registry.js";
 import { noteItemKind } from "../items/NoteNode.js";
 import { SporeBoardDoc, type BoardAuthor } from "../yjs/doc.js";
@@ -146,5 +148,53 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     edges = board.listActiveEdges();
     expect(edges).toHaveLength(1);
     expect(edges[0].id).toBe(edgeId);
+  });
+
+  it("reconcileNodesFromYjs selalu menjaga measured/width/height saat drag agar tidak flicker visibility:hidden", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const board = new SporeBoardDoc("board-drag-flicker");
+    const n1 = registry.createItemYMap("note", { x: 40, y: 80 }, authorA, { title: "Kartu A" });
+    const n2 = registry.createItemYMap("note", { x: 400, y: 80 }, authorA, { title: "Kartu B" });
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+
+    const draggingIds = new Set<string>();
+    const initial = reconcileNodesFromYjs([], board.listItems(false), 1, draggingIds);
+    expect(initial).toHaveLength(2);
+    for (const node of initial) {
+      expect(node.measured?.width).toBeGreaterThan(0);
+      expect(node.measured?.height).toBeGreaterThan(0);
+      expect(node.width).toBeGreaterThan(0);
+      expect(node.height).toBeGreaterThan(0);
+      expect(node.initialWidth).toBeGreaterThan(0);
+      expect(node.initialHeight).toBeGreaterThan(0);
+    }
+
+    // Simulasikan drag via applyNodeChanges: node lain tetap mempertahankan referensi objek yang sama,
+    // dan node yang diseret mempertahankan `measured` serta `dragging: true`.
+    draggingIds.add(n1.id);
+    const dragged = applyNodeChanges(
+      [{ type: "position", id: n1.id, dragging: true, position: { x: 185, y: 210 } }],
+      initial,
+    );
+    const draggedN1 = dragged.find((n) => n.id === n1.id)!;
+    const untouchedN2 = dragged.find((n) => n.id === n2.id)!;
+    expect(draggedN1.dragging).toBe(true);
+    expect(draggedN1.measured?.width).toBe(initial.find((n) => n.id === n1.id)!.measured?.width);
+    expect(untouchedN2).toBe(initial.find((n) => n.id === n2.id));
+
+    // Jika update Yjs masuk di tengah drag, posisi node yang sedang diseret tidak boleh ketimpa
+    // dan `measured` wajib tetap ada.
+    const reconciledMidDrag = reconcileNodesFromYjs(dragged, board.listItems(false), 2, draggingIds);
+    const midN1 = reconciledMidDrag.find((n) => n.id === n1.id)!;
+    expect(midN1.position).toEqual({ x: 185, y: 210 });
+    expect(midN1.measured?.width).toBeGreaterThan(0);
+    expect(midN1.measured?.height).toBeGreaterThan(0);
+
+    // Reconcile ulang tanpa perubahan wajib mengembalikan referensi array yang persis sama.
+    const sameRef = reconcileNodesFromYjs(reconciledMidDrag, board.listItems(false), 2, draggingIds);
+    expect(sameRef).toBe(reconciledMidDrag);
   });
 });
