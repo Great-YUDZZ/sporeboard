@@ -364,9 +364,9 @@ fn find_tailscale_binary() -> Option<PathBuf> {
     }
     #[cfg(target_os = "windows")]
     {
-        let standard = Path::new(r"C:\Program Files\Tailscale\tailscale.exe");
+        let standard = PathBuf::from(r"C:\Program Files\Tailscale\tailscale.exe");
         if standard.is_file() {
-            return Some(standard.to_path_buf());
+            return Some(standard);
         }
     }
     None
