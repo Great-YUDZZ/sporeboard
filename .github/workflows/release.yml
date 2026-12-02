@@ -119,6 +119,7 @@ jobs:
           SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDK_MANAGER" --licenses > /dev/null || true
           "$SDK_MANAGER" "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;26.3.11579264"
+          "$SDK_MANAGER" "platforms;android-36" "build-tools;36.0.0" || true
           yes | "$SDK_MANAGER" --licenses > /dev/null || true
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
           echo "NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
@@ -129,8 +130,14 @@ jobs:
       - name: Initialize & Build Android APK
         working-directory: apps/desktop
         run: |
-          npx --yes @tauri-apps/cli@2 android init --ci
-          npx --yes @tauri-apps/cli@2 android build --apk --target aarch64
+          set -o pipefail
+          npx --yes @tauri-apps/cli@2 android init --ci 2>&1 | tee /tmp/android-build.log
+          npx --yes @tauri-apps/cli@2 android build --apk --target aarch64 2>&1 | tee -a /tmp/android-build.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-build-log
+          path: /tmp/android-build.log
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
