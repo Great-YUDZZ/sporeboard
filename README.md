@@ -58,31 +58,61 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 
 ```text
 sporeboard/
-  packages/
-    shared/             # Konstanta identitas, tipe data, dan kontrak protokol bersama
-    board/src/          # Mesin kanvas bersama (ItemKind registry, Yjs, React Flow)
-      canvas/           # SporeCanvas, BoardContext, FloatingDock, nodeReconcile
-      components/       # NodeHandles (4 sisi), VotePill
-      edges/            # HyphaEdge, HyphaConnectionLine (preview live)
-      editor/           # CollaborativeNoteEditor (CodeMirror 6 + Y.Text)
-      items/            # NoteNode, TodoNode, KanbanNode, ProgressNode, ShapeNode, MediaNode
-      media/            # chunkUploader, documentPreview (.docx, .xlsx, .csv, .pdf)
-      panel/            # DeletedItemsPanel, DiscussionPanel, AgentChatPanel
-      presence/         # usePresence, SporeCursors
-      sync/             # BoardSyncProvider, tauriBridge
-      yjs/              # SporeBoardDoc & Y.UndoManager
-  apps/
-    web/                # Aplikasi web Vite + React + desktopBridge & smart inviteParser
-    desktop/            # Pembungkus Tauri 2 (sidecar.rs, tunnel.rs, system tray, android/)
-    vscode/             # Ekstensi webview untuk VS Code & Antigravity IDE
-  server/
-    cmd/sporeboard/     # Entrypoint binary server & CLI (recover-owner, backup, restore)
-    internal/           # api, auth, backup, config (network/LAN), db, filestore, mcp, sync, webui
-  scripts/              # Skrip build rilis lokal lintas target (build-release.sh)
-  docs/                 # Audit lisensi AGPL-3.0 (LICENSE_AUDIT.md) & catatan keamanan (SECURITY.md)
-  AGENTS.md             # Panduan kerja kontributor & AI coding agent
-  CHANGELOG.md          # Riwayat perubahan per versi rilis
-  LICENSE               # Lisensi GNU AGPL-3.0
+├── packages/
+│   ├── shared/                           # Konstanta identitas, tipe data, dan kontrak protokol
+│   └── board/                            # Mesin kanvas bersama (React Flow, Yjs, ItemKind)
+│       └── src/
+│           ├── canvas/                   # SporeCanvas, BoardContext, FloatingDock, nodeReconcile
+│           ├── components/               # NodeHandles (4 sisi), VotePill
+│           ├── edges/                    # HyphaEdge, HyphaConnectionLine (preview live)
+│           ├── editor/                   # CollaborativeNoteEditor (CodeMirror 6 + Y.Text)
+│           ├── items/                    # NoteNode, TodoNode, KanbanNode, ProgressNode, ShapeNode, MediaNode
+│           ├── media/                    # chunkUploader, documentPreview (.docx, .xlsx, .csv, .pdf)
+│           ├── panel/                    # DeletedItemsPanel, DiscussionPanel, AgentChatPanel
+│           ├── presence/                 # usePresence, SporeCursors
+│           ├── sync/                     # BoardSyncProvider, tauriBridge
+│           └── yjs/                      # SporeBoardDoc dan Y.UndoManager
+├── apps/
+│   ├── web/                              # Lapisan Antarmuka Web (Vite + React + TypeScript)
+│   │   ├── vite.config.ts
+│   │   └── src/
+│   │       ├── App.tsx
+│   │       ├── lib/                      # api, storage, desktopBridge, inviteParser
+│   │       ├── screens/                  # JoinColonyScreen, ColonyWorkspaceScreen, BoardRoomScreen
+│   │       └── components/               # Empat boundary states (Skeleton, Empty, Error, Toast)
+│   ├── desktop/                          # Pembungkus Native Tauri 2 (Linux, Windows, Android)
+│   │   ├── android/                      # Proyek Android dan background sync WorkManager
+│   │   └── src-tauri/
+│   │       ├── Cargo.toml
+│   │       ├── tauri.conf.json
+│   │       └── src/
+│   │           ├── main.rs
+│   │           ├── lib.rs                # IPC Tauri, System Tray, dan lifecycle desktop
+│   │           ├── sidecar.rs            # Manajer auto-start server Go dan pencarian port
+│   │           └── tunnel.rs             # Cloudflare Quick Tunnel (auto-unduh) dan Tailscale
+│   └── vscode/                           # Ekstensi Webview untuk VS Code dan Antigravity IDE
+├── server/                               # Server Go Single Binary (HTTP, WebSocket, SQLite, MCP)
+│   ├── cmd/
+│   │   └── sporeboard/                   # Entrypoint server dan CLI (recover-owner, backup, restore)
+│   └── internal/
+│       ├── api/                          # REST API koloni, papan, RBAC, upload, dan kontrol lokal
+│       ├── auth/                         # Kode undangan 6 karakter, token hash SHA-256, rate limiter
+│       ├── backup/                       # Backup VACUUM INTO, restore SHA-256, dan cleanup file
+│       ├── config/                       # Env config, CORS/Origin, dan deteksi IP LAN otomatis
+│       ├── db/                           # Skema SQLite WAL dan migrasi
+│       ├── filestore/                    # Interface FileStore dan penyimpanan blob SHA-256
+│       ├── integration/                  # Uji simulasi beban 10 client WebSocket + 2 AI agent
+│       ├── mcp/                          # Server MCP (/mcp), Kanban atomic claim, dan agent chat
+│       ├── sync/                         # Hub CRDT Yjs berbasis Deln0r/ygo
+│       └── webui/                        # Web UI tertanam (-tags embedweb)
+├── scripts/
+│   └── build-release.sh                  # Skrip build rilis lokal lintas target
+├── docs/
+│   ├── LICENSE_AUDIT.md                  # Daftar audit kecocokan lisensi AGPL-3.0
+│   └── SECURITY.md                       # Catatan arsitektur dan audit keamanan
+├── AGENTS.md                             # Panduan kerja kontributor dan AI coding agent
+├── CHANGELOG.md                          # Riwayat perubahan per versi rilis
+└── LICENSE                               # Lisensi GNU Affero General Public License v3.0
 ```
 
 ## Menjalankan Uji & Build
