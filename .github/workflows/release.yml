@@ -31,16 +31,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - uses: actions/setup-go@v5
         with:
           go-version: "1.23.4"
-      - name: Build static Go single binaries (Linux & Windows)
+      - run: npm ci
+      - run: npm run build:web
+      - name: Embed Web UI & Build static Go single binaries (Linux & Windows)
         run: |
+          rm -rf server/internal/webui/dist
+          cp -r apps/web/dist server/internal/webui/dist
           mkdir -p release-assets
           cd server
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../release-assets/sporeboard-server-linux-amd64 ./cmd/sporeboard
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../release-assets/sporeboard-server-linux-arm64 ./cmd/sporeboard
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../release-assets/sporeboard-server-windows-amd64.exe ./cmd/sporeboard
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags embedweb -trimpath -ldflags="-s -w" -o ../release-assets/sporeboard-server-linux-amd64 ./cmd/sporeboard
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags embedweb -trimpath -ldflags="-s -w" -o ../release-assets/sporeboard-server-linux-arm64 ./cmd/sporeboard
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -tags embedweb -trimpath -ldflags="-s -w" -o ../release-assets/sporeboard-server-windows-amd64.exe ./cmd/sporeboard
       - uses: actions/upload-artifact@v4
         with:
           name: server-binaries
@@ -63,13 +70,17 @@ jobs:
           path: apps/vscode/*.vsix
 
   build-desktop:
-    needs: verify
+    needs: [verify, build-server]
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: ubuntu-22.04
+            server_asset: sporeboard-server-linux-amd64
+            target_bin: sporeboard-server-x86_64-unknown-linux-gnu
           - platform: windows-latest
+            server_asset: sporeboard-server-windows-amd64.exe
+            target_bin: sporeboard-server-x86_64-pc-windows-msvc.exe
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +88,16 @@ jobs:
         with:
           node-version: "20"
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-binaries
+          path: server/bin
+      - name: Prepare Desktop Sidecar Binary
+        shell: bash
+        run: |
+          mkdir -p apps/desktop/src-tauri/binaries
+          cp "server/bin/${{ matrix.server_asset }}" "apps/desktop/src-tauri/binaries/${{ matrix.target_bin }}"
+          chmod +x "apps/desktop/src-tauri/binaries/${{ matrix.target_bin }}" || true
       - name: Install Linux WebKitGTK dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |

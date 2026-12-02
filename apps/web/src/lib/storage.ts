@@ -1,7 +1,9 @@
 import type { ThemeMode } from "@sporeboard/board";
+import { isTauriDesktop } from "./desktopBridge.js";
 
 export interface StoredSession {
   serverUrl: string;
+  isLocalSidecar?: boolean;
   token: string;
   userId: string;
   role: "owner" | "member";
@@ -23,6 +25,7 @@ export function loadStoredSession(): StoredSession | null {
     if (!parsed.token || !parsed.colonyId || !parsed.userId) return null;
     return {
       serverUrl: parsed.serverUrl || defaultServerUrl(),
+      isLocalSidecar: Boolean(parsed.isLocalSidecar),
       token: parsed.token,
       userId: parsed.userId,
       role: parsed.role === "owner" ? "owner" : "member",
@@ -70,7 +73,16 @@ export function saveReduceMotion(val: boolean): void {
 }
 
 export function defaultServerUrl(): string {
-  if (typeof window === "undefined") return "http://localhost:8080";
-  // Saat dev Vite (port 5173) memakai origin yang sama lewat proxy Vite.
-  return window.location.origin;
+  if (typeof window === "undefined") return "http://127.0.0.1:8080";
+  const origin = window.location.origin;
+  const isTauriOrigin =
+    isTauriDesktop() ||
+    origin.startsWith("tauri://") ||
+    origin === "http://tauri.localhost" ||
+    origin === "https://tauri.localhost";
+  if (isTauriOrigin) {
+    return "http://127.0.0.1:8080";
+  }
+  // Saat diakses dari browser web atau dev Vite (port 5173), gunakan origin yang sama.
+  return origin;
 }

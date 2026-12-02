@@ -18,6 +18,17 @@ import {
   type BoardDTO,
   type ColonyDTO,
 } from "../lib/api.js";
+import {
+  getTunnelCapabilities,
+  listenDesktopEvent,
+  openTailscaleDownload,
+  startCloudflareTunnel,
+  startTailscaleShare,
+  stopInternetTunnel,
+  type LocalServerStatus,
+  type TunnelCapabilities,
+  type TunnelProgressEvent,
+} from "../lib/desktopBridge.js";
 import type { StoredSession } from "../lib/storage.js";
 import { BoardSkeletonGrid, EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
 
@@ -27,6 +38,8 @@ export interface ColonyWorkspaceScreenProps {
   session: StoredSession;
   theme: ThemeMode;
   reduceMotion: boolean;
+  localServerStatus: LocalServerStatus;
+  onLocalServerStatusChange: (next: LocalServerStatus) => void;
   onToggleTheme: () => void;
   onToggleReduceMotion: () => void;
   onOpenBoard: (board: BoardDTO) => void;
@@ -38,6 +51,8 @@ export function ColonyWorkspaceScreen({
   session,
   theme,
   reduceMotion,
+  localServerStatus,
+  onLocalServerStatusChange,
   onToggleTheme,
   onToggleReduceMotion,
   onOpenBoard,
@@ -66,7 +81,14 @@ export function ColonyWorkspaceScreen({
 
   const [cacheUsage, setCacheUsage] = useState<number>(0);
 
+  // State berbagi jaringan & tunnel Desktop (Cloudflare Quick Tunnel + Tailscale)
+  const [tunnelCaps, setTunnelCaps] = useState<TunnelCapabilities | null>(null);
+  const [tunnelBusy, setTunnelBusy] = useState(false);
+  const [tunnelProgress, setTunnelProgress] = useState<TunnelProgressEvent | null>(null);
+  const [tunnelErr, setTunnelErr] = useState("");
+
   const isOwner = session.role === "owner";
+  const showDesktopShare = Boolean(isOwner && localServerStatus.supported && session.isLocalSidecar);
 
   const refreshData = useCallback(async () => {
     setLoading(true);
@@ -105,7 +127,74 @@ export function ColonyWorkspaceScreen({
     if (tab === "settings") {
       void estimateLocalCacheBytes().then((est) => setCacheUsage(est.usageBytes));
     }
-  }, [tab]);
+    if (tab === "members" && showDesktopShare) {
+      void getTunnelCapabilities().then(setTunnelCaps).catch(() => {});
+    }
+  }, [tab, showDesktopShare]);
+
+  useEffect(() => {
+    if (!showDesktopShare) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listenDesktopEvent<TunnelProgressEvent>("tunnel-progress", (evt) => {
+      if (active) setTunnelProgress(evt);
+    }).then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [showDesktopShare]);
+
+  const handleStartCloudflare = async () => {
+    setTunnelErr("");
+    setTunnelBusy(true);
+    setTunnelProgress({ stage: "starting", downloadedBytes: 0, message: "Menyiapkan Cloudflare Quick Tunnel..." });
+    try {
+      const next = await startCloudflareTunnel();
+      onLocalServerStatusChange(next);
+      setTunnelProgress(null);
+      await refreshData();
+      onNotify("Tautan publik Cloudflare Quick Tunnel aktif.");
+    } catch (err) {
+      setTunnelErr(err instanceof Error ? err.message : "Gagal menyalakan Cloudflare Quick Tunnel.");
+      setTunnelProgress(null);
+    } finally {
+      setTunnelBusy(false);
+    }
+  };
+
+  const handleStartTailscale = async () => {
+    setTunnelErr("");
+    setTunnelBusy(true);
+    try {
+      const next = await startTailscaleShare();
+      onLocalServerStatusChange(next);
+      await refreshData();
+      onNotify("Tautan Tailscale aktif untuk koloni ini.");
+    } catch (err) {
+      setTunnelErr(err instanceof Error ? err.message : "Gagal mengaktifkan Tailscale.");
+    } finally {
+      setTunnelBusy(false);
+    }
+  };
+
+  const handleStopTunnel = async () => {
+    setTunnelErr("");
+    setTunnelBusy(true);
+    try {
+      const next = await stopInternetTunnel();
+      onLocalServerStatusChange(next);
+      await refreshData();
+      onNotify("Berbagi ke Internet dimatikan, kembali ke jaringan lokal.");
+    } catch (err) {
+      setTunnelErr(err instanceof Error ? err.message : "Gagal mematikan tunnel.");
+    } finally {
+      setTunnelBusy(false);
+    }
+  };
 
   const handleCreateBoard = async (e: FormEvent) => {
     e.preventDefault();
@@ -478,6 +567,112 @@ export function ColonyWorkspaceScreen({
                 </div>
                 <div style={{ color: "var(--sb-text-muted)", marginTop: 4, wordBreak: "break-all" }}>
                   Tautan / payload QR: <span className="mono-code">{colony.inviteUrl}</span>
+                </div>
+              </div>
+            )}
+
+            {showDesktopShare && colony && (
+              <div className="share-network-card">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>Akses Jaringan dan Bagikan ke Internet</div>
+                    <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                      Teman satu Wi-Fi/LAN bisa langsung membuka tautan undangan lewat browser tanpa install aplikasi.
+                    </div>
+                  </div>
+                  {localServerStatus.tunnelKind && localServerStatus.tunnelKind !== "none" && (
+                    <button type="button" className="btn-danger" disabled={tunnelBusy} onClick={() => void handleStopTunnel()}>
+                      Matikan Tunnel
+                    </button>
+                  )}
+                </div>
+
+                {localServerStatus.lanUrl && (
+                  <div style={{ fontSize: 12, color: "var(--sb-text-secondary)", wordBreak: "break-all" }}>
+                    Alamat Wi-Fi / LAN:{" "}
+                    <span className="mono-code">
+                      {`${localServerStatus.lanUrl}/?code=${colony.inviteCode}`}
+                    </span>
+                  </div>
+                )}
+
+                {tunnelProgress && (
+                  <div style={{ display: "grid", gap: 6 }}>
+                    <div style={{ fontSize: 12, color: "var(--sb-text-secondary)" }}>
+                      {tunnelProgress.message}
+                    </div>
+                    {tunnelProgress.stage === "downloading" && tunnelProgress.totalBytes && tunnelProgress.totalBytes > 0 && (
+                      <div className="share-progress-track">
+                        <div
+                          className="share-progress-bar"
+                          style={{
+                            width: `${Math.min(100, Math.round((tunnelProgress.downloadedBytes / tunnelProgress.totalBytes) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {tunnelErr && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      background: "var(--sb-status-danger-bg)",
+                      color: "var(--sb-status-danger)",
+                      fontSize: 12,
+                    }}
+                  >
+                    {tunnelErr}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={tunnelBusy || localServerStatus.tunnelKind === "cloudflare"}
+                    onClick={() => void handleStartCloudflare()}
+                  >
+                    {localServerStatus.tunnelKind === "cloudflare"
+                      ? "Cloudflare Tunnel Aktif"
+                      : tunnelCaps?.cloudflaredInstalled
+                        ? "Bagikan ke Internet (Cloudflare)"
+                        : "Bagikan ke Internet (Auto-Unduh Cloudflare)"}
+                  </button>
+
+                  {tunnelCaps?.tailscaleRunning ? (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={tunnelBusy || localServerStatus.tunnelKind === "tailscale"}
+                      onClick={() => void handleStartTailscale()}
+                    >
+                      {localServerStatus.tunnelKind === "tailscale"
+                        ? "Tailscale Aktif"
+                        : "Bagikan via Tailscale"}
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={tunnelBusy}
+                        onClick={() => void openTailscaleDownload()}
+                      >
+                        {tunnelCaps?.tailscaleInstalled ? "Buka / Login Tailscale" : "Pasang Tailscale"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-link-subtle"
+                        onClick={() => void getTunnelCapabilities().then(setTunnelCaps)}
+                      >
+                        Cek ulang Tailscale
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )}

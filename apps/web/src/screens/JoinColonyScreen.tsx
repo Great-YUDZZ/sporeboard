@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   APP_LICENSE,
   APP_NAME,
@@ -8,10 +9,15 @@ import {
 } from "@sporeboard/shared";
 import { COLONY_CURSOR_COLORS, type ThemeMode } from "@sporeboard/board";
 import { apiClient, ApiError, type ColonyPreviewDTO } from "../lib/api.js";
+import type { LocalServerStatus } from "../lib/desktopBridge.js";
+import { formatServerHostLabel, parseInviteInput } from "../lib/inviteParser.js";
 import { defaultServerUrl, type StoredSession } from "../lib/storage.js";
 
 export interface JoinColonyScreenProps {
   theme: ThemeMode;
+  reduceMotion: boolean;
+  localServerStatus: LocalServerStatus;
+  onRestartLocalServer: () => void;
   onToggleTheme: () => void;
   onAuthenticated: (session: StoredSession, initialBoardId?: string) => void;
   onNotify: (text: string) => void;
@@ -19,6 +25,9 @@ export interface JoinColonyScreenProps {
 
 export function JoinColonyScreen({
   theme,
+  reduceMotion,
+  localServerStatus,
+  onRestartLocalServer,
   onToggleTheme,
   onAuthenticated,
   onNotify,
@@ -31,6 +40,9 @@ export function JoinColonyScreen({
 
   const [mode, setMode] = useState<"join" | "create">(initialCode ? "join" : "join");
   const [serverUrl, setServerUrl] = useState(defaultServerUrl);
+  const [serverUrlTouched, setServerUrlTouched] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [inviteRawInput, setInviteRawInput] = useState(initialCode);
   const [inviteCode, setInviteCode] = useState(initialCode);
   const [colonyName, setColonyName] = useState("");
   const [username, setUsername] = useState("");
@@ -38,6 +50,18 @@ export function JoinColonyScreen({
   const [preview, setPreview] = useState<ColonyPreviewDTO | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  // Sinkronkan alamat server otomatis saat sidecar Desktop siap (selama user belum mengubah manual).
+  useEffect(() => {
+    if (
+      !serverUrlTouched &&
+      localServerStatus.supported &&
+      localServerStatus.status === "running" &&
+      localServerStatus.localUrl
+    ) {
+      setServerUrl(localServerStatus.localUrl);
+    }
+  }, [localServerStatus, serverUrlTouched]);
 
   // Periksa pratinjau koloni dan warna terpakai saat kode 6 karakter terisi lengkap.
   useEffect(() => {
@@ -68,6 +92,25 @@ export function JoinColonyScreen({
     };
   }, [mode, inviteCode, serverUrl]);
 
+  const handleSmartInviteChange = (nextRaw: string) => {
+    setInviteRawInput(nextRaw);
+    const parsed = parseInviteInput(nextRaw);
+    if (parsed.error) {
+      setErrorMsg(parsed.error);
+      return;
+    }
+    setErrorMsg("");
+    if (parsed.serverUrl) {
+      setServerUrl(parsed.serverUrl);
+      setServerUrlTouched(true);
+    }
+    if (parsed.inviteCode !== undefined) {
+      setInviteCode(parsed.inviteCode);
+    } else if (!nextRaw.trim()) {
+      setInviteCode("");
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
@@ -76,6 +119,21 @@ export function JoinColonyScreen({
       setErrorMsg("Masukkan nama tampilan terlebih dahulu.");
       return;
     }
+    const isUsingLocalSidecar =
+      localServerStatus.supported &&
+      localServerStatus.status === "running" &&
+      localServerStatus.localUrl === serverUrl;
+
+    if (
+      mode === "create" &&
+      localServerStatus.supported &&
+      !serverUrlTouched &&
+      localServerStatus.status === "starting"
+    ) {
+      setErrorMsg("Server lokal masih disiapkan, tunggu sebentar lalu coba lagi.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       if (mode === "create") {
@@ -88,6 +146,7 @@ export function JoinColonyScreen({
         onAuthenticated(
           {
             serverUrl,
+            isLocalSidecar: isUsingLocalSidecar,
             token: res.token,
             userId: res.user.userId,
             role: res.user.role,
@@ -116,6 +175,7 @@ export function JoinColonyScreen({
         onNotify(`Berhasil masuk ke ${res.colony.name}.`);
         onAuthenticated({
           serverUrl,
+          isLocalSidecar: isUsingLocalSidecar,
           token: res.token,
           userId: res.user.userId,
           role: res.user.role,
@@ -133,6 +193,11 @@ export function JoinColonyScreen({
   };
 
   const usedColorSet = new Set(preview?.usedColors ?? []);
+  const waitingSidecarForCreate =
+    mode === "create" &&
+    localServerStatus.supported &&
+    !serverUrlTouched &&
+    localServerStatus.status === "starting";
 
   return (
     <div className="join-page">
@@ -150,8 +215,52 @@ export function JoinColonyScreen({
               {mode === "join" ? `Masuk ke ${ROOM_TERM.toLowerCase()}` : `Buat ${ROOM_TERM.toLowerCase()} baru`}
             </h1>
             <p className="join-subtitle">
-              Ruang papan bersama yang berjalan di server pilihanmu, mendukung kerja offline serta kolaborasi bersama AI agent.
+              Ruang papan bersama yang langsung berjalan otomatis di perangkatmu, mendukung kerja offline serta kolaborasi bersama AI agent.
             </p>
+
+            {localServerStatus.supported && (
+              <div className="server-pill" aria-live="polite">
+                <div className="server-pill-left">
+                  <span
+                    className="sb-status-dot"
+                    style={{
+                      background:
+                        localServerStatus.status === "running"
+                          ? "var(--sb-accent-sage)"
+                          : localServerStatus.status === "error"
+                            ? "var(--sb-status-danger)"
+                            : "var(--sb-text-muted)",
+                    }}
+                  />
+                  {localServerStatus.status === "starting" && (
+                    <span style={{ color: "var(--sb-text-secondary)" }}>Menyiapkan server lokal...</span>
+                  )}
+                  {localServerStatus.status === "running" && (
+                    <span>
+                      Server lokal aktif{" "}
+                      <span style={{ color: "var(--sb-text-muted)" }}>
+                        (Port {localServerStatus.port ?? 8080})
+                      </span>
+                    </span>
+                  )}
+                  {localServerStatus.status === "error" && (
+                    <span style={{ color: "var(--sb-status-danger)" }}>
+                      {localServerStatus.error || "Server lokal gagal berjalan."}
+                    </span>
+                  )}
+                </div>
+                {localServerStatus.status === "error" && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ minHeight: 30, padding: "0 10px", fontSize: 12 }}
+                    onClick={onRestartLocalServer}
+                  >
+                    Coba lagi
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="segmented-tabs" role="tablist">
               <button
@@ -174,6 +283,14 @@ export function JoinColonyScreen({
                 onClick={() => {
                   setMode("create");
                   setErrorMsg("");
+                  if (
+                    localServerStatus.supported &&
+                    localServerStatus.status === "running" &&
+                    localServerStatus.localUrl &&
+                    !serverUrlTouched
+                  ) {
+                    setServerUrl(localServerStatus.localUrl);
+                  }
                 }}
               >
                 Buat {ROOM_TERM.toLowerCase()}
@@ -181,36 +298,25 @@ export function JoinColonyScreen({
             </div>
 
             <form onSubmit={handleSubmit}>
-              <div className="field-group">
-                <label className="field-label" htmlFor="server-url-input">
-                  Alamat server
-                </label>
-                <input
-                  id="server-url-input"
-                  className="input-field mono-code"
-                  type="url"
-                  value={serverUrl}
-                  onChange={(e) => setServerUrl(e.target.value)}
-                  placeholder="http://localhost:8080"
-                  required
-                />
-              </div>
-
               {mode === "join" ? (
                 <div className="field-group">
                   <label className="field-label" htmlFor="invite-code-input">
-                    Kode undangan (6 karakter)
+                    Tautan atau kode undangan
                   </label>
                   <input
                     id="invite-code-input"
                     className="input-field mono-code"
                     type="text"
-                    maxLength={INVITE_CODE_LENGTH}
-                    value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-                    placeholder="K7M9QP"
+                    value={inviteRawInput}
+                    onChange={(e) => handleSmartInviteChange(e.target.value)}
+                    placeholder="Tempel tautan undangan atau ketik kode 6 karakter (mis. K7M9QP)"
                     required
                   />
+                  {serverUrlTouched && (
+                    <div style={{ fontSize: 12, color: "var(--sb-text-muted)", marginTop: 2 }}>
+                      Terhubung ke: <span className="mono-code">{formatServerHostLabel(serverUrl)}</span>
+                    </div>
+                  )}
                   {preview && (
                     <div style={{ fontSize: 12, color: "var(--sb-accent-sage)", marginTop: 2 }}>
                       {preview.name} ({preview.onlineCount}/{preview.maxUsers} sedang online)
@@ -271,6 +377,59 @@ export function JoinColonyScreen({
                 </div>
               </div>
 
+              <div style={{ marginBottom: 14 }}>
+                <button
+                  type="button"
+                  className="btn-link-subtle"
+                  aria-expanded={showAdvanced}
+                  onClick={() => setShowAdvanced((v) => !v)}
+                >
+                  {showAdvanced ? "Sembunyikan pengaturan server" : "Pengaturan server (Lanjutan)"}
+                </button>
+                <AnimatePresence initial={false}>
+                  {showAdvanced && (
+                    <motion.div
+                      initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
+                      transition={{ duration: 0.16 }}
+                      style={{ overflow: "hidden" }}
+                    >
+                      <div className="field-group" style={{ marginTop: 10, marginBottom: 4 }}>
+                        <label className="field-label" htmlFor="server-url-input">
+                          Alamat server
+                        </label>
+                        <input
+                          id="server-url-input"
+                          className="input-field mono-code"
+                          type="url"
+                          value={serverUrl}
+                          onChange={(e) => {
+                            setServerUrl(e.target.value);
+                            setServerUrlTouched(true);
+                          }}
+                          placeholder="http://127.0.0.1:8080"
+                          required
+                        />
+                        {serverUrlTouched && localServerStatus.localUrl && (
+                          <button
+                            type="button"
+                            className="btn-link-subtle"
+                            style={{ alignSelf: "flex-start" }}
+                            onClick={() => {
+                              setServerUrl(localServerStatus.localUrl!);
+                              setServerUrlTouched(false);
+                            }}
+                          >
+                            Gunakan server lokal otomatis
+                          </button>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
               {errorMsg && (
                 <div
                   role="alert"
@@ -287,12 +446,19 @@ export function JoinColonyScreen({
                 </div>
               )}
 
-              <button type="submit" className="btn-primary" style={{ width: "100%" }} disabled={submitting}>
-                {submitting
-                  ? "Menyambungkan..."
-                  : mode === "join"
-                    ? `Masuk ke ${ROOM_TERM.toLowerCase()}`
-                    : `Buat ${ROOM_TERM.toLowerCase()} sekarang`}
+              <button
+                type="submit"
+                className="btn-primary"
+                style={{ width: "100%" }}
+                disabled={submitting || waitingSidecarForCreate}
+              >
+                {waitingSidecarForCreate
+                  ? "Menyiapkan server lokal..."
+                  : submitting
+                    ? "Menyambungkan..."
+                    : mode === "join"
+                      ? `Masuk ke ${ROOM_TERM.toLowerCase()}`
+                      : `Buat ${ROOM_TERM.toLowerCase()} sekarang`}
               </button>
             </form>
           </div>

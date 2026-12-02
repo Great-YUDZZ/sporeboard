@@ -3,6 +3,13 @@ import { APP_NAME } from "@sporeboard/shared";
 import type { ThemeMode } from "@sporeboard/board";
 import { apiClient, type BoardDTO } from "./lib/api.js";
 import {
+  getLocalServerStatus,
+  isTauriDesktop,
+  listenDesktopEvent,
+  restartLocalServer,
+  type LocalServerStatus,
+} from "./lib/desktopBridge.js";
+import {
   clearStoredSession,
   loadReduceMotion,
   loadStoredSession,
@@ -23,6 +30,10 @@ export function App() {
   const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
   const [activeBoard, setActiveBoard] = useState<BoardDTO | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [localServerStatus, setLocalServerStatus] = useState<LocalServerStatus>(() => ({
+    supported: isTauriDesktop(),
+    status: isTauriDesktop() ? "starting" : "unsupported",
+  }));
 
   const isBenchmarkMode =
     typeof window !== "undefined" &&
@@ -36,6 +47,70 @@ export function App() {
   useEffect(() => {
     saveReduceMotion(reduceMotion);
   }, [reduceMotion]);
+
+  // Pantau status sidecar server lokal saat berjalan di aplikasi Desktop Tauri.
+  useEffect(() => {
+    if (!isTauriDesktop()) return;
+    let active = true;
+    let timerId: number | undefined;
+    let unlisten: (() => void) | undefined;
+
+    const syncStatus = async () => {
+      const next = await getLocalServerStatus();
+      if (!active) return;
+      setLocalServerStatus(next);
+      if (next.status === "starting") {
+        timerId = window.setTimeout(() => {
+          void syncStatus();
+        }, 600);
+      }
+    };
+
+    void syncStatus();
+    void listenDesktopEvent<LocalServerStatus>("local-server-status", (payload) => {
+      if (active) setLocalServerStatus(payload);
+    }).then((fn) => {
+      if (active) {
+        unlisten = fn;
+      } else {
+        fn();
+      }
+    });
+
+    return () => {
+      active = false;
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      unlisten?.();
+    };
+  }, []);
+
+  // Sinkronkan port sidecar terbaru ke sesi lokal yang tersimpan jika port bergeser.
+  useEffect(() => {
+    if (
+      localServerStatus.status === "running" &&
+      localServerStatus.localUrl &&
+      session?.isLocalSidecar &&
+      session.serverUrl !== localServerStatus.localUrl
+    ) {
+      const updated: StoredSession = { ...session, serverUrl: localServerStatus.localUrl };
+      saveStoredSession(updated);
+      setSession(updated);
+    }
+  }, [localServerStatus, session]);
+
+  const handleRestartLocalServer = useCallback(async () => {
+    setLocalServerStatus((prev) => ({ ...prev, status: "starting", error: undefined }));
+    try {
+      const next = await restartLocalServer();
+      setLocalServerStatus(next);
+    } catch (err) {
+      setLocalServerStatus({
+        supported: true,
+        status: "error",
+        error: err instanceof Error ? err.message : "Gagal menyalakan ulang server lokal.",
+      });
+    }
+  }, []);
 
   const notify = useCallback((text: string) => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -156,6 +231,9 @@ export function App() {
         {!session ? (
           <JoinColonyScreen
             theme={theme}
+            reduceMotion={reduceMotion}
+            localServerStatus={localServerStatus}
+            onRestartLocalServer={() => void handleRestartLocalServer()}
             onToggleTheme={toggleTheme}
             onAuthenticated={(s, bid) => void handleAuthenticated(s, bid)}
             onNotify={notify}
@@ -177,6 +255,8 @@ export function App() {
             session={session}
             theme={theme}
             reduceMotion={reduceMotion}
+            localServerStatus={localServerStatus}
+            onLocalServerStatusChange={setLocalServerStatus}
             onToggleTheme={toggleTheme}
             onToggleReduceMotion={toggleReduceMotion}
             onOpenBoard={(b) => setActiveBoard(b)}

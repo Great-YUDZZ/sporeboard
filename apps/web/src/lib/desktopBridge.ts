@@ -1,0 +1,142 @@
+export type LocalServerPhase = "starting" | "running" | "error" | "unsupported";
+
+export type TunnelKind = "none" | "cloudflare" | "tailscale";
+
+export interface LocalServerStatus {
+  supported: boolean;
+  status: LocalServerPhase;
+  port?: number;
+  localUrl?: string;
+  lanUrl?: string;
+  publicUrl?: string;
+  tunnelKind?: TunnelKind;
+  error?: string;
+}
+
+export interface TunnelCapabilities {
+  supported: boolean;
+  cloudflaredInstalled: boolean;
+  cloudflaredPath?: string;
+  tailscaleInstalled: boolean;
+  tailscaleRunning: boolean;
+  tailscaleUrl?: string;
+  tailscaleError?: string;
+}
+
+export interface TunnelProgressEvent {
+  stage: "downloading" | "starting" | "ready" | "error";
+  downloadedBytes: number;
+  totalBytes?: number;
+  message: string;
+}
+
+interface TauriInternals {
+  invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+  transformCallback?: (callback: (payload: unknown) => void, once?: boolean) => number;
+}
+
+declare global {
+  interface Window {
+    __TAURI_INTERNALS__?: TauriInternals;
+  }
+}
+
+export function isTauriDesktop(): boolean {
+  if (typeof window === "undefined") return false;
+  return typeof window.__TAURI_INTERNALS__?.invoke === "function";
+}
+
+async function invokeDesktop<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const fn = window.__TAURI_INTERNALS__?.invoke;
+  if (!fn) {
+    throw new Error("Bridge desktop tidak tersedia di lingkungan browser.");
+  }
+  return fn<T>(cmd, args);
+}
+
+export async function getLocalServerStatus(): Promise<LocalServerStatus> {
+  if (!isTauriDesktop()) {
+    return { supported: false, status: "unsupported" };
+  }
+  try {
+    return await invokeDesktop<LocalServerStatus>("get_local_server_status");
+  } catch (err) {
+    return {
+      supported: true,
+      status: "error",
+      error: err instanceof Error ? err.message : "Gagal memeriksa status server lokal.",
+    };
+  }
+}
+
+export async function restartLocalServer(): Promise<LocalServerStatus> {
+  if (!isTauriDesktop()) {
+    return { supported: false, status: "unsupported" };
+  }
+  return invokeDesktop<LocalServerStatus>("restart_local_server");
+}
+
+export async function getTunnelCapabilities(): Promise<TunnelCapabilities> {
+  if (!isTauriDesktop()) {
+    return {
+      supported: false,
+      cloudflaredInstalled: false,
+      tailscaleInstalled: false,
+      tailscaleRunning: false,
+    };
+  }
+  return invokeDesktop<TunnelCapabilities>("get_tunnel_capabilities");
+}
+
+export async function startCloudflareTunnel(): Promise<LocalServerStatus> {
+  return invokeDesktop<LocalServerStatus>("start_cloudflare_tunnel");
+}
+
+export async function startTailscaleShare(): Promise<LocalServerStatus> {
+  return invokeDesktop<LocalServerStatus>("start_tailscale_share");
+}
+
+export async function stopInternetTunnel(): Promise<LocalServerStatus> {
+  return invokeDesktop<LocalServerStatus>("stop_internet_tunnel");
+}
+
+export async function openTailscaleDownload(): Promise<void> {
+  if (!isTauriDesktop()) return;
+  await invokeDesktop<void>("open_tailscale_download");
+}
+
+export async function listenDesktopEvent<T>(
+  eventName: string,
+  handler: (payload: T) => void,
+): Promise<() => void> {
+  if (!isTauriDesktop()) {
+    return () => {};
+  }
+  const internals = window.__TAURI_INTERNALS__;
+  if (!internals?.invoke || !internals.transformCallback) {
+    return () => {};
+  }
+  try {
+    const callbackId = internals.transformCallback((evt: unknown) => {
+      const wrapped = evt as { payload?: T };
+      if (wrapped && "payload" in wrapped && wrapped.payload !== undefined) {
+        handler(wrapped.payload);
+      } else {
+        handler(evt as T);
+      }
+    });
+    const unlistenId = await internals.invoke<number>("plugin:event|listen", {
+      event: eventName,
+      target: { kind: "Any" },
+      handler: callbackId,
+    });
+    return () => {
+      void internals.invoke?.("plugin:event|unlisten", {
+        event: eventName,
+        eventId: unlistenId,
+      });
+    };
+  } catch {
+    return () => {};
+  }
+}

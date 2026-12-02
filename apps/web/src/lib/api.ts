@@ -74,18 +74,35 @@ async function requestJSON<T>(
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  const resp = await fetch(`${base}${path}`, { ...init, headers });
+  let resp: Response;
+  try {
+    resp = await fetch(`${base}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "Server tidak dapat dihubungi. Pastikan server Sporeboard aktif dan alamatnya benar.");
+  }
   const text = await resp.text();
   let parsed: Record<string, unknown> = {};
+  let isJson = false;
   if (text) {
     try {
       parsed = JSON.parse(text) as Record<string, unknown>;
+      isJson = true;
     } catch {
-      parsed = { error: text };
+      parsed = {};
     }
   }
   if (!resp.ok) {
-    throw new ApiError(resp.status, String(parsed.error ?? `Permintaan gagal (${resp.status})`));
+    if (!isJson && resp.status === 404) {
+      throw new ApiError(
+        404,
+        "Alamat server tidak mengarah ke Sporeboard (404). Pastikan server lokal aktif atau periksa alamat di Pengaturan lanjutan.",
+      );
+    }
+    const fallbackMsg =
+      typeof parsed.error === "string" && parsed.error.trim()
+        ? parsed.error
+        : `Permintaan gagal (${resp.status})`;
+    throw new ApiError(resp.status, fallbackMsg);
   }
   return parsed as T;
 }

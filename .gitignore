@@ -21,6 +21,8 @@ backups/
 # Go binaries & local server runtime data
 server/bin/
 server/data/
+server/internal/webui/dist/
+apps/desktop/src-tauri/binaries/sporeboard-server*
 *.db
 *.db-shm
 *.db-wal

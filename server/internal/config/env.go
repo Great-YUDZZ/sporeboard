@@ -21,11 +21,14 @@ const (
 type ServerConfig struct {
 	ListenAddr          string
 	PublicURL           string
+	LANURL              string
 	DataDir             string
 	StaticDir           string
 	AccessMode          AccessMode
 	TrustedProxy        bool
 	BackupIntervalHours int
+	LocalAdminSecret    string
+	AllowDynamicTunnel  bool
 }
 
 // LoadFromEnv reads runtime settings from environment variables with safe defaults.
@@ -35,12 +38,25 @@ func LoadFromEnv() ServerConfig {
 		listenAddr = ":8080"
 	}
 
-	publicURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_URL")), "/")
+	rawPublicURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_URL")), "/")
+	publicURL := rawPublicURL
 	if publicURL == "" {
 		if strings.HasPrefix(listenAddr, ":") {
 			publicURL = "http://localhost" + listenAddr
+		} else if strings.HasPrefix(listenAddr, "0.0.0.0:") {
+			publicURL = "http://localhost:" + strings.TrimPrefix(listenAddr, "0.0.0.0:")
 		} else {
 			publicURL = "http://" + listenAddr
+		}
+	}
+
+	lanURL := ""
+	if strings.HasPrefix(listenAddr, ":") || strings.HasPrefix(listenAddr, "0.0.0.0:") {
+		port := strings.TrimPrefix(strings.TrimPrefix(listenAddr, "0.0.0.0"), ":")
+		if port != "" {
+			if lanIP := DetectPrimaryLANIP(); lanIP != "" {
+				lanURL = "http://" + lanIP + ":" + port
+			}
 		}
 	}
 
@@ -66,24 +82,47 @@ func LoadFromEnv() ServerConfig {
 		}
 	}
 
+	localAdminSecret := strings.TrimSpace(os.Getenv("LOCAL_ADMIN_SECRET"))
+
 	return ServerConfig{
 		ListenAddr:          listenAddr,
 		PublicURL:           publicURL,
+		LANURL:              lanURL,
 		DataDir:             dataDir,
 		StaticDir:           strings.TrimSpace(os.Getenv("STATIC_DIR")),
 		AccessMode:          mode,
 		TrustedProxy:        trustedProxy,
 		BackupIntervalHours: backupHours,
+		LocalAdminSecret:    localAdminSecret,
+		AllowDynamicTunnel:  localAdminSecret != "",
 	}
 }
 
-// InviteJoinURL builds a shareable join URL anchored on PUBLIC_URL.
+// InviteJoinURL builds a shareable join URL anchored on PUBLIC_URL (or LANURL if set).
 func (c ServerConfig) InviteJoinURL(inviteCode string) string {
+	base := c.DefaultInviteBaseURL()
+	return InviteJoinURLForBase(base, inviteCode)
+}
+
+// DefaultInviteBaseURL returns the preferred shareable base URL (PUBLIC_URL or LANURL).
+func (c ServerConfig) DefaultInviteBaseURL() string {
 	base := strings.TrimRight(c.PublicURL, "/")
-	if base == "" {
-		base = "http://localhost:8080"
+	if (base == "" || strings.HasPrefix(base, "http://localhost:")) && c.LANURL != "" {
+		return strings.TrimRight(c.LANURL, "/")
 	}
-	return fmt.Sprintf("%s/?code=%s", base, url.QueryEscape(strings.ToUpper(strings.TrimSpace(inviteCode))))
+	if base == "" {
+		return "http://localhost:8080"
+	}
+	return base
+}
+
+// InviteJoinURLForBase formats a join URL for an explicit base URL and invite code.
+func InviteJoinURLForBase(base string, inviteCode string) string {
+	clean := strings.TrimRight(strings.TrimSpace(base), "/")
+	if clean == "" {
+		clean = "http://localhost:8080"
+	}
+	return fmt.Sprintf("%s/?code=%s", clean, url.QueryEscape(strings.ToUpper(strings.TrimSpace(inviteCode))))
 }
 
 // AllowedOriginPatterns returns WebSocket Origin patterns matching the active AccessMode.
@@ -98,24 +137,38 @@ func (c ServerConfig) AllowedOriginPatterns() []string {
 	if u, err := url.Parse(c.PublicURL); err == nil && u.Host != "" {
 		patterns = append(patterns, u.Host)
 	}
+	if u, err := url.Parse(c.LANURL); err == nil && u.Host != "" {
+		patterns = append(patterns, u.Host)
+	}
 	switch c.AccessMode {
 	case AccessModeLocal:
-		return append(patterns, "192.168.*", "10.*", "172.*")
+		patterns = append(patterns, "192.168.*", "10.*", "172.*")
 	case AccessModePrivate:
-		return append(patterns, "192.168.*", "10.*", "172.*", "100.*", "*.ts.net")
+		patterns = append(patterns, "192.168.*", "10.*", "172.*", "100.*", "*.ts.net")
 	case AccessModePublic:
 		out := []string{"tauri.localhost"}
 		if u, err := url.Parse(c.PublicURL); err == nil && u.Host != "" {
 			out = append(out, u.Host)
 		}
+		if c.AllowDynamicTunnel {
+			out = append(out, "*.trycloudflare.com", "*.ts.net", "*.ts.net:*")
+		}
 		return out
-	default:
-		return patterns
 	}
+	if c.AllowDynamicTunnel {
+		// Exact host matching is enforced in authorizeBoardWS via IsOriginAllowedForPublicURL.
+		patterns = append(patterns, "*.trycloudflare.com", "*.ts.net", "*.ts.net:*")
+	}
+	return patterns
 }
 
 // IsOriginAllowed verifies whether an HTTP Origin header is permitted under AccessMode.
 func (c ServerConfig) IsOriginAllowed(origin string) bool {
+	return c.IsOriginAllowedForPublicURL(origin, c.PublicURL)
+}
+
+// IsOriginAllowedForPublicURL verifies an HTTP Origin against AccessMode and an active dynamic public URL.
+func (c ServerConfig) IsOriginAllowedForPublicURL(origin string, activePublicURL string) bool {
 	if origin == "" {
 		return true
 	}
@@ -129,7 +182,13 @@ func (c ServerConfig) IsOriginAllowed(origin string) bool {
 	host := strings.ToLower(parsedOrigin.Host)
 	hostname := strings.ToLower(parsedOrigin.Hostname())
 
-	if u, err := url.Parse(c.PublicURL); err == nil && strings.EqualFold(u.Host, host) {
+	if u, err := url.Parse(activePublicURL); err == nil && u.Host != "" && strings.EqualFold(u.Host, host) {
+		return true
+	}
+	if u, err := url.Parse(c.PublicURL); err == nil && u.Host != "" && strings.EqualFold(u.Host, host) {
+		return true
+	}
+	if u, err := url.Parse(c.LANURL); err == nil && u.Host != "" && strings.EqualFold(u.Host, host) {
 		return true
 	}
 

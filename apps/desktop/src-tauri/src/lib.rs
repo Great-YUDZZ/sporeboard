@@ -5,6 +5,40 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
+#[cfg(desktop)]
+mod sidecar;
+#[cfg(desktop)]
+mod tunnel;
+
+#[cfg(desktop)]
+use sidecar::{LocalServerStatus, SidecarManager};
+#[cfg(desktop)]
+use tunnel::{TunnelCapabilities, TunnelManager};
+
+#[cfg(desktop)]
+pub struct DesktopHostState {
+    pub sidecar: SidecarManager,
+    pub tunnel: TunnelManager,
+}
+
+#[cfg(not(desktop))]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalServerStatus {
+    pub supported: bool,
+    pub status: String,
+}
+
+#[cfg(not(desktop))]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TunnelCapabilities {
+    pub supported: bool,
+    pub cloudflared_installed: bool,
+    pub tailscale_installed: bool,
+    pub tailscale_running: bool,
+}
+
 const MAX_SYNC_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Serialize)]
@@ -116,13 +150,141 @@ fn get_sync_queue_status(app: AppHandle) -> Result<SyncQueueStatus, String> {
     })
 }
 
+#[tauri::command]
+fn get_local_server_status(app: AppHandle) -> LocalServerStatus {
+    #[cfg(desktop)]
+    {
+        if let Some(state) = app.try_state::<DesktopHostState>() {
+            return state.sidecar.status();
+        }
+        return LocalServerStatus::starting();
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        LocalServerStatus {
+            supported: false,
+            status: "unsupported".to_string(),
+        }
+    }
+}
+
+#[tauri::command]
+async fn restart_local_server(app: AppHandle) -> Result<LocalServerStatus, String> {
+    #[cfg(desktop)]
+    {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app_clone.state::<DesktopHostState>();
+            state.tunnel.stop_child();
+            state.sidecar.start(&app_clone)
+        })
+        .await
+        .map_err(|e| format!("Gagal memulai ulang server: {e}"))
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Err("Server lokal tidak didukung di perangkat mobile.".to_string())
+    }
+}
+
+#[tauri::command]
+fn get_tunnel_capabilities(app: AppHandle) -> TunnelCapabilities {
+    #[cfg(desktop)]
+    {
+        let state = app.state::<DesktopHostState>();
+        let port = state.sidecar.status().port;
+        return state.tunnel.capabilities(&app, port);
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        TunnelCapabilities {
+            supported: false,
+            cloudflared_installed: false,
+            tailscale_installed: false,
+            tailscale_running: false,
+        }
+    }
+}
+
+#[tauri::command]
+async fn start_cloudflare_tunnel(app: AppHandle) -> Result<LocalServerStatus, String> {
+    #[cfg(desktop)]
+    {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app_clone.state::<DesktopHostState>();
+            state.tunnel.start_cloudflare(&app_clone, &state.sidecar)
+        })
+        .await
+        .map_err(|e| format!("Gagal menyalakan Cloudflare Tunnel: {e}"))?
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Err("Tunnel tidak didukung di perangkat mobile.".to_string())
+    }
+}
+
+#[tauri::command]
+async fn start_tailscale_share(app: AppHandle) -> Result<LocalServerStatus, String> {
+    #[cfg(desktop)]
+    {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app_clone.state::<DesktopHostState>();
+            state.tunnel.start_tailscale(&app_clone, &state.sidecar)
+        })
+        .await
+        .map_err(|e| format!("Gagal mengaktifkan Tailscale: {e}"))?
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Err("Tailscale share tidak didukung di perangkat mobile.".to_string())
+    }
+}
+
+#[tauri::command]
+async fn stop_internet_tunnel(app: AppHandle) -> Result<LocalServerStatus, String> {
+    #[cfg(desktop)]
+    {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app_clone.state::<DesktopHostState>();
+            state.tunnel.stop(&app_clone, &state.sidecar)
+        })
+        .await
+        .map_err(|e| format!("Gagal mematikan tunnel: {e}"))?
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Err("Tunnel tidak didukung di perangkat mobile.".to_string())
+    }
+}
+
+#[tauri::command]
+fn open_tailscale_download() -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        return tunnel::open_tailscale_download_page();
+    }
+    #[cfg(not(desktop))]
+    {
+        Err("Hanya tersedia di aplikasi desktop.".to_string())
+    }
+}
+
 #[cfg(desktop)]
 fn setup_desktop_tray(app: &mut tauri::App) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::TrayIconBuilder;
 
     let open_item = MenuItem::with_id(app, "open", "Buka Sporeboard", true, None::<&str>)?;
-    let status_item = MenuItem::with_id(app, "status", "Status Sinkronisasi: Aktif", false, None::<&str>)?;
+    let status_item = MenuItem::with_id(app, "status", "Server Lokal & Sinkronisasi: Aktif", false, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_item, &status_item, &quit_item])?;
 
@@ -137,6 +299,10 @@ fn setup_desktop_tray(app: &mut tauri::App) -> tauri::Result<()> {
                 }
             }
             "quit" => {
+                if let Some(state) = app_handle.try_state::<DesktopHostState>() {
+                    state.tunnel.stop_child();
+                    state.sidecar.shutdown();
+                }
                 app_handle.exit(0);
             }
             _ => {}
@@ -155,11 +321,29 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             enqueue_outbox_update,
             drain_inbox_updates,
-            get_sync_queue_status
+            get_sync_queue_status,
+            get_local_server_status,
+            restart_local_server,
+            get_tunnel_capabilities,
+            start_cloudflare_tunnel,
+            start_tailscale_share,
+            stop_internet_tunnel,
+            open_tailscale_download
         ])
         .setup(|app| {
             #[cfg(desktop)]
-            setup_desktop_tray(app)?;
+            {
+                app.manage(DesktopHostState {
+                    sidecar: SidecarManager::new(),
+                    tunnel: TunnelManager::new(),
+                });
+                setup_desktop_tray(app)?;
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let state = app_handle.state::<DesktopHostState>();
+                    let _ = state.sidecar.start(&app_handle);
+                });
+            }
             Ok(())
         });
 

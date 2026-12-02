@@ -2,15 +2,20 @@ package api
 
 import (
 	"context"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Great-YUDZZ/sporeboard/server/internal/auth"
@@ -18,19 +23,22 @@ import (
 	"github.com/Great-YUDZZ/sporeboard/server/internal/filestore"
 	mcpserver "github.com/Great-YUDZZ/sporeboard/server/internal/mcp"
 	boardsync "github.com/Great-YUDZZ/sporeboard/server/internal/sync"
+	"github.com/Great-YUDZZ/sporeboard/server/internal/webui"
 )
 
 // App bundles all dependencies for the Sporeboard HTTP, WebSocket, and MCP server.
 type App struct {
-	Config     config.ServerConfig
-	DB         *sql.DB
-	Store      *boardsync.SQLiteStore
-	Hub        *boardsync.Hub
-	Limiter    *auth.InviteRateLimiter
-	FileStore  filestore.FileStore
-	Kanban     *mcpserver.KanbanService
-	mcpHandler http.Handler
-	extraMux   []func(mux *http.ServeMux)
+	Config           config.ServerConfig
+	DB               *sql.DB
+	Store            *boardsync.SQLiteStore
+	Hub              *boardsync.Hub
+	Limiter          *auth.InviteRateLimiter
+	FileStore        filestore.FileStore
+	Kanban           *mcpserver.KanbanService
+	mcpHandler       http.Handler
+	extraMux         []func(mux *http.ServeMux)
+	publicURLMu      sync.RWMutex
+	runtimePublicURL string
 }
 
 // NewApp constructs a fully wired Sporeboard server application.
@@ -39,20 +47,21 @@ func NewApp(cfg config.ServerConfig, conn *sql.DB) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	var fs filestore.FileStore
+	var fileStore filestore.FileStore
 	if strings.TrimSpace(cfg.DataDir) != "" {
 		localFS, err := filestore.NewLocalFileStore(filepath.Join(cfg.DataDir, "files"))
 		if err != nil {
 			return nil, err
 		}
-		fs = localFS
+		fileStore = localFS
 	}
 	app := &App{
-		Config:    cfg,
-		DB:        conn,
-		Store:     store,
-		Limiter:   auth.NewInviteRateLimiter(config.InviteRateLimitPerMinute, time.Minute),
-		FileStore: fs,
+		Config:           cfg,
+		DB:               conn,
+		Store:            store,
+		Limiter:          auth.NewInviteRateLimiter(config.InviteRateLimitPerMinute, time.Minute),
+		FileStore:        fileStore,
+		runtimePublicURL: cfg.DefaultInviteBaseURL(),
 	}
 	app.Hub = boardsync.NewHub(boardsync.HubOptions{
 		Store:          store,
@@ -127,11 +136,56 @@ func (a *App) Handler() http.Handler {
 		mux.Handle("/mcp/", a.mcpHandler)
 	}
 
+	if a.Config.LocalAdminSecret != "" {
+		mux.HandleFunc("POST /api/local/public-url", a.handleSetLocalPublicURL)
+	}
+
 	if a.Config.StaticDir != "" {
 		mux.Handle("/", spaStaticHandler(a.Config.StaticDir))
+	} else if embeddedFS, ok := webui.EmbeddedFS(); ok {
+		mux.Handle("/", spaFSHandler(embeddedFS))
 	}
 
 	return a.corsMiddleware(mux)
+}
+
+// ActivePublicURL returns the current public or LAN base URL for shareable invite links.
+func (a *App) ActivePublicURL() string {
+	a.publicURLMu.RLock()
+	defer a.publicURLMu.RUnlock()
+	if strings.TrimSpace(a.runtimePublicURL) != "" {
+		return a.runtimePublicURL
+	}
+	return a.Config.DefaultInviteBaseURL()
+}
+
+// SetRuntimePublicURL updates or resets the active public URL at runtime.
+func (a *App) SetRuntimePublicURL(raw string) error {
+	clean := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if clean != "" {
+		u, err := url.Parse(clean)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("publicUrl harus berupa URL http atau https yang valid")
+		}
+		clean = u.Scheme + "://" + u.Host
+	} else {
+		clean = a.Config.DefaultInviteBaseURL()
+	}
+
+	a.publicURLMu.Lock()
+	a.runtimePublicURL = clean
+	a.publicURLMu.Unlock()
+	return nil
+}
+
+// InviteJoinURL builds a shareable join URL using the active runtime public/LAN URL.
+func (a *App) InviteJoinURL(inviteCode string) string {
+	return config.InviteJoinURLForBase(a.ActivePublicURL(), inviteCode)
+}
+
+// IsOriginAllowed verifies whether an HTTP/WS Origin header is permitted.
+func (a *App) IsOriginAllowed(origin string) bool {
+	return a.Config.IsOriginAllowedForPublicURL(origin, a.ActivePublicURL())
 }
 
 func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -141,10 +195,52 @@ func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"license":    config.AppLicense,
 		"repoUrl":    config.SourceRepoURL,
 		"accessMode": a.Config.AccessMode,
+		"publicUrl":  a.ActivePublicURL(),
+		"lanUrl":     a.Config.LANURL,
 	})
 }
 
+func (a *App) handleSetLocalPublicURL(w http.ResponseWriter, r *http.Request) {
+	if !isLoopbackRemoteAddr(r.RemoteAddr) {
+		writeError(w, http.StatusForbidden, "hanya dapat diakses dari loopback lokal")
+		return
+	}
+	secret := strings.TrimSpace(r.Header.Get("X-Sporeboard-Admin-Secret"))
+	if secret == "" || subtle.ConstantTimeCompare([]byte(secret), []byte(a.Config.LocalAdminSecret)) != 1 {
+		writeError(w, http.StatusForbidden, "kredensial admin lokal tidak valid")
+		return
+	}
+
+	var req struct {
+		PublicURL string `json:"publicUrl"`
+	}
+	if err := decodeJSONBody(r, &req, 16<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+		return
+	}
+	if err := a.SetRuntimePublicURL(req.PublicURL); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"publicUrl": a.ActivePublicURL(),
+	})
+}
+
+func isLoopbackRemoteAddr(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(remoteAddr))
+	if err != nil {
+		host = strings.TrimSpace(remoteAddr)
+	}
+	host = strings.Trim(host, "[]")
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 func (a *App) authorizeBoardWS(r *http.Request, boardID string) (boardsync.WSIdentity, int, error) {
+	if !a.IsOriginAllowed(r.Header.Get("Origin")) {
+		return boardsync.WSIdentity{}, http.StatusForbidden, errors.New("origin websocket tidak diizinkan")
+	}
 	rawToken := auth.ExtractBearerToken(r)
 	principal, err := auth.ResolveToken(r.Context(), a.DB, rawToken)
 	if err != nil {
@@ -206,7 +302,7 @@ func (a *App) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := strings.TrimSpace(r.Header.Get("Origin"))
 		if origin != "" {
-			if !a.Config.IsOriginAllowed(origin) {
+			if !a.IsOriginAllowed(origin) {
 				writeError(w, http.StatusForbidden, "origin tidak diizinkan oleh mode akses server")
 				return
 			}
@@ -254,17 +350,24 @@ func decodeJSONBody(r *http.Request, dst any, maxBytes int64) error {
 
 func spaStaticHandler(staticDir string) http.Handler {
 	cleanDir := filepath.Clean(staticDir)
-	fs := http.FileServer(http.Dir(cleanDir))
+	return spaFSHandler(os.DirFS(cleanDir))
+}
+
+func spaFSHandler(root fs.FS) http.Handler {
+	fileServer := http.FileServer(http.FS(root))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rel := strings.TrimPrefix(filepath.Clean("/"+r.URL.Path), "/")
-		candidate := filepath.Join(cleanDir, rel)
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-			fs.ServeHTTP(w, r)
-			return
+		rel := strings.TrimPrefix(filepath.ToSlash(filepath.Clean("/"+r.URL.Path)), "/")
+		if rel != "" {
+			if info, err := fs.Stat(root, rel); err == nil && !info.IsDir() {
+				fileServer.ServeHTTP(w, r)
+				return
+			}
 		}
-		indexPath := filepath.Join(cleanDir, "index.html")
-		if _, err := os.Stat(indexPath); err == nil {
-			http.ServeFile(w, r, indexPath)
+		indexBytes, err := fs.ReadFile(root, "index.html")
+		if err == nil {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(indexBytes)
 			return
 		}
 		http.NotFound(w, r)

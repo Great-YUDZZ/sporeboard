@@ -137,7 +137,7 @@ func (a *App) handleCreateColony(w http.ResponseWriter, r *http.Request) {
 			Name:       name,
 			OwnerID:    ownerUserID,
 			InviteCode: inviteCode,
-			InviteURL:  a.Config.InviteJoinURL(inviteCode),
+			InviteURL:  a.InviteJoinURL(inviteCode),
 			MCPEnabled: false,
 			CreatedAt:  now,
 		},
@@ -385,7 +385,7 @@ func (a *App) handleRotateInvite(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]string{
 		"inviteCode": newCode,
-		"inviteUrl":  a.Config.InviteJoinURL(newCode),
+		"inviteUrl":  a.InviteJoinURL(newCode),
 	})
 }
 
@@ -533,7 +533,7 @@ func (a *App) handleKickMember(w http.ResponseWriter, r *http.Request) {
 		"kickedUserId":     targetUserID,
 		"disconnectedWS":   disconnected,
 		"newInviteCode":    newCode,
-		"newInviteUrl":     a.Config.InviteJoinURL(newCode),
+		"newInviteUrl":     a.InviteJoinURL(newCode),
 		"boardsReassigned": true,
 	})
 }
@@ -617,7 +617,7 @@ func (a *App) loadColonyView(ctx context.Context, colonyID string) (colonyView, 
 		return colonyView{}, err
 	}
 	view.MCPEnabled = mcpEnabled == 1
-	view.InviteURL = a.Config.InviteJoinURL(view.InviteCode)
+	view.InviteURL = a.InviteJoinURL(view.InviteCode)
 
 	onlineSet := make(map[string]bool)
 	for _, om := range a.Hub.OnlineMembersInColony(colonyID) {
