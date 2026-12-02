@@ -1,8 +1,9 @@
 import { memo, useMemo, useState, type FormEvent } from "react";
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { generateClientId } from "../yjs/doc.js";
@@ -15,9 +16,13 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
     readOnly,
     connectMode,
     connectSourceId,
+    activeEditItemId,
+    onSetActiveEditItem,
     onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
+
+  const isEditing = !readOnly && activeEditItemId === id;
 
   const itemMap = nodeData.itemMap;
   const title = String(itemMap.get("title") ?? "Daftar kerja");
@@ -73,6 +78,7 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
   const cardClass = [
     "sb-node-card",
     selected ? "is-selected" : "",
+    isEditing ? "is-editing" : "",
     connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
@@ -85,6 +91,12 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
       onClick={() => {
         if (connectMode) onNodeTapForConnect(id);
       }}
+      onDoubleClick={(e) => {
+        if (!readOnly && !connectMode) {
+          e.stopPropagation();
+          onSetActiveEditItem(id);
+        }
+      }}
     >
       <NodeResizer
         isVisible={Boolean(selected) && !readOnly}
@@ -94,17 +106,16 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
-      <Handle type="target" position={Position.Top} className="sb-handle" />
-      <Handle type="target" position={Position.Left} className="sb-handle" />
-      <Handle type="source" position={Position.Right} className="sb-handle" />
-      <Handle type="source" position={Position.Bottom} className="sb-handle" />
+      <NodeHandles nodeId={id} />
 
       <div className="sb-node-header">
         <input
           type="text"
-          className="sb-node-title-input nodrag"
+          className={isEditing ? "sb-node-title-input nodrag" : "sb-node-title-input"}
           value={title}
-          readOnly={readOnly}
+          readOnly={readOnly || !isEditing}
+          tabIndex={isEditing ? 0 : -1}
+          style={isEditing ? undefined : { pointerEvents: "none" }}
           aria-label="Judul daftar kerja"
           onChange={(e) => boardDoc.updateItemField(id, "title", e.target.value)}
         />
@@ -128,7 +139,10 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body nodrag nowheel" onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className={isEditing ? "sb-node-body nodrag nowheel" : "sb-node-body"}
+        onPointerDown={isEditing ? (e) => e.stopPropagation() : undefined}
+      >
         <div style={{ width: "100%", height: 4, borderRadius: 999, background: "var(--sb-bg-inset)", overflow: "hidden" }}>
           <div
             style={{
@@ -145,6 +159,7 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
             <div key={row.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <input
                 type="checkbox"
+                className="nodrag"
                 checked={row.done}
                 disabled={readOnly}
                 aria-label={`Tandai ${row.text}`}
@@ -157,13 +172,15 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
               <input
                 type="text"
                 value={row.text}
-                readOnly={readOnly}
+                readOnly={readOnly || !isEditing}
+                tabIndex={isEditing ? 0 : -1}
                 style={{
                   flex: 1,
                   minWidth: 0,
                   border: "none",
                   background: "transparent",
                   fontSize: 13,
+                  pointerEvents: isEditing ? "auto" : "none",
                   textDecoration: row.done ? "line-through" : "none",
                   color: row.done ? "var(--sb-text-muted)" : "var(--sb-text-primary)",
                 }}

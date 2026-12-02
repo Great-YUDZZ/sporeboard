@@ -109,4 +109,42 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(remainingA).toEqual(["Catatan B"]);
     expect(remainingB).toEqual(["Catatan B"]);
   });
+
+  it("menyimpan sisi asal/tujuan panah (4 sisi), mendukung reconnectEdge, softDeleteEdge, dan undo", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const board = new SporeBoardDoc("board-handles");
+    const n1 = registry.createItemYMap("note", { x: 0, y: 0 }, authorA, { title: "Kartu 1" });
+    const n2 = registry.createItemYMap("note", { x: 320, y: 0 }, authorA, { title: "Kartu 2" });
+    const n3 = registry.createItemYMap("note", { x: 320, y: 260 }, authorA, { title: "Kartu 3" });
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+    board.insertItemMap(n3.id, n3.map);
+
+    const edgeId = board.createEdge(n1.id, n2.id, "arah bebas", authorA.userId, "left", "bottom");
+    expect(edgeId).toBeTruthy();
+
+    let edges = board.listActiveEdges();
+    expect(edges).toHaveLength(1);
+    expect(edges[0].sourceHandle).toBe("left");
+    expect(edges[0].targetHandle).toBe("bottom");
+
+    // Reconnect ke kartu ke-3 dan sisi top -> right.
+    board.reconnectEdge(edgeId!, n1.id, n3.id, "top", "right");
+    edges = board.listActiveEdges();
+    expect(edges[0].to).toBe(n3.id);
+    expect(edges[0].sourceHandle).toBe("top");
+    expect(edges[0].targetHandle).toBe("right");
+
+    // Hapus panah lalu undo untuk memulihkan.
+    board.undoManager.stopCapturing();
+    board.softDeleteEdge(edgeId!);
+    expect(board.listActiveEdges()).toHaveLength(0);
+
+    board.undo();
+    edges = board.listActiveEdges();
+    expect(edges).toHaveLength(1);
+    expect(edges[0].id).toBe(edgeId);
+  });
 });

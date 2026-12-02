@@ -1,8 +1,18 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import type { Awareness } from "y-protocols/awareness";
 import type { ItemType, PresenceState } from "@sporeboard/shared";
 import { MOTION_EASE } from "../theme/tokens.js";
-import type { BoardAuthor, SporeBoardDoc } from "../yjs/doc.js";
+import type { BoardAuthor, HandleSide, SporeBoardDoc } from "../yjs/doc.js";
+
+export interface PendingConnectionState {
+  sourceId: string;
+  sourceHandle: HandleSide;
+}
+
+export interface HandleTargetRef {
+  nodeId: string;
+  handleId: HandleSide;
+}
 
 export interface BoardContextValue {
   boardDoc: SporeBoardDoc;
@@ -14,9 +24,15 @@ export interface BoardContextValue {
   memberNamesById: Record<string, string>;
   connectMode: boolean;
   connectSourceId: string | null;
+  activeEditItemId: string | null;
+  pendingConnection: PendingConnectionState | null;
+  hoveredTargetHandle: HandleTargetRef | null;
   shouldAnimateEntry?: (itemId: string) => boolean;
   onSetEditingItem: (itemId: string | null) => void;
+  onSetActiveEditItem: (itemId: string | null) => void;
   onNodeTapForConnect: (itemId: string) => void;
+  onHandleClick: (nodeId: string, handleId: HandleSide) => void;
+  onHandleHover: (target: HandleTargetRef | null) => void;
   onOpenComments: (itemId: string) => void;
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
   onOpenLightbox?: (url: string, title: string) => void;
@@ -41,16 +57,25 @@ export function useBoardContext(): BoardContextValue {
   return ctx;
 }
 
-// Menjalankan animasi masuk spora hanya sekali per item agar remount saat viewport culling tidak berkedip.
+const INITIAL_HIDDEN = { opacity: 0, scale: 0.95 } as const;
+const ANIMATE_VISIBLE = { opacity: 1, scale: 1 } as const;
+const TRANSITION_ENTRY = { duration: 0.2, ease: MOTION_EASE } as const;
+const TRANSITION_INSTANT = { duration: 0 } as const;
+
+// Menjalankan animasi masuk spora hanya sekali per item dan menjaga referensi prop motion tetap stabil
+// agar tidak memicu kedipan saat node digeser atau di-render ulang.
 export function useNodeEntryMotion(itemId: string) {
   const { reduceMotion, shouldAnimateEntry } = useBoardContext();
   const [animateOnMount] = useState(() =>
     reduceMotion ? false : (shouldAnimateEntry ? shouldAnimateEntry(itemId) : true),
   );
 
-  return {
-    initial: animateOnMount ? ({ opacity: 0, scale: 0.95 } as const) : (false as const),
-    animate: { opacity: 1, scale: 1 } as const,
-    transition: reduceMotion ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE },
-  };
+  return useMemo(
+    () => ({
+      initial: animateOnMount ? INITIAL_HIDDEN : (false as const),
+      animate: ANIMATE_VISIBLE,
+      transition: reduceMotion ? TRANSITION_INSTANT : TRANSITION_ENTRY,
+    }),
+    [animateOnMount, reduceMotion],
+  );
 }

@@ -26,10 +26,21 @@ export interface BoardItemSnapshot {
   rawMap: Y.Map<unknown>;
 }
 
+export type HandleSide = "top" | "right" | "bottom" | "left";
+
+export function normalizeHandleSide(raw: unknown, fallback: HandleSide): HandleSide {
+  if (raw === "top" || raw === "right" || raw === "bottom" || raw === "left") {
+    return raw;
+  }
+  return fallback;
+}
+
 export interface BoardEdgeSnapshot {
   id: string;
   from: string;
   to: string;
+  sourceHandle: HandleSide;
+  targetHandle: HandleSide;
   label: string;
   createdBy: string;
   deleted: boolean;
@@ -173,14 +184,25 @@ export class SporeBoardDoc {
     });
   }
 
-  createEdge(from: string, to: string, label: string, createdBy: string): string | null {
+  createEdge(
+    from: string,
+    to: string,
+    label: string,
+    createdBy: string,
+    sourceHandle: HandleSide = "right",
+    targetHandle: HandleSide = "left",
+  ): string | null {
     if (!from || !to || from === to) return null;
+    const cleanSource = normalizeHandleSide(sourceHandle, "right");
+    const cleanTarget = normalizeHandleSide(targetHandle, "left");
     let existingId: string | null = null;
     this.edges.forEach((edgeMap, key) => {
       if (
         !Boolean(edgeMap.get("deleted")) &&
         String(edgeMap.get("from")) === from &&
-        String(edgeMap.get("to")) === to
+        String(edgeMap.get("to")) === to &&
+        normalizeHandleSide(edgeMap.get("sourceHandle"), "right") === cleanSource &&
+        normalizeHandleSide(edgeMap.get("targetHandle"), "left") === cleanTarget
       ) {
         existingId = key;
       }
@@ -193,6 +215,8 @@ export class SporeBoardDoc {
       m.set("id", id);
       m.set("from", from);
       m.set("to", to);
+      m.set("sourceHandle", cleanSource);
+      m.set("targetHandle", cleanTarget);
       m.set("label", label.trim());
       m.set("createdBy", createdBy);
       m.set("deleted", false);
@@ -200,6 +224,24 @@ export class SporeBoardDoc {
       this.edges.set(id, m);
     });
     return id;
+  }
+
+  reconnectEdge(
+    edgeId: string,
+    from: string,
+    to: string,
+    sourceHandle: HandleSide,
+    targetHandle: HandleSide,
+  ): void {
+    if (!from || !to || from === to) return;
+    const edge = this.edges.get(edgeId);
+    if (!edge) return;
+    this.transactLocal(() => {
+      edge.set("from", from);
+      edge.set("to", to);
+      edge.set("sourceHandle", normalizeHandleSide(sourceHandle, "right"));
+      edge.set("targetHandle", normalizeHandleSide(targetHandle, "left"));
+    });
   }
 
   updateEdgeLabel(edgeId: string, label: string): void {
@@ -310,6 +352,8 @@ export class SporeBoardDoc {
         id: String(rawMap.get("id") ?? key),
         from,
         to,
+        sourceHandle: normalizeHandleSide(rawMap.get("sourceHandle"), "right"),
+        targetHandle: normalizeHandleSide(rawMap.get("targetHandle"), "left"),
         label: String(rawMap.get("label") ?? ""),
         createdBy: String(rawMap.get("createdBy") ?? ""),
         deleted: false,

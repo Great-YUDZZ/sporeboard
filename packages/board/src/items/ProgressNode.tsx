@@ -1,9 +1,10 @@
 import { memo, useMemo } from "react";
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
 import type { ProgressStatus } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { CollaborativeNoteEditor } from "../editor/CollaborativeNoteEditor.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
@@ -45,10 +46,14 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
     editingPeersByItem,
     connectMode,
     connectSourceId,
+    activeEditItemId,
     onSetEditingItem,
+    onSetActiveEditItem,
     onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
+
+  const isEditing = !readOnly && activeEditItemId === id;
 
   const itemMap = nodeData.itemMap;
   const title = String(itemMap.get("title") ?? "Pembaruan progres");
@@ -74,6 +79,7 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
   const cardClass = [
     "sb-node-card",
     selected ? "is-selected" : "",
+    isEditing ? "is-editing" : "",
     connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
@@ -86,6 +92,12 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
       onClick={() => {
         if (connectMode) onNodeTapForConnect(id);
       }}
+      onDoubleClick={(e) => {
+        if (!readOnly && !connectMode) {
+          e.stopPropagation();
+          onSetActiveEditItem(id);
+        }
+      }}
     >
       <NodeResizer
         isVisible={Boolean(selected) && !readOnly}
@@ -95,10 +107,7 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
-      <Handle type="target" position={Position.Top} className="sb-handle" />
-      <Handle type="target" position={Position.Left} className="sb-handle" />
-      <Handle type="source" position={Position.Right} className="sb-handle" />
-      <Handle type="source" position={Position.Bottom} className="sb-handle" />
+      <NodeHandles nodeId={id} />
 
       <div className="sb-node-header">
         <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -141,9 +150,11 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
 
         <input
           type="text"
-          className="sb-node-title-input nodrag"
+          className={isEditing ? "sb-node-title-input nodrag" : "sb-node-title-input"}
           value={title}
-          readOnly={readOnly}
+          readOnly={readOnly || !isEditing}
+          tabIndex={isEditing ? 0 : -1}
+          style={isEditing ? undefined : { pointerEvents: "none" }}
           aria-label="Judul progres atau hambatan"
           onChange={(e) => boardDoc.updateItemField(id, "title", e.target.value)}
         />
@@ -171,6 +182,7 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
           awareness={awareness}
           undoManager={boardDoc.undoManager}
           readOnly={readOnly}
+          interactive={isEditing}
           placeholderText="Catat detail ide, kemajuan, atau hambatan yang sedang dihadapi..."
           onFocusChange={(focused) => onSetEditingItem(focused ? id : null)}
         />

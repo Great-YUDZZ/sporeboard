@@ -1,8 +1,9 @@
 import { memo } from "react";
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ShapeKind } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 
@@ -20,9 +21,13 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
     readOnly,
     connectMode,
     connectSourceId,
+    activeEditItemId,
+    onSetActiveEditItem,
     onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
+
+  const isEditing = !readOnly && activeEditItemId === id;
 
   const itemMap = nodeData.itemMap;
   const shapeKind = (String(itemMap.get("shapeKind") ?? "rectangle") as ShapeKind);
@@ -37,6 +42,12 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       onClick={() => {
         if (connectMode) onNodeTapForConnect(id);
       }}
+      onDoubleClick={(e) => {
+        if (!readOnly && !connectMode) {
+          e.stopPropagation();
+          onSetActiveEditItem(id);
+        }
+      }}
     >
       <NodeResizer
         isVisible={Boolean(selected) && !readOnly}
@@ -46,10 +57,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
-      <Handle type="target" position={Position.Top} className="sb-handle" />
-      <Handle type="target" position={Position.Left} className="sb-handle" />
-      <Handle type="source" position={Position.Right} className="sb-handle" />
-      <Handle type="source" position={Position.Bottom} className="sb-handle" />
+      <NodeHandles nodeId={id} />
 
       <svg
         width="100%"
@@ -108,9 +116,10 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       >
         <input
           type="text"
-          className="nodrag"
+          className={isEditing ? "nodrag" : undefined}
           value={label}
-          readOnly={readOnly}
+          readOnly={readOnly || !isEditing}
+          tabIndex={isEditing ? 0 : -1}
           aria-label="Label bentuk"
           style={{
             width: "100%",
@@ -119,6 +128,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
             background: "transparent",
             fontSize: 13,
             fontWeight: 600,
+            pointerEvents: isEditing ? "auto" : "none",
             color: "var(--sb-text-primary)",
           }}
           onChange={(e) => {

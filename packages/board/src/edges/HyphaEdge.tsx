@@ -55,6 +55,7 @@ function HyphaEdgeInner({
         id={id}
         path={edgePath}
         markerEnd={markerEnd}
+        interactionWidth={22}
         style={{
           stroke: strokeColor,
           strokeWidth: selected ? 2 : 1.5,
@@ -112,11 +113,15 @@ function HyphaEdgeInner({
                 {selected && !readOnly && (
                   <button
                     type="button"
-                    className="sb-hypha-label"
+                    className="sb-hypha-delete-btn"
                     aria-label="Hapus panah"
-                    onClick={() => boardDoc.softDeleteEdge(id)}
+                    title="Hapus panah (atau tekan Delete)"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      boardDoc.softDeleteEdge(id);
+                    }}
                   >
-                    x
+                    Hapus
                   </button>
                 )}
               </div>

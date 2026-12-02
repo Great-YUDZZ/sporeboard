@@ -174,9 +174,23 @@ a:focus-visible {
   transition: border-color 120ms var(--sb-ease), box-shadow 120ms var(--sb-ease);
 }
 
+.sb-node-card:not(.is-editing) {
+  cursor: grab;
+}
+
+.sb-node-card:not(.is-editing):active {
+  cursor: grabbing;
+}
+
 .sb-node-card.is-selected {
   border-color: var(--sb-accent-sage);
   box-shadow: 0 0 0 1px var(--sb-accent-sage), var(--sb-shadow-card);
+}
+
+.sb-node-card.is-editing {
+  cursor: default;
+  border-color: var(--sb-accent-sage);
+  box-shadow: 0 0 0 2px var(--sb-accent-sage-soft), var(--sb-shadow-card);
 }
 
 .sb-node-card.is-connect-source {
@@ -343,17 +357,47 @@ a:focus-visible {
 
 /* Handle koneksi React Flow */
 .sb-handle {
-  width: 10px !important;
-  height: 10px !important;
+  width: 12px !important;
+  height: 12px !important;
   background: var(--sb-bg-surface) !important;
   border: 1.5px solid var(--sb-border-strong) !important;
-  transition: border-color 120ms var(--sb-ease), background-color 120ms var(--sb-ease);
+  cursor: crosshair !important;
+  transition:
+    border-color 120ms var(--sb-ease),
+    background-color 120ms var(--sb-ease),
+    transform 120ms var(--sb-ease),
+    box-shadow 120ms var(--sb-ease);
 }
 
 .sb-handle:hover,
-.sb-node-card.is-selected .sb-handle {
+.sb-node-card.is-selected .sb-handle,
+.sb-handle.is-connect-hint {
   border-color: var(--sb-accent-sage) !important;
   background: var(--sb-accent-sage-soft) !important;
+}
+
+.sb-handle.is-pending-source {
+  width: 14px !important;
+  height: 14px !important;
+  border-color: var(--sb-accent-sage) !important;
+  background: var(--sb-accent-sage) !important;
+  box-shadow: 0 0 0 4px var(--sb-accent-sage-soft);
+}
+
+.sb-handle.is-pending-target {
+  width: 13px !important;
+  height: 13px !important;
+  border-color: var(--sb-accent-sage) !important;
+  background: var(--sb-bg-surface) !important;
+  box-shadow: 0 0 0 2px var(--sb-accent-sage-soft);
+}
+
+.sb-handle.is-hovered-target {
+  width: 15px !important;
+  height: 15px !important;
+  border-color: var(--sb-accent-sage) !important;
+  background: var(--sb-accent-sage) !important;
+  box-shadow: 0 0 0 4px var(--sb-accent-sage-soft);
 }
 
 /* Floating Bottom Dock konsentris (radius 14px, padding 6px, tombol 8px) */
@@ -435,6 +479,22 @@ a:focus-visible {
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
+}
+
+.sb-hypha-delete-btn {
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-status-danger);
+  background: var(--sb-bg-surface);
+  color: var(--sb-status-danger);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms var(--sb-ease);
+}
+
+.sb-hypha-delete-btn:hover {
+  background: var(--sb-status-danger-bg);
 }
 
 .sb-hypha-label-input {

@@ -1,8 +1,9 @@
 import { memo } from "react";
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ItemType } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { NodeHandles } from "../components/NodeHandles.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { getVoterIds } from "../yjs/doc.js";
 
@@ -65,10 +66,7 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
-      <Handle type="target" position={Position.Top} className="sb-handle" />
-      <Handle type="target" position={Position.Left} className="sb-handle" />
-      <Handle type="source" position={Position.Right} className="sb-handle" />
-      <Handle type="source" position={Position.Bottom} className="sb-handle" />
+      <NodeHandles nodeId={id} />
 
       <div className="sb-node-header">
         <span

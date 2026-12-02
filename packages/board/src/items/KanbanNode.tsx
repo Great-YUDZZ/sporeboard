@@ -1,9 +1,10 @@
 import { memo, useMemo, useState, type FormEvent } from "react";
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
 import type { TaskStatus } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { NodeHandles } from "../components/NodeHandles.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { generateClientId } from "../yjs/doc.js";
 
@@ -22,10 +23,14 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
     readOnly,
     connectMode,
     connectSourceId,
+    activeEditItemId,
+    onSetActiveEditItem,
     onNodeTapForConnect,
     onOpenComments,
     onKanbanHumanAction,
   } = useBoardContext();
+
+  const isEditing = !readOnly && activeEditItemId === id;
 
   const itemMap = nodeData.itemMap;
   const title = String(itemMap.get("title") ?? "Tugas agent");
@@ -115,6 +120,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
   const cardClass = [
     "sb-node-card",
     selected ? "is-selected" : "",
+    isEditing ? "is-editing" : "",
     connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
@@ -127,6 +133,12 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
       onClick={() => {
         if (connectMode) onNodeTapForConnect(id);
       }}
+      onDoubleClick={(e) => {
+        if (!readOnly && !connectMode) {
+          e.stopPropagation();
+          onSetActiveEditItem(id);
+        }
+      }}
     >
       <NodeResizer
         isVisible={Boolean(selected) && !readOnly}
@@ -136,17 +148,16 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
-      <Handle type="target" position={Position.Top} className="sb-handle" />
-      <Handle type="target" position={Position.Left} className="sb-handle" />
-      <Handle type="source" position={Position.Right} className="sb-handle" />
-      <Handle type="source" position={Position.Bottom} className="sb-handle" />
+      <NodeHandles nodeId={id} />
 
       <div className="sb-node-header">
         <input
           type="text"
-          className="sb-node-title-input nodrag"
+          className={isEditing ? "sb-node-title-input nodrag" : "sb-node-title-input"}
           value={title}
-          readOnly={readOnly}
+          readOnly={readOnly || !isEditing}
+          tabIndex={isEditing ? 0 : -1}
+          style={isEditing ? undefined : { pointerEvents: "none" }}
           aria-label="Judul papan tugas agent"
           onChange={(e) => boardDoc.updateItemField(id, "title", e.target.value)}
         />
@@ -171,7 +182,10 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body nodrag nowheel" onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className={isEditing ? "sb-node-body nodrag nowheel" : "sb-node-body"}
+        onPointerDown={isEditing ? (e) => e.stopPropagation() : undefined}
+      >
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, flex: 1, minHeight: 140 }}>
           {COLUMNS.map((col) => {
             const colTasks = tasks.filter((t) => t.status === col.status);

@@ -13,6 +13,7 @@ export interface CollaborativeNoteEditorProps {
   undoManager?: Y.UndoManager | null;
   placeholderText?: string;
   readOnly?: boolean;
+  interactive?: boolean;
   onFocusChange?: (focused: boolean) => void;
 }
 
@@ -24,6 +25,7 @@ export function CollaborativeNoteEditor({
   undoManager = null,
   placeholderText = "Tulis catatan, ide, atau ringkasan...",
   readOnly = false,
+  interactive = true,
   onFocusChange,
 }: CollaborativeNoteEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -76,8 +78,9 @@ export function CollaborativeNoteEditor({
   return (
     <div
       ref={hostRef}
-      className="sb-cm-host nodrag nopan nowheel"
-      onPointerDown={(e) => e.stopPropagation()}
+      className={interactive ? "sb-cm-host nodrag nopan nowheel" : "sb-cm-host"}
+      style={interactive ? undefined : { pointerEvents: "none" }}
+      onPointerDown={interactive ? (e) => e.stopPropagation() : undefined}
     />
   );
 }

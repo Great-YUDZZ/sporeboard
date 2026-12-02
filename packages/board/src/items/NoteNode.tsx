@@ -1,8 +1,9 @@
 import { memo, useMemo } from "react";
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { NodeHandles } from "../components/NodeHandles.js";
 import { CollaborativeNoteEditor } from "../editor/CollaborativeNoteEditor.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { getVoterIds } from "../yjs/doc.js";
@@ -19,10 +20,14 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
     memberNamesById,
     connectMode,
     connectSourceId,
+    activeEditItemId,
     onSetEditingItem,
+    onSetActiveEditItem,
     onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
+
+  const isEditing = !readOnly && activeEditItemId === id;
 
   const itemMap = nodeData.itemMap;
   const title = String(itemMap.get("title") ?? "");
@@ -52,6 +57,7 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
   const cardClass = [
     "sb-node-card",
     selected ? "is-selected" : "",
+    isEditing ? "is-editing" : "",
     connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
@@ -64,6 +70,12 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
       onClick={() => {
         if (connectMode) {
           onNodeTapForConnect(id);
+        }
+      }}
+      onDoubleClick={(e) => {
+        if (!readOnly && !connectMode) {
+          e.stopPropagation();
+          onSetActiveEditItem(id);
         }
       }}
     >
@@ -84,17 +96,16 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
         }}
       />
 
-      <Handle type="target" position={Position.Top} className="sb-handle" />
-      <Handle type="target" position={Position.Left} className="sb-handle" />
-      <Handle type="source" position={Position.Right} className="sb-handle" />
-      <Handle type="source" position={Position.Bottom} className="sb-handle" />
+      <NodeHandles nodeId={id} />
 
       <div className="sb-node-header">
         <input
           type="text"
-          className="sb-node-title-input nodrag"
+          className={isEditing ? "sb-node-title-input nodrag" : "sb-node-title-input"}
           value={title}
-          readOnly={readOnly}
+          readOnly={readOnly || !isEditing}
+          tabIndex={isEditing ? 0 : -1}
+          style={isEditing ? undefined : { pointerEvents: "none" }}
           placeholder="Judul catatan"
           aria-label="Judul catatan"
           onChange={(e) => boardDoc.updateItemField(id, "title", e.target.value)}
@@ -129,6 +140,7 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
           awareness={awareness}
           undoManager={boardDoc.undoManager}
           readOnly={readOnly}
+          interactive={isEditing}
           onFocusChange={(focused) => onSetEditingItem(focused ? id : null)}
         />
       </div>
