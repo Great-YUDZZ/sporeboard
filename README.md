@@ -59,15 +59,30 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 ```text
 sporeboard/
   packages/
-    shared/         # Konstanta identitas, tipe data, dan kontrak protokol bersama
-    board/          # Mesin kanvas bersama (ItemKind registry, panah hifa, cursor spora)
+    shared/             # Konstanta identitas, tipe data, dan kontrak protokol bersama
+    board/src/          # Mesin kanvas bersama (ItemKind registry, Yjs, React Flow)
+      canvas/           # SporeCanvas, BoardContext, FloatingDock, nodeReconcile
+      components/       # NodeHandles (4 sisi), VotePill
+      edges/            # HyphaEdge, HyphaConnectionLine (preview live)
+      editor/           # CollaborativeNoteEditor (CodeMirror 6 + Y.Text)
+      items/            # NoteNode, TodoNode, KanbanNode, ProgressNode, ShapeNode, MediaNode
+      media/            # chunkUploader, documentPreview (.docx, .xlsx, .csv, .pdf)
+      panel/            # DeletedItemsPanel, DiscussionPanel, AgentChatPanel
+      presence/         # usePresence, SporeCursors
+      sync/             # BoardSyncProvider, tauriBridge
+      yjs/              # SporeBoardDoc & Y.UndoManager
   apps/
-    web/            # Aplikasi web utama
-    desktop/        # Target Tauri 2 (Windows, Linux + sidecar, Android)
-    vscode/         # Ekstensi webview untuk VS Code & Antigravity IDE
-  server/           # Server Go single binary (HTTP API, WebSocket, SQLite, MCP, EmbedWeb)
-  scripts/          # Skrip build rilis lokal lintas target
-  docs/             # Dokumentasi lisensi dependensi dan catatan keamanan
+    web/                # Aplikasi web Vite + React + desktopBridge & smart inviteParser
+    desktop/            # Pembungkus Tauri 2 (sidecar.rs, tunnel.rs, system tray, android/)
+    vscode/             # Ekstensi webview untuk VS Code & Antigravity IDE
+  server/
+    cmd/sporeboard/     # Entrypoint binary server & CLI (recover-owner, backup, restore)
+    internal/           # api, auth, backup, config (network/LAN), db, filestore, mcp, sync, webui
+  scripts/              # Skrip build rilis lokal lintas target (build-release.sh)
+  docs/                 # Audit lisensi AGPL-3.0 (LICENSE_AUDIT.md) & catatan keamanan (SECURITY.md)
+  AGENTS.md             # Panduan kerja kontributor & AI coding agent
+  CHANGELOG.md          # Riwayat perubahan per versi rilis
+  LICENSE               # Lisensi GNU AGPL-3.0
 ```
 
 ## Menjalankan Uji & Build
