@@ -89,8 +89,8 @@ pub fn current_app_version() -> String {
     }
     // Selaraskan default lokal dengan pre-release aktif saat ini.
     let pkg = env!("CARGO_PKG_VERSION");
-    if pkg == "0.3.0" {
-        "0.3.0-beta".to_string()
+    if pkg == "0.3.1" {
+        "0.3.1-beta".to_string()
     } else {
         pkg.to_string()
     }

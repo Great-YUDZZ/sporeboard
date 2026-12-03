@@ -4,6 +4,21 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v0.3.1-beta] - 2026-12-03
+
+### Fitur Baru & Peningkatan
+- **Smooth Native Hardware Cursor 4 Bentuk (`cursorDataUri` & `LocalCustomCursor`)**:
+  - Mengganti overlay DOM cursor lokal menjadi Native Hardware OS Cursor (`0ms` lag, tetap mulus saat drag kanvas/kartu di `60Hz`-`240Hz`) dengan 4 bentuk seragam berwarna pilihan user dan garis tepi putih tipis: **Panah (`arrow`)**, **Ketik (`text` I-beam membulat)**, **Siap Geser (`grab` tangan terbuka)**, dan **Sedang Geser (`grabbing` tangan menggenggam)**.
+  - Saat di dalam kanvas, label nama pemilik dibake langsung ke SVG hardware cursor (lebar maks `128px`) dengan fallback aman ke ikon saja.
+  - Kotak Pratinjau pada `CursorColorCustomizer` kini menampilkan ketiga bentuk sekaligus (Panah + label nama, Ketik, dan Geser).
+- **Gerakan Cursor Kolaborator 60fps (`SporeCursors`)**:
+  - Menambahkan interpolasi `requestAnimationFrame` eksponensial sub-pixel pada cursor kolaborator dan AI agent (mematuhi preferensi `reduceMotion`).
+- **Auto Update Lintas Platform & Verifikasi SHA-256**:
+  - **Desktop (Windows & Linux)**: Pengecekan otomatis saat startup dan tombol **Cek pembaruan** di tab Pengaturan via GitHub Releases API (menyertakan rilis beta), banner konfirmasi (`UpdateBanner`) dengan progress bar unduh, verifikasi integritas **SHA-256** terhadap `SHA256SUMS.txt` dari CI, serta pemasangan otomatis (Windows `.exe`/`.msi`, Linux `.AppImage` auto-replace + restart, Linux `.deb` buka installer sistem) setelah mematikan sidecar & tunnel secara bersih.
+  - **Android & Web**: Notifikasi pembaruan dengan tautan unduh APK / halaman rilis terbaru.
+
+---
+
 ## [v0.3.0-beta] - 2026-12-03
 
 ### Fitur Baru
