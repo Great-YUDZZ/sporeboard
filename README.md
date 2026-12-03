@@ -1,6 +1,25 @@
-# Sporeboard
+<div align="center">
+  <img src="apps/desktop/src-tauri/icons/128x128.png" alt="Logo Sporeboard" width="96" height="96" />
+  <h1>Sporeboard</h1>
+  <p>
+    Whiteboard kolaboratif open source (AGPL-3.0) yang berjalan otomatis di perangkat pemilik koloni maupun server mandiri, mendukung lintas platform (Windows, Linux, Android, Web, serta ekstensi VS Code dan Antigravity IDE), dan dirancang untuk kolaborasi manusia bersama AI agent lewat protokol MCP.
+  </p>
 
-Whiteboard kolaboratif open source (AGPL-3.0) yang berjalan otomatis di perangkat pemilik koloni maupun server mandiri, mendukung lintas platform (Windows, Linux, Android, Web, serta ekstensi VS Code dan Antigravity IDE), dan dirancang untuk kolaborasi manusia bersama AI agent lewat protokol MCP.
+  <p>
+    <img src="https://img.shields.io/badge/License-AGPL--3.0-26684E?style=flat-square" alt="AGPL-3.0" />
+    <img src="https://img.shields.io/badge/React-19-171715?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
+    <img src="https://img.shields.io/badge/React_Flow-12-FF0072?style=flat-square" alt="React Flow 12" />
+    <img src="https://img.shields.io/badge/Yjs-CRDT-52B788?style=flat-square" alt="Yjs CRDT" />
+    <img src="https://img.shields.io/badge/CodeMirror-6-D30707?style=flat-square" alt="CodeMirror 6" />
+    <img src="https://img.shields.io/badge/Go-1.23.4-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.23" />
+    <img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite WAL" />
+    <img src="https://img.shields.io/badge/MCP-Go_SDK-26684E?style=flat-square" alt="Model Context Protocol" />
+    <img src="https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri&logoColor=171715" alt="Tauri 2" />
+    <img src="https://img.shields.io/badge/VS_Code_%26_Antigravity-Webview-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" alt="VS Code & Antigravity IDE" />
+  </p>
+</div>
 
 Lihat riwayat pembaruan lengkap di [CHANGELOG.md](CHANGELOG.md).
 
@@ -43,6 +62,46 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
   - **Media & Pratinjau Dokumen Inline**: Foto dan video tampil murni tanpa card pembungkus, sedangkan berkas `.docx`, `.xlsx` (multi-sheet), `.csv`, `.txt`/`.md`, dan `.pdf` dapat dilihat isinya langsung di dalam kanvas.
 - **Integrasi AI Agent via MCP (`/mcp`)**: Endpoint Model Context Protocol bawaan untuk membaca konteks papan, mengklaim tugas Kanban, dan berkirim pesan antar AI agent.
 - **Keamanan & Kontrol Akses**: Autentikasi kode undangan 6 karakter, RBAC per koloni di server Go + SQLite, sanitasi HTML dokumen, mitigasi prompt injection pada payload MCP, serta backup/restore `VACUUM INTO`.
+
+## Cara Menggunakan Aplikasi
+
+### 1. Mulai Cepat di Desktop (Windows & Linux)
+
+1. Unduh dan pasang paket desktop (`Sporeboard_0.3.2_x64-setup.exe` / `.msi` untuk Windows, atau `.deb` / `.AppImage` untuk Linux).
+2. Buka aplikasi **Sporeboard**. Server lokal Go akan menyala otomatis di port kosong tanpa perlu menjalankan terminal.
+3. Di layar awal:
+   - Pilih **Buat koloni** untuk membuat ruang kerja baru milikmu, masukkan nama tampilan serta warna kursor, lalu klik masuk.
+   - Atau pilih **Pakai kode undangan** dan tempel tautan / kode 6 karakter untuk bergabung ke koloni rekan tim.
+4. Sesi koloni tersimpan otomatis di perangkat. Kamu dapat berpindah antar beberapa koloni lewat switcher di sidebar tanpa kehilangan akses ke koloni milikmu sendiri.
+
+### 2. Berbagi ke Rekan Tim (LAN & Internet)
+
+- **Jaringan Lokal (Wi-Fi / LAN)**: Buka tab **Anggota** atau panel berbagi di workspace, lalu salin tautan undangan lokal (IP LAN otomatis terdeteksi). Rekan satu Wi-Fi cukup membuka tautan tersebut di browser atau aplikasi Sporeboard.
+- **Internet Publik**: Klik **Bagikan ke Internet** untuk mengaktifkan Cloudflare Quick Tunnel (otomatis diunduh saat pertama kali dipakai) atau hubungkan melalui Tailscale.
+
+### 3. Bekerja di Kanvas & Mengelola Papan
+
+- **Kelola Papan**: Buat papan baru dari workspace, ganti nama papan langsung lewat ikon ubah nama pada kartu papan atau bilah atas kanvas, dan pulihkan item terhapus dari panel sampah.
+- **Tambah Item**: Gunakan dock mengambang di bawah kanvas untuk membuat **Catatan** (Markdown kolaboratif), **Daftar Kerja**, **Kanban**, **Progres/Hambatan**, **Bentuk**, atau unggah **Media/Dokumen** (foto, video, `.docx`, `.xlsx`, `.csv`, `.txt`/`.md`, dan `.pdf` dengan pratinjau langsung di kanvas).
+- **Hubungkan Ide dengan Panah Hifa**: Arahkan pointer ke sisi mana saja (`atas`, `kanan`, `bawah`, `kiri`) pada sebuah kartu, lalu tarik ke kartu tujuan untuk membuat panah hifa melengkung. Klik panah untuk memindahkan pangkal/ujung atau menghapusnya.
+
+### 4. Menghubungkan AI Agent via MCP
+
+1. Buka tab **AI Agent** di sidebar koloni (khusus Pemilik atau Admin).
+2. Buat identitas agent baru untuk mendapatkan token akses dan alamat endpoint `/mcp`.
+3. Tempel konfigurasi MCP tersebut ke klien AI pilihanmu (VS Code, Antigravity IDE, atau agen MCP lainnya). Jika memakai ekstensi **Sporeboard IDE** (`.vsix`), kamu bisa langsung menyalin konfigurasi MCP lewat perintah `Sporeboard: Copy MCP Config`.
+4. AI agent dapat membaca ringkasan papan, mengklaim tugas Kanban secara atomik (maksimal memindahkan sampai tahap Tinjau), dan meninggalkan pembaruan progres di utas agent.
+
+### 5. Menjalankan Server Mandiri (Opsional VPS / Self-Host)
+
+Jika ingin menghosting koloni 24 jam di VPS atau server kantor, jalankan binary `sporeboard-server` yang sudah menyertakan Web UI tertanam:
+
+```bash
+chmod +x sporeboard-server-linux-amd64
+./sporeboard-server-linux-amd64 --addr :8080
+```
+
+---
 
 ## Ringkasan Arsitektur
 
@@ -115,19 +174,64 @@ sporeboard/
 └── LICENSE                               # Lisensi GNU Affero General Public License v3.0
 ```
 
-## Menjalankan Uji & Build
+## Cara Mengembangkan Aplikasi Lebih Lanjut
+
+Sebelum melakukan perubahan, baca [AGENTS.md](AGENTS.md) untuk memahami aturan arsitektur, keamanan, dan audit lisensi proyek ini.
+
+### Prasyarat Lingkungan
+
+- **Node.js 20+** dan **npm** (untuk workspace frontend dan ekstensi IDE)
+- **Go 1.23.4+** (untuk server backend, WebSocket sync, SQLite, dan MCP)
+- **Rust & Tauri CLI 2** (opsional, hanya jika ingin membangun atau menjalankan wrapper desktop/Android di `apps/desktop`)
+
+### Menjalankan Mode Pengembangan Lokal
+
+Jalankan server Go dan frontend web secara bersamaan di dua terminal terpisah:
 
 ```bash
-# 1. Pasang dependensi & verifikasi TypeScript + unit test frontend
+# Terminal 1: Jalankan server Go (default port lokal)
+cd server
+go run ./cmd/sporeboard
+```
+
+```bash
+# Terminal 2: Pasang dependensi & jalankan web dev server Vite
 npm install
+npm run dev --workspace=@sporeboard/web
+```
+
+Untuk menjalankan wrapper desktop Tauri 2 dalam mode pengembangan:
+
+```bash
+npm run tauri:dev --workspace=@sporeboard/desktop
+```
+
+### Panduan Menambah Fitur Baru
+
+1. **Menambah Tipe Kartu Kanvas Baru**:
+   - Daftarkan tipe baru melalui antarmuka `ItemKind` di `packages/board/src/items/` dan ekspor komponennya ke `SporeCanvas`, sehingga otomatis tersedia di Web, Desktop, Android, dan Ekstensi IDE.
+   - Jangan menduplikasi nama aplikasi atau konstanta domain secara hardcode; gunakan `packages/shared/src/constants.ts`.
+2. **Menambah Endpoint API atau Aturan Akses (RBAC)**:
+   - Tambahkan handler di `server/internal/api/` dan pastikan seluruh validasi hak akses diperiksa di server Go dengan SQLite (bukan hanya di sisi klien).
+   - Jika menambah atau mengubah tool MCP agent, perbarui `server/internal/mcp/` dan pastikan payload catatan/komentar tetap dibungkus sebagai data referensi untuk mencegah prompt injection.
+3. **Kepatuhan Lisensi AGPL-3.0**:
+   - Setiap penambahan dependensi `npm`, Go module, atau Rust crate wajib dicek kecocokan lisensinya terhadap AGPL-3.0 dan dicatat di [docs/LICENSE_AUDIT.md](docs/LICENSE_AUDIT.md).
+
+### Menjalankan Uji & Build
+
+```bash
+# 1. Verifikasi TypeScript & seluruh unit test frontend
 npm run typecheck
 npm test
 
-# 2. Build aplikasi web
+# 2. Build aplikasi web produksi
 npm run build:web
 
-# 3. Verifikasi server Go
+# 3. Verifikasi unit test server Go (termasuk race detector)
 cd server && go test -race ./...
+
+# 4. (Opsional) Build paket rilis lintas target
+./scripts/build-release.sh
 ```
 
 ## Lisensi
