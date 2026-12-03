@@ -6,27 +6,27 @@ Lihat riwayat pembaruan lengkap di [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Unduh Sporeboard (`v0.2.0-beta`)
+## Unduh Sporeboard (`v0.3.0-beta`)
 
 Untuk pengguna laptop/PC biasa, cukup unduh dan pasang aplikasi desktop sesuai sistem operasi. Server lokal sudah dibundel dan otomatis menyala saat aplikasi dibuka tanpa perlu terminal.
 
 | Platform | Paket Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows (64-bit)** | [Sporeboard_0.2.0_x64-setup.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_x64-setup.exe) / [Sporeboard_0.2.0_x64_en-US.msi](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_x64_en-US.msi) | Installer desktop (server lokal otomatis aktif) |
-| **Linux (Ubuntu / Debian)** | [Sporeboard_0.2.0_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
-| **Linux (Portable)** | [Sporeboard_0.2.0_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/Sporeboard_0.2.0_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
-| **Android** | [app-universal-release-unsigned.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/app-universal-release-unsigned.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
-| **VS Code & Antigravity IDE** | [sporeboard-ide-0.2.0.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-ide-0.2.0.vsix) | Ekstensi webview kanvas + generator config MCP |
+| **Windows (64-bit)** | [Sporeboard_0.3.0_x64-setup.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/Sporeboard_0.3.0_x64-setup.exe) / [Sporeboard_0.3.0_x64_en-US.msi](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/Sporeboard_0.3.0_x64_en-US.msi) | Installer desktop (server lokal otomatis aktif) |
+| **Linux (Ubuntu / Debian)** | [Sporeboard_0.3.0_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/Sporeboard_0.3.0_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
+| **Linux (Portable)** | [Sporeboard_0.3.0_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/Sporeboard_0.3.0_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
+| **Android** | [app-universal-release-unsigned.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/app-universal-release-unsigned.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
+| **VS Code & Antigravity IDE** | [sporeboard-ide-0.3.0.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/sporeboard-ide-0.3.0.vsix) | Ekstensi webview kanvas + generator config MCP |
 
-Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v0.2.0-beta).
+Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v0.3.0-beta).
 
 ### Server Mandiri (Opsional untuk VPS / Self-Host 24 Jam)
 
 Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini hanya untuk pengguna yang ingin menghosting Sporeboard di VPS, Raspberry Pi, atau server kantor lewat terminal (Web UI sudah tertanam di dalamnya):
 
-- **Linux x86_64**: [sporeboard-server-linux-amd64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-server-linux-amd64)
-- **Linux ARM64**: [sporeboard-server-linux-arm64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-server-linux-arm64)
-- **Windows x86_64**: [sporeboard-server-windows-amd64.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.2.0-beta/sporeboard-server-windows-amd64.exe)
+- **Linux x86_64**: [sporeboard-server-linux-amd64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/sporeboard-server-linux-amd64)
+- **Linux ARM64**: [sporeboard-server-linux-arm64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/sporeboard-server-linux-arm64)
+- **Windows x86_64**: [sporeboard-server-windows-amd64.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v0.3.0-beta/sporeboard-server-windows-amd64.exe)
 
 ---
 
@@ -69,7 +69,7 @@ sporeboard/
 │           ├── items/                    # NoteNode, TodoNode, KanbanNode, ProgressNode, ShapeNode, MediaNode
 │           ├── media/                    # chunkUploader, documentPreview (.docx, .xlsx, .csv, .pdf)
 │           ├── panel/                    # DeletedItemsPanel, DiscussionPanel, AgentChatPanel
-│           ├── presence/                 # usePresence, SporeCursors
+│           ├── presence/                 # usePresence, SporeCursors, LocalCustomCursor, CursorColorCustomizer
 │           ├── sync/                     # BoardSyncProvider, tauriBridge
 │           └── yjs/                      # SporeBoardDoc dan Y.UndoManager
 ├── apps/

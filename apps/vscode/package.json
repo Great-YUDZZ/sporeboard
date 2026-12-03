@@ -2,7 +2,7 @@
   "name": "sporeboard-ide",
   "displayName": "Sporeboard",
   "description": "Buka papan kolaboratif Sporeboard langsung di dalam VS Code dan Antigravity IDE beserta konfigurasi MCP siap tempel.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "sporeboard",
   "license": "AGPL-3.0-only",
   "repository": {

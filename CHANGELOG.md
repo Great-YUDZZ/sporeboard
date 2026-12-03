@@ -4,6 +4,23 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v0.3.0-beta] - 2026-12-03
+
+### Fitur Baru
+- **Custom Cursor Panah Warna Penuh Global (`LocalCustomCursor` & `CursorGraphic`)**:
+  - Menggantikan cursor standar OS dengan panah sudut membulat berisi warna penuh, garis tepi putih tipis (`1.75px`), dan bayangan halus di seluruh layar aplikasi/web (Halaman Join, Workspace, Papan Kanvas, dan webview IDE).
+  - Cursor lokal di halaman Join dan Workspace menampilkan panah saja agar tidak menghalangi interaksi tombol; saat berada di dalam papan kanvas, label nama pemilik tampil menempel dengan latar sesuai warna cursor dan teks putih (`#FFFFFF`).
+  - Otomatis menampilkan cursor teks (I-beam) saat pointer berada di atas kolom input atau editor catatan, serta otomatis nonaktif pada perangkat layar sentuh (`pointer: coarse`).
+- **Kustomisasi Warna Cursor Bebas & Kotak Live Preview (`CursorColorCustomizer`)**:
+  - Menyediakan gabungan 10 warna preset kurasi, color picker visual bebas, dan input kode hex (`#RRGGBB`) yang disinkronkan dua arah, lengkap dengan kotak pratinjau cursor panah + label nama pemilik.
+  - Dilengkapi peringatan kontras ringan (non-blocking) berdasarkan perhitungan kontras WCAG terhadap teks putih apabila warna terlalu terang.
+  - Tersedia di 3 lokasi: halaman Join/Buat koloni (langsung mengubah cursor lokal secara live), tab Pengaturan di Workspace, dan tombol popover cepat di topbar kanan Papan Kanvas.
+- **Keseragaman Cursor Kolaborator & AI Agent + Sinkronisasi Realtime**:
+  - Seluruh cursor kolaborator manusia dan AI agent di kanvas kini memakai bentuk panah warna penuh + label bertulisan putih (AI agent dibedakan lewat label `agent: <nama> (<pemilik>)`).
+  - Perubahan warna cursor langsung disiarkan lewat Yjs Awareness ke seluruh kolaborator yang terhubung di papan secara realtime dan disimpan ke server melalui endpoint `PATCH /api/colonies/{id}/members/me` (dengan validasi hex ketat di server Go + pembaruan sesi aktif di `Sync Hub`).
+
+---
+
 ## [v0.2.0-beta] - 2026-12-02
 
 ### Fitur Baru
