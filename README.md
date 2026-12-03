@@ -6,18 +6,18 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/License-AGPL--3.0-26684E?style=flat-square" alt="AGPL-3.0" />
-    <img src="https://img.shields.io/badge/React-19-171715?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" />
-    <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-    <img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
-    <img src="https://img.shields.io/badge/React_Flow-12-FF0072?style=flat-square" alt="React Flow 12" />
-    <img src="https://img.shields.io/badge/Yjs-CRDT-52B788?style=flat-square" alt="Yjs CRDT" />
-    <img src="https://img.shields.io/badge/CodeMirror-6-D30707?style=flat-square" alt="CodeMirror 6" />
-    <img src="https://img.shields.io/badge/Go-1.23.4-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.23" />
-    <img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite WAL" />
-    <img src="https://img.shields.io/badge/MCP-Go_SDK-26684E?style=flat-square" alt="Model Context Protocol" />
-    <img src="https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri&logoColor=171715" alt="Tauri 2" />
-    <img src="https://img.shields.io/badge/VS_Code_%26_Antigravity-Webview-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" alt="VS Code & Antigravity IDE" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-26684E?style=flat-square" alt="AGPL-3.0" /></a>
+    <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-171715?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" /></a>
+    <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
+    <a href="https://vite.dev"><img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" /></a>
+    <a href="https://reactflow.dev"><img src="https://img.shields.io/badge/React_Flow-12-FF0072?style=flat-square" alt="React Flow 12" /></a>
+    <a href="https://docs.yjs.dev"><img src="https://img.shields.io/badge/Yjs-CRDT-52B788?style=flat-square" alt="Yjs CRDT" /></a>
+    <a href="https://codemirror.net"><img src="https://img.shields.io/badge/CodeMirror-6-D30707?style=flat-square" alt="CodeMirror 6" /></a>
+    <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.23.4-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.23" /></a>
+    <a href="https://sqlite.org"><img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite WAL" /></a>
+    <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-Go_SDK-26684E?style=flat-square" alt="Model Context Protocol" /></a>
+    <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri&logoColor=171715" alt="Tauri 2" /></a>
+    <a href="https://code.visualstudio.com/api/extension-guides/webview"><img src="https://img.shields.io/badge/VS_Code-Webview-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" alt="VS Code Webview" /></a>
   </p>
 </div>
 
