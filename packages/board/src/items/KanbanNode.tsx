@@ -295,7 +295,9 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
                       display: "flex",
                       flexDirection: "column",
                       gap: 4,
-                      cursor: readOnly ? "default" : "grab",
+                      cursor: readOnly
+                        ? "var(--sb-cursor-default, default)"
+                        : "var(--sb-cursor-grab, grab)",
                       opacity: draggingTaskId === t.id ? 0.55 : 1,
                     }}
                   >

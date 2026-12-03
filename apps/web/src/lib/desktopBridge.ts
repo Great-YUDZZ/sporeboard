@@ -30,6 +30,44 @@ export interface TunnelProgressEvent {
   message: string;
 }
 
+export interface AppVersionInfo {
+  currentVersion: string;
+  platform: string;
+  installKind: string;
+  autoInstallSupported: boolean;
+}
+
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  prerelease: boolean;
+  releaseUrl: string;
+  releaseNotes: string;
+  publishedAt?: string;
+  assetName?: string;
+  assetUrl?: string;
+  assetSize?: number;
+  checksumUrl?: string;
+  installKind: string;
+  canAutoInstall: boolean;
+}
+
+export interface AppUpdateProgressEvent {
+  stage: "downloading" | "verifying" | "installing" | "ready" | "error";
+  downloadedBytes: number;
+  totalBytes?: number;
+  message: string;
+}
+
+export interface AppUpdateInstallResult {
+  launched: boolean;
+  willRestart: boolean;
+  verifiedSha256: boolean;
+  downloadedPath: string;
+  message: string;
+}
+
 interface TauriInternals {
   invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
   transformCallback?: (callback: (payload: unknown) => void, once?: boolean) => number;
@@ -103,6 +141,36 @@ export async function stopInternetTunnel(): Promise<LocalServerStatus> {
 export async function openTailscaleDownload(): Promise<void> {
   if (!isTauriDesktop()) return;
   await invokeDesktop<void>("open_tailscale_download");
+}
+
+export async function getAppVersionInfoDesktop(): Promise<AppVersionInfo | null> {
+  if (!isTauriDesktop()) return null;
+  try {
+    return await invokeDesktop<AppVersionInfo>("get_app_version_info");
+  } catch {
+    return null;
+  }
+}
+
+export async function checkForAppUpdateDesktop(): Promise<AppUpdateInfo> {
+  return invokeDesktop<AppUpdateInfo>("check_for_app_update");
+}
+
+export async function downloadAndInstallAppUpdate(payload: {
+  assetUrl: string;
+  assetName: string;
+  checksumUrl?: string;
+}): Promise<AppUpdateInstallResult> {
+  return invokeDesktop<AppUpdateInstallResult>("download_and_install_update", {
+    assetUrl: payload.assetUrl,
+    assetName: payload.assetName,
+    checksumUrl: payload.checksumUrl ?? null,
+  });
+}
+
+export async function openReleaseUrlDesktop(url: string): Promise<void> {
+  if (!isTauriDesktop()) return;
+  await invokeDesktop<void>("open_release_url", { url });
 }
 
 export async function listenDesktopEvent<T>(

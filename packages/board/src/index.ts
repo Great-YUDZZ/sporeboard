@@ -23,6 +23,7 @@ export * from "./canvas/SporeCanvas.js";
 export * from "./sync/provider.js";
 export * from "./sync/tauriBridge.js";
 export * from "./presence/usePresence.js";
+export * from "./presence/cursorDataUri.js";
 export * from "./presence/CursorGraphic.js";
 export * from "./presence/LocalCustomCursor.js";
 export * from "./presence/CursorColorCustomizer.js";

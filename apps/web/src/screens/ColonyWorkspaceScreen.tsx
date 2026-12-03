@@ -26,6 +26,7 @@ import {
   startCloudflareTunnel,
   startTailscaleShare,
   stopInternetTunnel,
+  type AppUpdateInfo,
   type LocalServerStatus,
   type TunnelCapabilities,
   type TunnelProgressEvent,
@@ -40,6 +41,12 @@ export interface ColonyWorkspaceScreenProps {
   theme: ThemeMode;
   reduceMotion: boolean;
   localServerStatus: LocalServerStatus;
+  currentAppVersion: string;
+  updateInfo: AppUpdateInfo | null;
+  updateChecking: boolean;
+  updateBusy: boolean;
+  onCheckForUpdate: () => void;
+  onInstallUpdate: () => void;
   onLocalServerStatusChange: (next: LocalServerStatus) => void;
   onToggleTheme: () => void;
   onToggleReduceMotion: () => void;
@@ -54,6 +61,12 @@ export function ColonyWorkspaceScreen({
   theme,
   reduceMotion,
   localServerStatus,
+  currentAppVersion,
+  updateInfo,
+  updateChecking,
+  updateBusy,
+  onCheckForUpdate,
+  onInstallUpdate,
   onLocalServerStatusChange,
   onToggleTheme,
   onToggleReduceMotion,
@@ -939,6 +952,37 @@ export function ColonyWorkspaceScreen({
               >
                 Hapus Cache Lokal
               </button>
+            </div>
+
+            <div className="hairline-row">
+              <div>
+                <div style={{ fontWeight: 600 }}>Pembaruan aplikasi</div>
+                <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                  {updateInfo?.updateAvailable
+                    ? `Versi baru v${updateInfo.latestVersion} tersedia (terpasang v${currentAppVersion}).`
+                    : `Versi terpasang: v${currentAppVersion}. Pengecekan otomatis menyertakan rilis beta.`}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {updateInfo?.updateAvailable && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={updateBusy}
+                    onClick={onInstallUpdate}
+                  >
+                    {updateInfo.canAutoInstall ? "Perbarui sekarang" : "Unduh versi terbaru"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={updateChecking || updateBusy}
+                  onClick={onCheckForUpdate}
+                >
+                  {updateChecking ? "Memeriksa..." : "Cek pembaruan"}
+                </button>
+              </div>
             </div>
 
             <div className="hairline-row">

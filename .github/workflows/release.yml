@@ -111,6 +111,7 @@ jobs:
         working-directory: apps/desktop
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          SPOREBOARD_RELEASE_TAG: ${{ github.ref_name }}
         run: npx --yes @tauri-apps/cli@2 build
       - uses: actions/upload-artifact@v4
         with:
@@ -173,6 +174,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: all-artifacts
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          (
+            cd all-artifacts
+            find . -type f ! -name 'SHA256SUMS.txt' | sort | while IFS= read -r f; do
+              hash=$(sha256sum "$f" | awk '{print $1}')
+              base=$(basename "$f")
+              printf "%s  %s\n" "$hash" "$base"
+            done > SHA256SUMS.txt
+          )
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:

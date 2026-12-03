@@ -5,7 +5,7 @@ import {
   normalizeHexColor,
   sanitizeHexColor,
 } from "../theme/cursorColor.js";
-import { CursorBadge } from "./CursorGraphic.js";
+import { CursorBadge, CursorIconSvg } from "./CursorGraphic.js";
 
 export interface CursorColorCustomizerProps {
   color: string;
@@ -99,8 +99,28 @@ export function CursorColorCustomizer({
           </span>
         </div>
         <div className="sb-cursor-preview-canvas">
-          <div className="sb-cursor-preview-sample">
-            <CursorBadge color={safeColor} label={displayLabel} showLabel size={24} />
+          <div className="sb-cursor-preview-row">
+            <div className="sb-cursor-preview-cell is-primary">
+              <div className="sb-cursor-preview-sample">
+                <CursorBadge color={safeColor} label={displayLabel} showLabel size={24} />
+              </div>
+              <span className="sb-cursor-preview-kind">Panah</span>
+            </div>
+
+            <div className="sb-cursor-preview-cell">
+              <div className="sb-cursor-preview-icon-box">
+                <CursorIconSvg variant="text" color={safeColor} size={22} />
+              </div>
+              <span className="sb-cursor-preview-kind">Ketik</span>
+            </div>
+
+            <div className="sb-cursor-preview-cell">
+              <div className="sb-cursor-preview-icon-pair">
+                <CursorIconSvg variant="grab" color={safeColor} size={22} />
+                <CursorIconSvg variant="grabbing" color={safeColor} size={22} />
+              </div>
+              <span className="sb-cursor-preview-kind">Geser</span>
+            </div>
           </div>
         </div>
       </div>

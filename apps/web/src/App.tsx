@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { APP_NAME } from "@sporeboard/shared";
+import { APP_NAME, APP_RELEASE_VERSION } from "@sporeboard/shared";
 import {
   COLONY_CURSOR_COLORS,
   LocalCustomCursor,
@@ -12,8 +12,18 @@ import {
   isTauriDesktop,
   listenDesktopEvent,
   restartLocalServer,
+  type AppUpdateInfo,
+  type AppUpdateProgressEvent,
   type LocalServerStatus,
 } from "./lib/desktopBridge.js";
+import {
+  applySporeboardUpdate,
+  checkForSporeboardUpdate,
+  clearDismissedUpdateForSession,
+  dismissUpdateForSession,
+  isUpdateDismissedForSession,
+  openSporeboardReleasePage,
+} from "./lib/updater.js";
 import {
   clearStoredSession,
   loadReduceMotion,
@@ -25,6 +35,7 @@ import {
   type StoredSession,
 } from "./lib/storage.js";
 import { AppErrorBoundary, ToastStack, type ToastMessage } from "./components/BoundaryStates.js";
+import { UpdateBanner } from "./components/UpdateBanner.js";
 import { JoinColonyScreen } from "./screens/JoinColonyScreen.js";
 import { ColonyWorkspaceScreen } from "./screens/ColonyWorkspaceScreen.js";
 import { BoardRoomScreen } from "./screens/BoardRoomScreen.js";
@@ -44,6 +55,12 @@ export function App() {
     supported: isTauriDesktop(),
     status: isTauriDesktop() ? "starting" : "unsupported",
   }));
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<AppUpdateProgressEvent | null>(null);
+  const [updateError, setUpdateError] = useState("");
+  const [updateBannerVisible, setUpdateBannerVisible] = useState(false);
 
   const isBenchmarkMode =
     typeof window !== "undefined" &&
@@ -129,6 +146,104 @@ export function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3600);
   }, []);
+
+  const handleCheckForUpdate = useCallback(
+    async (manual: boolean) => {
+      if (isBenchmarkMode) return;
+      setUpdateChecking(true);
+      setUpdateError("");
+      try {
+        const info = await checkForSporeboardUpdate();
+        setUpdateInfo(info);
+        if (info.updateAvailable) {
+          if (manual) {
+            clearDismissedUpdateForSession();
+            setUpdateBannerVisible(true);
+            notify(`Pembaruan v${info.latestVersion} tersedia.`);
+          } else if (!isUpdateDismissedForSession(info.latestVersion)) {
+            setUpdateBannerVisible(true);
+          }
+        } else if (manual) {
+          setUpdateBannerVisible(false);
+          notify(`Sporeboard sudah memakai versi terbaru (v${info.currentVersion}).`);
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Gagal memeriksa pembaruan dari GitHub.";
+        if (manual) {
+          setUpdateError(message);
+          notify(message);
+        }
+      } finally {
+        setUpdateChecking(false);
+      }
+    },
+    [isBenchmarkMode, notify],
+  );
+
+  // Cek pembaruan otomatis diam-diam setelah aplikasi terbuka.
+  useEffect(() => {
+    if (isBenchmarkMode) return;
+    const timer = window.setTimeout(() => {
+      void handleCheckForUpdate(false);
+    }, 2500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [handleCheckForUpdate, isBenchmarkMode]);
+
+  // Dengarkan progres unduhan dan verifikasi SHA-256 dari Rust Desktop Updater.
+  useEffect(() => {
+    if (!isTauriDesktop()) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listenDesktopEvent<AppUpdateProgressEvent>("app-update-progress", (evt) => {
+      if (active) setUpdateProgress(evt);
+    }).then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (!updateInfo) return;
+    setUpdateError("");
+    setUpdateBusy(true);
+    try {
+      const result = await applySporeboardUpdate(updateInfo);
+      if (result) {
+        notify(result.message);
+        if (!result.willRestart) {
+          setUpdateProgress(null);
+          setUpdateBannerVisible(false);
+        }
+      } else {
+        setUpdateBannerVisible(false);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Gagal mengunduh atau memasang pembaruan.";
+      setUpdateError(message);
+      setUpdateProgress(null);
+    } finally {
+      setUpdateBusy(false);
+    }
+  }, [updateInfo, notify]);
+
+  const handleDismissUpdate = useCallback(() => {
+    if (updateInfo?.latestVersion) {
+      dismissUpdateForSession(updateInfo.latestVersion);
+    }
+    setUpdateBannerVisible(false);
+  }, [updateInfo]);
+
+  const handleOpenReleasePage = useCallback(() => {
+    if (!updateInfo?.releaseUrl) return;
+    void openSporeboardReleasePage(updateInfo.releaseUrl);
+  }, [updateInfo]);
 
   // Saat sesi tersimpan dibuka ulang, verifikasi diam-diam tanpa meminta ulang kode undangan.
   useEffect(() => {
@@ -333,6 +448,15 @@ export function App() {
             theme={theme}
             reduceMotion={reduceMotion}
             localServerStatus={localServerStatus}
+            currentAppVersion={updateInfo?.currentVersion ?? APP_RELEASE_VERSION}
+            updateInfo={updateInfo}
+            updateChecking={updateChecking}
+            updateBusy={updateBusy}
+            onCheckForUpdate={() => void handleCheckForUpdate(true)}
+            onInstallUpdate={() => {
+              setUpdateBannerVisible(true);
+              void handleInstallUpdate();
+            }}
             onLocalServerStatusChange={setLocalServerStatus}
             onToggleTheme={toggleTheme}
             onToggleReduceMotion={toggleReduceMotion}
@@ -342,6 +466,17 @@ export function App() {
             onNotify={notify}
           />
         )}
+        <UpdateBanner
+          updateInfo={updateInfo}
+          visible={updateBannerVisible}
+          busy={updateBusy}
+          progress={updateProgress}
+          error={updateError}
+          reduceMotion={reduceMotion}
+          onInstall={() => void handleInstallUpdate()}
+          onDismiss={handleDismissUpdate}
+          onOpenReleasePage={handleOpenReleasePage}
+        />
         <ToastStack toasts={toasts} />
       </div>
     </AppErrorBoundary>

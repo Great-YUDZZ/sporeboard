@@ -9,11 +9,15 @@ use tauri::{AppHandle, Manager};
 mod sidecar;
 #[cfg(desktop)]
 mod tunnel;
+#[cfg(desktop)]
+mod updater;
 
 #[cfg(desktop)]
 use sidecar::{LocalServerStatus, SidecarManager};
 #[cfg(desktop)]
 use tunnel::{TunnelCapabilities, TunnelManager};
+#[cfg(desktop)]
+use updater::{AppUpdateInfo, AppUpdateInstallResult, AppVersionInfo};
 
 #[cfg(desktop)]
 pub struct DesktopHostState {
@@ -37,6 +41,41 @@ pub struct TunnelCapabilities {
     pub cloudflared_installed: bool,
     pub tailscale_installed: bool,
     pub tailscale_running: bool,
+}
+
+#[cfg(not(desktop))]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppVersionInfo {
+    pub current_version: String,
+    pub platform: String,
+    pub install_kind: String,
+    pub auto_install_supported: bool,
+}
+
+#[cfg(not(desktop))]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    pub update_available: bool,
+    pub prerelease: bool,
+    pub release_url: String,
+    pub release_notes: String,
+    pub install_kind: String,
+    pub can_auto_install: bool,
+}
+
+#[cfg(not(desktop))]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateInstallResult {
+    pub launched: bool,
+    pub will_restart: bool,
+    pub verified_sha256: bool,
+    pub downloaded_path: String,
+    pub message: String,
 }
 
 const MAX_SYNC_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
@@ -278,6 +317,81 @@ fn open_tailscale_download() -> Result<(), String> {
     }
 }
 
+#[tauri::command]
+fn get_app_version_info() -> AppVersionInfo {
+    #[cfg(desktop)]
+    {
+        return updater::version_info();
+    }
+    #[cfg(not(desktop))]
+    {
+        AppVersionInfo {
+            current_version: env!("CARGO_PKG_VERSION").to_string(),
+            platform: "mobile".to_string(),
+            install_kind: "android-apk".to_string(),
+            auto_install_supported: false,
+        }
+    }
+}
+
+#[tauri::command]
+async fn check_for_app_update() -> Result<AppUpdateInfo, String> {
+    #[cfg(desktop)]
+    {
+        tauri::async_runtime::spawn_blocking(updater::check_for_update)
+            .await
+            .map_err(|e| format!("Gagal memeriksa pembaruan: {e}"))?
+    }
+    #[cfg(not(desktop))]
+    {
+        Err("Pengecekan pembaruan native hanya tersedia di desktop.".to_string())
+    }
+}
+
+#[tauri::command]
+async fn download_and_install_update(
+    app: AppHandle,
+    asset_url: String,
+    asset_name: String,
+    checksum_url: Option<String>,
+) -> Result<AppUpdateInstallResult, String> {
+    #[cfg(desktop)]
+    {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app_clone.state::<DesktopHostState>();
+            updater::download_and_install_update(
+                &app_clone,
+                &state.sidecar,
+                &state.tunnel,
+                &asset_url,
+                &asset_name,
+                checksum_url.as_deref(),
+            )
+        })
+        .await
+        .map_err(|e| format!("Gagal memasang pembaruan: {e}"))?
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, asset_url, asset_name, checksum_url);
+        Err("Pemasangan otomatis hanya didukung di aplikasi desktop.".to_string())
+    }
+}
+
+#[tauri::command]
+fn open_release_url(url: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        return updater::open_release_url(&url);
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = url;
+        Err("Hanya tersedia di aplikasi desktop.".to_string())
+    }
+}
+
 #[cfg(desktop)]
 fn setup_desktop_tray(app: &mut tauri::App) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
@@ -328,7 +442,11 @@ pub fn run() {
             start_cloudflare_tunnel,
             start_tailscale_share,
             stop_internet_tunnel,
-            open_tailscale_download
+            open_tailscale_download,
+            get_app_version_info,
+            check_for_app_update,
+            download_and_install_update,
+            open_release_url
         ])
         .setup(|app| {
             #[cfg(desktop)]

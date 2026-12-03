@@ -305,9 +305,9 @@ export function BoardRoomScreen({
 
   const renderCursorOverlay = useCallback(
     (rf: Parameters<NonNullable<ComponentProps<typeof SporeCanvas>["renderOverlay"]>>[0]) => (
-      <SporeCursors peers={remotePeers} rfInstance={rf} />
+      <SporeCursors peers={remotePeers} rfInstance={rf} reduceMotion={reduceMotion} />
     ),
-    [remotePeers],
+    [remotePeers, reduceMotion],
   );
 
   const emptyStateNode = useMemo(

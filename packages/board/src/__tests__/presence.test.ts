@@ -8,6 +8,12 @@ import {
   normalizeHexColor,
   sanitizeHexColor,
 } from "../theme/cursorColor.js";
+import {
+  buildCustomCursorCssSet,
+  buildIconCursorDataUri,
+  buildLabeledCursorDataUri,
+  MAX_HARDWARE_CURSOR_WIDTH,
+} from "../presence/cursorDataUri.js";
 import { COLONY_CURSOR_COLORS } from "../theme/tokens.js";
 
 describe("Realtime sync helper & cursor throttle constraints", () => {
@@ -83,5 +89,29 @@ describe("Utilitas warna custom cursor dan kontras teks putih", () => {
     for (const preset of COLONY_CURSOR_COLORS) {
       expect(isLowContrastForWhiteText(preset.hex)).toBe(false);
     }
+  });
+
+  it("menghasilkan 4 bentuk Native Hardware Cursor (arrow, text, grab, grabbing) dengan label <= 128px dan aman XML", () => {
+    const iconUri = buildIconCursorDataUri("text", "#7C3AED");
+    expect(iconUri.startsWith("data:image/svg+xml,")).toBe(true);
+    expect(decodeURIComponent(iconUri)).toContain("#7C3AED");
+
+    const labeled = buildLabeledCursorDataUri("arrow", "#2563EB", "<script>Nama Sangat Panjang Sekali</script>");
+    expect(labeled).not.toBeNull();
+    expect(labeled!.width).toBeLessThanOrEqual(MAX_HARDWARE_CURSOR_WIDTH);
+    const decodedSvg = decodeURIComponent(labeled!.uri);
+    expect(decodedSvg).not.toContain("<script>");
+    expect(decodedSvg).toContain("&lt;script");
+
+    const cssCanvas = buildCustomCursorCssSet("#26684E", "Yuda", true);
+    expect(cssCanvas.defaultCursor).toContain("4 3, url(");
+    expect(cssCanvas.defaultCursor).toContain(", auto");
+    expect(cssCanvas.textCursor).toContain("12 13, text");
+    expect(cssCanvas.grabCursor).toContain("12 12, url(");
+    expect(cssCanvas.grabbingCursor).toContain("12 13, url(");
+
+    const cssOutside = buildCustomCursorCssSet("#26684E", "Yuda", false);
+    expect(cssOutside.defaultCursor.endsWith(", auto")).toBe(true);
+    expect(cssOutside.defaultCursor.split("url(").length).toBe(2);
   });
 });

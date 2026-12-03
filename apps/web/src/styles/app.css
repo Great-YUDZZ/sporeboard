@@ -639,3 +639,76 @@
     width: auto;
   }
 }
+
+/* Banner Pembaruan Otomatis */
+.update-banner {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 65;
+  width: min(380px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border-strong);
+  box-shadow: var(--sb-shadow-dock);
+  display: grid;
+  gap: 10px;
+}
+
+.update-banner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.update-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--sb-accent-sage-soft);
+  color: var(--sb-accent-sage);
+  font-family: var(--sb-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.update-beta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--sb-status-blocker-bg);
+  color: var(--sb-status-blocker);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.update-banner-notes {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--sb-text-secondary);
+  white-space: pre-line;
+  max-height: 86px;
+  overflow: hidden;
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .update-banner {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+}
