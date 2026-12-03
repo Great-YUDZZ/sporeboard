@@ -108,6 +108,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /api/colonies/{id}/boards", a.handleListBoards)
 	mux.HandleFunc("POST /api/colonies/{id}/boards", a.handleCreateBoard)
 	mux.HandleFunc("GET /api/boards/{boardId}", a.handleGetBoard)
+	mux.HandleFunc("PATCH /api/boards/{boardId}", a.handleUpdateBoard)
 	mux.HandleFunc("POST /api/boards/{boardId}/trash", a.handleTrashBoard)
 	mux.HandleFunc("POST /api/boards/{boardId}/restore", a.handleRestoreBoard)
 	mux.HandleFunc("DELETE /api/boards/{boardId}", a.handleDeleteBoardPermanent)

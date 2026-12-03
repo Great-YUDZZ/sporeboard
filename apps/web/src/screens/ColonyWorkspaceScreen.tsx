@@ -19,6 +19,7 @@ import {
   type BoardDTO,
   type ColonyDTO,
 } from "../lib/api.js";
+import { SporeboardLogo } from "../components/SporeboardLogo.js";
 import {
   getTunnelCapabilities,
   listenDesktopEvent,
@@ -85,6 +86,9 @@ export function ColonyWorkspaceScreen({
 
   const [newBoardTitle, setNewBoardTitle] = useState("");
   const [creatingBoard, setCreatingBoard] = useState(false);
+  const [editingBoardId, setEditingBoardId] = useState<string | null>(null);
+  const [editingBoardTitle, setEditingBoardTitle] = useState("");
+  const [renamingBoardId, setRenamingBoardId] = useState<string | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<BoardDTO | null>(null);
   const [confirmTitle, setConfirmTitle] = useState("");
@@ -226,6 +230,40 @@ export function ColonyWorkspaceScreen({
       onNotify(err instanceof Error ? err.message : "Gagal membuat papan.");
     } finally {
       setCreatingBoard(false);
+    }
+  };
+
+  const handleStartRenameBoard = (board: BoardDTO) => {
+    setEditingBoardId(board.id);
+    setEditingBoardTitle(board.title);
+  };
+
+  const handleCancelRenameBoard = () => {
+    setEditingBoardId(null);
+    setEditingBoardTitle("");
+  };
+
+  const handleSaveRenameBoard = async (board: BoardDTO) => {
+    const trimmed = editingBoardTitle.trim();
+    if (!trimmed) {
+      onNotify("Judul papan tidak boleh kosong.");
+      return;
+    }
+    if (trimmed === board.title) {
+      handleCancelRenameBoard();
+      return;
+    }
+    setRenamingBoardId(board.id);
+    try {
+      const updated = await apiClient.renameBoard(session.serverUrl, session.token, board.id, trimmed);
+      setActiveBoards((prev) => prev.map((b) => (b.id === board.id ? updated : b)));
+      setEditingBoardId(null);
+      setEditingBoardTitle("");
+      onNotify(`Nama kanvas diubah menjadi "${updated.title}".`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal mengubah nama kanvas.");
+    } finally {
+      setRenamingBoardId(null);
     }
   };
 
@@ -380,7 +418,10 @@ export function ColonyWorkspaceScreen({
       <aside className="workspace-sidebar">
         <div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <span className="wordmark">{APP_NAME}</span>
+            <span className="brand-lockup">
+              <SporeboardLogo size={22} />
+              <span className="wordmark">{APP_NAME}</span>
+            </span>
             <button type="button" className="btn-secondary" onClick={onToggleTheme} style={{ minHeight: 32, padding: "0 10px" }}>
               {theme === "light" ? "Gelap" : "Terang"}
             </button>
@@ -475,7 +516,51 @@ export function ColonyWorkspaceScreen({
                 {activeBoards.map((board) => (
                   <article key={board.id} className="board-card">
                     <div>
-                      <h2 style={{ margin: "0 0 6px 0", fontSize: 15, fontWeight: 700 }}>{board.title}</h2>
+                      {editingBoardId === board.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handleSaveRenameBoard(board);
+                          }}
+                          style={{ display: "flex", gap: 6, marginBottom: 8 }}
+                        >
+                          <input
+                            type="text"
+                            className="sb-input"
+                            value={editingBoardTitle}
+                            onChange={(e) => setEditingBoardTitle(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") {
+                                handleCancelRenameBoard();
+                              }
+                            }}
+                            maxLength={120}
+                            autoFocus
+                            disabled={renamingBoardId === board.id}
+                            aria-label="Judul baru kanvas"
+                            style={{ flex: 1, minHeight: 32, padding: "4px 8px", fontSize: 14 }}
+                          />
+                          <button
+                            type="submit"
+                            className="btn-primary"
+                            disabled={renamingBoardId === board.id}
+                            style={{ minHeight: 32, padding: "0 10px", fontSize: 12 }}
+                          >
+                            {renamingBoardId === board.id ? "..." : "Simpan"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={handleCancelRenameBoard}
+                            disabled={renamingBoardId === board.id}
+                            style={{ minHeight: 32, padding: "0 10px", fontSize: 12 }}
+                          >
+                            Batal
+                          </button>
+                        </form>
+                      ) : (
+                        <h2 style={{ margin: "0 0 6px 0", fontSize: 15, fontWeight: 700 }}>{board.title}</h2>
+                      )}
                       <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
                         Diperbarui {new Date(board.updatedAt).toLocaleString("id-ID")}
                       </div>
@@ -483,6 +568,14 @@ export function ColonyWorkspaceScreen({
                     <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
                       <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={() => onOpenBoard(board)}>
                         Buka kanvas
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => handleStartRenameBoard(board)}
+                        title="Ganti nama kanvas"
+                      >
+                        Ubah nama
                       </button>
                       <button
                         type="button"

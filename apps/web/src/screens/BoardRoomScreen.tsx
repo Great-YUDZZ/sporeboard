@@ -42,6 +42,7 @@ export interface BoardRoomScreenProps {
   onToggleTheme: () => void;
   onToggleReduceMotion: () => void;
   onUpdateCursorColor: (nextHex: string) => void;
+  onRenameBoard?: (updated: BoardDTO) => void;
   onBack: () => void;
   onRevoked: () => void;
   onNotify: (text: string) => void;
@@ -69,6 +70,7 @@ export function BoardRoomScreen({
   onToggleTheme,
   onToggleReduceMotion,
   onUpdateCursorColor,
+  onRenameBoard,
   onBack,
   onRevoked,
   onNotify,
@@ -79,6 +81,9 @@ export function BoardRoomScreen({
   const [syncStatus, setSyncStatus] = useState<BoardSyncStatus>(benchmarkMode ? "connected" : "connecting");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cursorPopoverOpen, setCursorPopoverOpen] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(board.title);
+  const [savingTitle, setSavingTitle] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"discussion" | "agents" | "deleted">("discussion");
   const [selectedCommentItem, setSelectedCommentItem] = useState<string | null>(null);
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
@@ -90,6 +95,37 @@ export function BoardRoomScreen({
   });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cursorPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setDraftTitle(board.title);
+    setEditingTitle(false);
+  }, [board.id, board.title]);
+
+  const handleSaveTitle = async () => {
+    const trimmed = draftTitle.trim();
+    if (!trimmed) {
+      onNotify("Judul papan tidak boleh kosong.");
+      setDraftTitle(board.title);
+      setEditingTitle(false);
+      return;
+    }
+    if (trimmed === board.title || benchmarkMode) {
+      setEditingTitle(false);
+      return;
+    }
+    setSavingTitle(true);
+    try {
+      const updated = await apiClient.renameBoard(session.serverUrl, session.token, board.id, trimmed);
+      onRenameBoard?.(updated);
+      setEditingTitle(false);
+      onNotify(`Nama kanvas diubah menjadi "${updated.title}".`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Gagal mengubah nama kanvas.");
+      setDraftTitle(board.title);
+    } finally {
+      setSavingTitle(false);
+    }
+  };
 
   useEffect(() => {
     if (!cursorPopoverOpen) return;
@@ -351,9 +387,81 @@ export function BoardRoomScreen({
             <button type="button" className="btn-secondary" style={{ minHeight: 32, padding: "0 10px" }} onClick={onBack}>
               Kembali
             </button>
-            <strong style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {board.title}
-            </strong>
+            {editingTitle ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSaveTitle();
+                }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+              >
+                <input
+                  type="text"
+                  className="sb-input"
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setDraftTitle(board.title);
+                      setEditingTitle(false);
+                    }
+                  }}
+                  maxLength={120}
+                  autoFocus
+                  disabled={savingTitle}
+                  aria-label="Ganti nama kanvas"
+                  style={{ minHeight: 30, width: 170, padding: "2px 8px", fontSize: 13 }}
+                />
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={savingTitle}
+                  style={{ minHeight: 30, padding: "0 8px", fontSize: 12 }}
+                >
+                  {savingTitle ? "..." : "Simpan"}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setDraftTitle(board.title);
+                    setEditingTitle(false);
+                  }}
+                  disabled={savingTitle}
+                  style={{ minHeight: 30, padding: "0 8px", fontSize: 12 }}
+                >
+                  Batal
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!benchmarkMode) {
+                    setDraftTitle(board.title);
+                    setEditingTitle(true);
+                  }
+                }}
+                title={benchmarkMode ? board.title : "Klik untuk ganti nama kanvas"}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: "2px 6px",
+                  borderRadius: 6,
+                  cursor: benchmarkMode ? "default" : "pointer",
+                  color: "inherit",
+                  font: "inherit",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  maxWidth: 220,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {board.title}
+              </button>
+            )}
             <span
               style={{
                 display: "inline-flex",

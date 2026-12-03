@@ -17,6 +17,7 @@ import { apiClient, ApiError, type ColonyPreviewDTO } from "../lib/api.js";
 import type { LocalServerStatus } from "../lib/desktopBridge.js";
 import { formatServerHostLabel, parseInviteInput } from "../lib/inviteParser.js";
 import { defaultServerUrl, type StoredSession } from "../lib/storage.js";
+import { SporeboardLogo } from "../components/SporeboardLogo.js";
 
 export interface JoinColonyScreenProps {
   theme: ThemeMode;
@@ -223,7 +224,10 @@ export function JoinColonyScreen({
       <section className="join-form-col">
         <div>
           <div className="join-brand-row">
-            <span className="wordmark">{APP_NAME}</span>
+            <span className="brand-lockup">
+              <SporeboardLogo size={26} />
+              <span className="wordmark">{APP_NAME}</span>
+            </span>
             <button type="button" className="btn-secondary" onClick={onToggleTheme}>
               {theme === "light" ? "Mode gelap" : "Mode terang"}
             </button>

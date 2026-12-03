@@ -438,6 +438,7 @@ export function App() {
             onToggleTheme={toggleTheme}
             onToggleReduceMotion={toggleReduceMotion}
             onUpdateCursorColor={handleUpdateCursorColor}
+            onRenameBoard={(updated) => setActiveBoard(updated)}
             onBack={() => setActiveBoard(null)}
             onRevoked={handleLogout}
             onNotify={notify}

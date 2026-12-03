@@ -216,6 +216,15 @@ export const apiClient = {
     );
   },
 
+  renameBoard(serverUrl: string, token: string, boardId: string, title: string) {
+    return requestJSON<BoardDTO>(
+      serverUrl,
+      `/api/boards/${encodeURIComponent(boardId)}`,
+      { method: "PATCH", body: JSON.stringify({ title }) },
+      token,
+    );
+  },
+
   restoreBoard(serverUrl: string, token: string, boardId: string) {
     return requestJSON<{ status: string }>(
       serverUrl,

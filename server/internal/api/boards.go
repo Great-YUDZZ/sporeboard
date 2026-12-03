@@ -26,6 +26,10 @@ type createBoardRequest struct {
 	Title string `json:"title"`
 }
 
+type updateBoardRequest struct {
+	Title string `json:"title"`
+}
+
 type deleteBoardPermanentRequest struct {
 	ConfirmTitle string `json:"confirmTitle"`
 }
@@ -170,6 +174,82 @@ func (a *App) handleGetBoard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "akses ditolak untuk papan ini")
 		return
 	}
+	writeJSON(w, http.StatusOK, b)
+}
+
+// handleUpdateBoard renames an active board.
+// Allowed for human members of the same colony. Denied for AI agents.
+func (a *App) handleUpdateBoard(w http.ResponseWriter, r *http.Request) {
+	principal, err := a.authenticateRequest(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "token tidak valid")
+		return
+	}
+	if principal.IsAgent {
+		writeError(w, http.StatusForbidden, "AI agent tidak diizinkan mengubah nama papan")
+		return
+	}
+
+	boardID := r.PathValue("boardId")
+	if tombstoned, _ := a.isBoardTombstoned(r.Context(), boardID); tombstoned {
+		writeError(w, http.StatusGone, "papan sudah dihapus permanen")
+		return
+	}
+
+	var req updateBoardRequest
+	if err := decodeJSONBody(r, &req, 32<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+		return
+	}
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		writeError(w, http.StatusBadRequest, "judul papan tidak boleh kosong")
+		return
+	}
+	if len([]rune(title)) > 120 {
+		writeError(w, http.StatusBadRequest, "judul papan maksimal 120 karakter")
+		return
+	}
+
+	var b boardView
+	err = a.DB.QueryRowContext(
+		r.Context(),
+		`SELECT id, colony_id, title, creator_user_id, status, COALESCE(trashed_by, ''), COALESCE(trashed_at, 0), created_at, updated_at
+		 FROM boards WHERE id = ?`,
+		boardID,
+	).Scan(
+		&b.ID, &b.ColonyID, &b.Title, &b.CreatorUserID, &b.Status,
+		&b.TrashedBy, &b.TrashedAt, &b.CreatedAt, &b.UpdatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "papan tidak ditemukan")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal memuat papan")
+		return
+	}
+	if b.ColonyID != principal.ColonyID {
+		writeError(w, http.StatusForbidden, "papan bukan milik koloni ini")
+		return
+	}
+	if b.Status != "active" {
+		writeError(w, http.StatusBadRequest, "hanya papan aktif yang dapat diubah namanya")
+		return
+	}
+
+	now := time.Now().UnixMilli()
+	if _, err := a.DB.ExecContext(
+		r.Context(),
+		`UPDATE boards SET title = ?, updated_at = ? WHERE id = ?`,
+		title, now, boardID,
+	); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal mengubah nama papan")
+		return
+	}
+
+	b.Title = title
+	b.UpdatedAt = now
 	writeJSON(w, http.StatusOK, b)
 }
 

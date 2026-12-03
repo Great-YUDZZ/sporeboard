@@ -173,6 +173,27 @@ func TestRBACMatrixF18TombstoneAndKickDisconnect(t *testing.T) {
 		t.Fatalf("owner restore expected 200, got %d", resp.StatusCode)
 	}
 
+	// Member B CAN rename active Board Budi, and blank title must be rejected (400).
+	resp, _ = doJSON(t, http.MethodPatch, ts.URL+"/api/boards/"+boardAID, tokenB, map[string]string{
+		"title": "   ",
+	})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("blank board title expected 400, got %d", resp.StatusCode)
+	}
+	resp, renamed := doJSON(t, http.MethodPatch, ts.URL+"/api/boards/"+boardAID, tokenB, map[string]string{
+		"title": "Board Budi Baru",
+	})
+	if resp.StatusCode != http.StatusOK || renamed["title"] != "Board Budi Baru" {
+		t.Fatalf("member B rename expected 200 with updated title, got %d %v", resp.StatusCode, renamed)
+	}
+	// Restore original title so later confirmTitle test remains consistent.
+	resp, _ = doJSON(t, http.MethodPatch, ts.URL+"/api/boards/"+boardAID, tokenA, map[string]string{
+		"title": "Board Budi",
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("member A rename back expected 200, got %d", resp.StatusCode)
+	}
+
 	// Owner CANNOT permanently delete Board Budi because Member A is still creator (403).
 	resp, _ = doJSON(t, http.MethodDelete, ts.URL+"/api/boards/"+boardAID, ownerToken, map[string]string{
 		"confirmTitle": "Board Budi",
@@ -236,6 +257,10 @@ func TestRBACMatrixF18TombstoneAndKickDisconnect(t *testing.T) {
 	resp, _ = doJSON(t, http.MethodDelete, ts.URL+"/api/boards/"+boardAID, agentRaw, map[string]string{"confirmTitle": "Board Budi"})
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("agent permanent delete expected 403, got %d", resp.StatusCode)
+	}
+	resp, _ = doJSON(t, http.MethodPatch, ts.URL+"/api/boards/"+boardAID, agentRaw, map[string]string{"title": "By Agent"})
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("agent rename board expected 403, got %d", resp.StatusCode)
 	}
 
 	// 4. Member A opens live WebSocket on Board Budi, then Owner kicks Member A.
