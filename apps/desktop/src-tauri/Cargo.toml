@@ -1,6 +1,6 @@
 [package]
 name = "sporeboard-desktop"
-version = "0.3.1"
+version = "0.3.2"
 description = "Sporeboard native desktop and Android wrapper powered by Tauri 2"
 authors = ["Sporeboard Contributors"]
 license = "AGPL-3.0-only"

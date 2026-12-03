@@ -4,6 +4,18 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v0.3.2-beta] - 2026-12-03
+
+### Fitur Baru & Peningkatan
+- **Showcase Kanvas Sinematik 60 FPS (`JoinCanvasShowcase` & `showcaseStory`)**:
+  - Sisi kanan layar masuk kini menampilkan panggung kanvas sinematik 29 detik yang berjalan 60 FPS (mutasi DOM ref langsung via `requestAnimationFrame`), mengisahkan kolaborasi nyata tim game indie (**Steve**, **Alex**, dan **Agent-Core**) dengan 6 kartu hidup (Ide Bos, Sketsa Arena Bos SVG, Checklist Demo, Hambatan Kritis + utas komentar, Kartu AI Agent, dan Milestone Voting `2/2`), 5 panah hifa organik, kamera pan & zoom fokus, serta dukungan `reduceMotion`.
+- **Multi-Koloni Tersimpan & Switcher Sidebar (`ColonySwitcher` & `POST /api/colonies/{id}/leave`)**:
+  - Pengguna dapat menyimpan banyak sesi koloni di satu perangkat (`sporeboard.sessions.v2`), berpindah koloni dari sidebar atau layar masuk, serta keluar sukarela dari koloni dengan konfirmasi aman bagi Pemilik.
+- **Logo Resmi Atelier S & Ganti Nama Kanvas**:
+  - Penerapan logo resmi Sporeboard (`Atelier S: Calligraphic Flow`) di Web, Desktop Tauri, dan Ekstensi IDE, serta fitur ganti nama kanvas inline (`PATCH /api/boards/{boardId}`).
+
+---
+
 ## [v0.3.1-beta] - 2026-12-03
 
 ### Fitur Baru & Peningkatan
