@@ -18,6 +18,7 @@ import type { LocalServerStatus } from "../lib/desktopBridge.js";
 import { formatServerHostLabel, parseInviteInput } from "../lib/inviteParser.js";
 import { defaultServerUrl, type StoredSession } from "../lib/storage.js";
 import { SporeboardLogo } from "../components/SporeboardLogo.js";
+import { JoinCanvasShowcase } from "../components/JoinCanvasShowcase.js";
 
 export interface JoinColonyScreenProps {
   theme: ThemeMode;
@@ -536,51 +537,8 @@ export function JoinColonyScreen({
         </footer>
       </section>
 
-      <aside className="join-preview-col" aria-label="Ringkasan ruang kerja">
-        <div className="preview-board-stage">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-            <strong style={{ fontSize: 15 }}>Papan kolaborasi terbuka</strong>
-            <span style={{ fontSize: 12, color: "var(--sb-accent-sage)", fontWeight: 600 }}>
-              Siap offline dan realtime
-            </span>
-          </div>
-
-          <div style={{ display: "grid", gap: 12 }}>
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 10,
-                border: "1px solid var(--sb-border-hairline)",
-                background: "var(--sb-bg-canvas)",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <span className="sb-status-dot" style={{ background: "var(--sb-accent-sage)" }} />
-                <strong style={{ fontSize: 13 }}>Catatan, progres, dan panah hifa</strong>
-              </div>
-              <p style={{ margin: 0, fontSize: 13, color: "var(--sb-text-secondary)" }}>
-                Tulis catatan bersama tanpa teks saling timpa, hubungkan ide dengan panah organik, dan lacak hambatan tim di satu kanvas tenang.
-              </p>
-            </div>
-
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 10,
-                border: "1px solid var(--sb-border-hairline)",
-                background: "var(--sb-bg-canvas)",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <span className="sb-agent-ring-dot" />
-                <strong style={{ fontSize: 13 }}>Transparansi kerja antar AI agent</strong>
-              </div>
-              <p style={{ margin: 0, fontSize: 13, color: "var(--sb-text-secondary)" }}>
-                Sambungkan AI agent dari VS Code atau Antigravity IDE untuk membaca konteks papan, mengklaim tugas Kanban, dan berdiskusi lintas anggota koloni.
-              </p>
-            </div>
-          </div>
-        </div>
+      <aside className="join-preview-col" aria-label="Pratinjau animasi kanvas kolaborasi">
+        <JoinCanvasShowcase reduceMotion={reduceMotion} />
       </aside>
     </div>
   );
