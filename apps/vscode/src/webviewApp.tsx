@@ -7,6 +7,7 @@ import {
   imageItemKind,
   ItemKindRegistry,
   kanbanItemKind,
+  LocalCustomCursor,
   noteItemKind,
   progressItemKind,
   shapeItemKind,
@@ -96,6 +97,7 @@ function WebviewBoardApp({ cfg }: { cfg: IdeBootConfig }) {
 
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative" }}>
+      <LocalCustomCursor color={cfg.color} label={cfg.username} showLabel />
       <div
         style={{
           position: "absolute",

@@ -576,3 +576,66 @@
   background: var(--sb-accent-sage);
   transition: width 160ms var(--sb-ease);
 }
+
+/* Kustomisasi Cursor di Pengaturan & Topbar Papan */
+.settings-cursor-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+}
+
+.cursor-popover-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cursor-topbar-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  gap: 6px;
+}
+
+.cursor-topbar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.cursor-topbar-icon .sb-cursor-arrow-svg {
+  transform: none;
+}
+
+.cursor-popover-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  width: min(300px, calc(100vw - 28px));
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border-hairline);
+  box-shadow: var(--sb-shadow-dock);
+}
+
+@media (max-width: 768px) {
+  .cursor-topbar-btn {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .cursor-popover-panel {
+    position: fixed;
+    top: 72px;
+    right: 14px;
+    left: 14px;
+    width: auto;
+  }
+}

@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { CURSOR_MAX_HZ, type PresenceState } from "@sporeboard/shared";
 import { arePeerListsEqual } from "../presence/usePresence.js";
 import { buildBoardCacheKey, toWebSocketBaseUrl } from "../sync/provider.js";
+import {
+  getWhiteTextContrastRatio,
+  isLowContrastForWhiteText,
+  normalizeHexColor,
+  sanitizeHexColor,
+} from "../theme/cursorColor.js";
+import { COLONY_CURSOR_COLORS } from "../theme/tokens.js";
 
 describe("Realtime sync helper & cursor throttle constraints", () => {
   it("mengonversi URL HTTP/HTTPS server menjadi endpoint WebSocket /ws/boards", () => {
@@ -46,5 +53,35 @@ describe("Realtime sync helper & cursor throttle constraints", () => {
     };
     expect(arePeerListsEqual([peerA], [peerACopy])).toBe(true);
     expect(arePeerListsEqual([peerA], [peerAMoved])).toBe(false);
+
+    const peerRecolored: PresenceState = {
+      ...peerACopy,
+      user: { ...peerACopy.user, color: "#7C3AED" },
+    };
+    expect(arePeerListsEqual([peerA], [peerRecolored])).toBe(false);
+  });
+});
+
+describe("Utilitas warna custom cursor dan kontras teks putih", () => {
+  it("menormalisasi hex #RGB dan #RRGGBB serta menolak format berbahaya atau tidak valid", () => {
+    expect(normalizeHexColor("#abc")).toBe("#AABBCC");
+    expect(normalizeHexColor("26684e")).toBe("#26684E");
+    expect(normalizeHexColor(" #7c3aed ")).toBe("#7C3AED");
+    expect(normalizeHexColor("")).toBeNull();
+    expect(normalizeHexColor("#12345")).toBeNull();
+    expect(normalizeHexColor("red; background:url(x)")).toBeNull();
+    expect(sanitizeHexColor("invalid", "#2563EB")).toBe("#2563EB");
+  });
+
+  it("mendeteksi warna sangat terang sebagai kontras rendah untuk teks putih tanpa memicu false positive pada preset", () => {
+    expect(getWhiteTextContrastRatio("#FFFFFF")).toBeCloseTo(1, 2);
+    expect(isLowContrastForWhiteText("#FFFFFF")).toBe(true);
+    expect(isLowContrastForWhiteText("#FEF08A")).toBe(true);
+    expect(isLowContrastForWhiteText("#26684E")).toBe(false);
+    expect(isLowContrastForWhiteText("#5B21B6")).toBe(false);
+
+    for (const preset of COLONY_CURSOR_COLORS) {
+      expect(isLowContrastForWhiteText(preset.hex)).toBe(false);
+    }
   });
 });

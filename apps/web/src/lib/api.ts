@@ -146,6 +146,22 @@ export const apiClient = {
     return requestJSON<ColonyDTO>(serverUrl, `/api/colonies/${encodeURIComponent(colonyId)}`, {}, token);
   },
 
+  updateMyProfile(
+    serverUrl: string,
+    token: string,
+    colonyId: string,
+    payload: { color?: string; username?: string },
+  ) {
+    return requestJSON<{
+      user: { userId: string; role: "owner" | "member"; username: string; color: string };
+    }>(
+      serverUrl,
+      `/api/colonies/${encodeURIComponent(colonyId)}/members/me`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
   rotateInvite(serverUrl: string, token: string, colonyId: string) {
     return requestJSON<{ inviteCode: string; inviteUrl: string }>(
       serverUrl,

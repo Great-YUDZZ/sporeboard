@@ -38,6 +38,7 @@ export function usePresence(
 ): UsePresenceResult {
   const [remotePeers, setRemotePeers] = useState<PresenceState[]>([]);
   const lastCursorSentRef = useRef<number>(0);
+  const lastPublishedCursorRef = useRef<{ x: number; y: number } | null>(null);
   const pendingCursorRef = useRef<{ x: number; y: number } | null>(null);
   const timerRef = useRef<number | null>(null);
   const editingItemRef = useRef<string | null>(null);
@@ -47,6 +48,7 @@ export function usePresence(
   const publishLocalState = useCallback(
     (cursor: { x: number; y: number } | null, editingItemId: string | null) => {
       if (!awareness) return;
+      lastPublishedCursorRef.current = cursor;
       const state: PresenceState = {
         user: userRef.current,
         cursor,
@@ -63,7 +65,7 @@ export function usePresence(
       setRemotePeers([]);
       return;
     }
-    publishLocalState(null, editingItemRef.current);
+    publishLocalState(lastPublishedCursorRef.current, editingItemRef.current);
 
     const syncPeers = () => {
       const localClientId = awareness.clientID;
@@ -93,6 +95,15 @@ export function usePresence(
       awareness.setLocalState(null);
     };
   }, [awareness, publishLocalState]);
+
+  // Segera siarkan ulang state Awareness jika warna atau nama pengguna lokal berubah.
+  useEffect(() => {
+    if (!awareness) return;
+    publishLocalState(
+      pendingCursorRef.current ?? lastPublishedCursorRef.current,
+      editingItemRef.current,
+    );
+  }, [awareness, publishLocalState, localUser.userId, localUser.name, localUser.color, localUser.isAgent]);
 
   // Throttle pengiriman koordinat cursor maksimal 10 kali per detik (>= 100ms).
   const updateCursor = useCallback(

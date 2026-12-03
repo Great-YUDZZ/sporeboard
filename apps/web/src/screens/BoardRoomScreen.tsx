@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentProps } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AgentChatPanel,
   applyNativeInboxUpdates,
   BoardSyncProvider,
   classifyMediaItemType,
+  CursorArrowSvg,
+  CursorColorCustomizer,
   DeletedItemsPanel,
   DiscussionPanel,
   enqueueNativeOutboxUpdate,
@@ -38,6 +41,7 @@ export interface BoardRoomScreenProps {
   benchmarkMode?: boolean;
   onToggleTheme: () => void;
   onToggleReduceMotion: () => void;
+  onUpdateCursorColor: (nextHex: string) => void;
   onBack: () => void;
   onRevoked: () => void;
   onNotify: (text: string) => void;
@@ -64,6 +68,7 @@ export function BoardRoomScreen({
   benchmarkMode = false,
   onToggleTheme,
   onToggleReduceMotion,
+  onUpdateCursorColor,
   onBack,
   onRevoked,
   onNotify,
@@ -73,6 +78,7 @@ export function BoardRoomScreen({
   const [provider, setProvider] = useState<BoardSyncProvider | null>(null);
   const [syncStatus, setSyncStatus] = useState<BoardSyncStatus>(benchmarkMode ? "connected" : "connecting");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cursorPopoverOpen, setCursorPopoverOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"discussion" | "agents" | "deleted">("discussion");
   const [selectedCommentItem, setSelectedCommentItem] = useState<string | null>(null);
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
@@ -83,6 +89,27 @@ export function BoardRoomScreen({
     [session.userId]: session.username,
   });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cursorPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!cursorPopoverOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (cursorPopoverRef.current && !cursorPopoverRef.current.contains(e.target as Node)) {
+        setCursorPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setCursorPopoverOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [cursorPopoverOpen]);
 
   const loadAgentMessages = useCallback(async () => {
     if (benchmarkMode) return;
@@ -350,6 +377,42 @@ export function BoardRoomScreen({
             <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
               {remotePeers.length + 1} online
             </span>
+            <div className="cursor-popover-anchor" ref={cursorPopoverRef}>
+              <button
+                type="button"
+                className="btn-secondary cursor-topbar-btn"
+                aria-expanded={cursorPopoverOpen}
+                aria-label="Ubah warna cursor"
+                onClick={() => setCursorPopoverOpen((v) => !v)}
+              >
+                <span className="cursor-topbar-icon" aria-hidden="true">
+                  <CursorArrowSvg color={session.color} size={15} />
+                </span>
+                <span>Cursor</span>
+              </button>
+
+              <AnimatePresence>
+                {cursorPopoverOpen && (
+                  <motion.div
+                    className="cursor-popover-panel"
+                    role="dialog"
+                    aria-label="Pengaturan warna cursor"
+                    initial={reduceMotion ? false : { opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduceMotion ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+                    transition={{ duration: 0.14 }}
+                  >
+                    <CursorColorCustomizer
+                      title="Warna cursor kamu"
+                      color={session.color}
+                      previewName={session.username}
+                      onChangeColor={onUpdateCursorColor}
+                      mode="compact"
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
             <button
               type="button"
               className="btn-secondary"

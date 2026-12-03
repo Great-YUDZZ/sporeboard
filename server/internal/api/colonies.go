@@ -25,6 +25,51 @@ type joinColonyRequest struct {
 	Color      string `json:"color"`
 }
 
+type updateMyProfileRequest struct {
+	Username string `json:"username"`
+	Color    string `json:"color"`
+}
+
+func isHexDigit(b byte) bool {
+	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
+}
+
+// normalizeHexColor validates #RGB or #RRGGBB hex colors and returns uppercase #RRGGBB.
+func normalizeHexColor(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+	if strings.HasPrefix(trimmed, "#") {
+		trimmed = trimmed[1:]
+	}
+	if len(trimmed) == 3 {
+		for i := 0; i < 3; i++ {
+			if !isHexDigit(trimmed[i]) {
+				return "", false
+			}
+		}
+		var b strings.Builder
+		b.Grow(7)
+		b.WriteByte('#')
+		for i := 0; i < 3; i++ {
+			ch := trimmed[i]
+			b.WriteByte(ch)
+			b.WriteByte(ch)
+		}
+		return strings.ToUpper(b.String()), true
+	}
+	if len(trimmed) == 6 {
+		for i := 0; i < 6; i++ {
+			if !isHexDigit(trimmed[i]) {
+				return "", false
+			}
+		}
+		return "#" + strings.ToUpper(trimmed), true
+	}
+	return "", false
+}
+
 type memberView struct {
 	UserID    string `json:"userId"`
 	Role      string `json:"role"`
@@ -63,6 +108,13 @@ func (a *App) handleCreateColony(w http.ResponseWriter, r *http.Request) {
 	}
 	if color == "" {
 		color = "#26684E"
+	} else {
+		normalized, ok := normalizeHexColor(color)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "format warna cursor harus hex valid (misal #26684E)")
+			return
+		}
+		color = normalized
 	}
 
 	inviteCode, err := a.allocateUniqueInviteCode(r.Context())
@@ -215,6 +267,13 @@ func (a *App) handleJoinColony(w http.ResponseWriter, r *http.Request) {
 			newColor := strings.TrimSpace(req.Color)
 			if newColor == "" {
 				newColor = principal.Color
+			} else {
+				normalized, ok := normalizeHexColor(newColor)
+				if !ok {
+					writeError(w, http.StatusBadRequest, "format warna cursor harus hex valid (misal #26684E)")
+					return
+				}
+				newColor = normalized
 			}
 			if a.isUsernameConflictOnline(principal.ColonyID, newUsername, principal.UserID) {
 				writeError(w, http.StatusConflict, "username sedang dipakai anggota lain yang online")
@@ -228,6 +287,7 @@ func (a *App) handleJoinColony(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusInternalServerError, "gagal memperbarui profil anggota")
 				return
 			}
+			a.Hub.UpdateUserProfile(principal.UserID, newUsername, newColor)
 			colony, err := a.loadColonyView(r.Context(), principal.ColonyID)
 			if err != nil {
 				writeError(w, http.StatusNotFound, "koloni tidak ditemukan")
@@ -284,6 +344,13 @@ func (a *App) handleJoinColony(w http.ResponseWriter, r *http.Request) {
 	color := strings.TrimSpace(req.Color)
 	if color == "" {
 		color = "#2563EB"
+	} else {
+		normalized, ok := normalizeHexColor(color)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "format warna cursor harus hex valid (misal #2563EB)")
+			return
+		}
+		color = normalized
 	}
 
 	online := a.Hub.OnlineMembersInColony(colonyID)
@@ -443,6 +510,66 @@ func (a *App) handleDeleteColony(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"deleted":  true,
 		"colonyId": colonyID,
+	})
+}
+
+func (a *App) handleUpdateMyProfile(w http.ResponseWriter, r *http.Request) {
+	principal, err := a.authenticateRequest(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "token tidak valid")
+		return
+	}
+	colonyID := r.PathValue("id")
+	if principal.IsAgent || principal.ColonyID != colonyID {
+		writeError(w, http.StatusForbidden, "akses ditolak untuk memperbarui profil anggota")
+		return
+	}
+
+	var req updateMyProfileRequest
+	if err := decodeJSONBody(r, &req, 16<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+		return
+	}
+
+	newUsername := strings.TrimSpace(req.Username)
+	if newUsername == "" {
+		newUsername = principal.Username
+	}
+	newColor := strings.TrimSpace(req.Color)
+	if newColor == "" {
+		newColor = principal.Color
+	} else {
+		normalized, ok := normalizeHexColor(newColor)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "format warna cursor harus hex valid (misal #26684E)")
+			return
+		}
+		newColor = normalized
+	}
+
+	if newUsername != principal.Username && a.isUsernameConflictOnline(principal.ColonyID, newUsername, principal.UserID) {
+		writeError(w, http.StatusConflict, "username sedang dipakai anggota lain yang online")
+		return
+	}
+
+	if _, err := a.DB.ExecContext(
+		r.Context(),
+		`UPDATE members SET last_username = ?, last_color = ? WHERE user_id = ? AND colony_id = ?`,
+		newUsername, newColor, principal.UserID, principal.ColonyID,
+	); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal memperbarui profil anggota")
+		return
+	}
+
+	a.Hub.UpdateUserProfile(principal.UserID, newUsername, newColor)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"user": map[string]any{
+			"userId":   principal.UserID,
+			"role":     principal.Role,
+			"username": newUsername,
+			"color":    newColor,
+		},
 	})
 }
 

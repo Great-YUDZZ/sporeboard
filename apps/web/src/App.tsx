@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { APP_NAME } from "@sporeboard/shared";
-import type { ThemeMode } from "@sporeboard/board";
+import {
+  COLONY_CURSOR_COLORS,
+  LocalCustomCursor,
+  sanitizeHexColor,
+  type ThemeMode,
+} from "@sporeboard/board";
 import { apiClient, type BoardDTO } from "./lib/api.js";
 import {
   getLocalServerStatus,
@@ -28,8 +33,13 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadThemeMode());
   const [reduceMotion, setReduceMotion] = useState<boolean>(() => loadReduceMotion());
   const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
+  const [draftCursorColor, setDraftCursorColor] = useState<string>(COLONY_CURSOR_COLORS[0].hex);
+  const [draftUsername, setDraftUsername] = useState<string>("");
   const [activeBoard, setActiveBoard] = useState<BoardDTO | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const colorSyncTimerRef = useRef<number | null>(null);
+  const sessionRef = useRef<StoredSession | null>(session);
+  sessionRef.current = session;
   const [localServerStatus, setLocalServerStatus] = useState<LocalServerStatus>(() => ({
     supported: isTauriDesktop(),
     status: isTauriDesktop() ? "starting" : "unsupported",
@@ -160,10 +170,56 @@ export function App() {
   }, []);
 
   const handleLogout = useCallback(() => {
+    if (colorSyncTimerRef.current !== null) {
+      window.clearTimeout(colorSyncTimerRef.current);
+      colorSyncTimerRef.current = null;
+    }
     clearStoredSession();
     setActiveBoard(null);
     setSession(null);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (colorSyncTimerRef.current !== null) {
+        window.clearTimeout(colorSyncTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Perbarui warna cursor secara instan (lokal + awareness) lalu sinkronkan ke server dengan debounce.
+  const handleUpdateCursorColor = useCallback(
+    (nextRawColor: string) => {
+      const safeColor = sanitizeHexColor(nextRawColor);
+      const current = sessionRef.current;
+      if (!current) {
+        setDraftCursorColor(safeColor);
+        return;
+      }
+      if (sanitizeHexColor(current.color) === safeColor) return;
+
+      const updated: StoredSession = { ...current, color: safeColor };
+      saveStoredSession(updated);
+      setSession(updated);
+
+      if (colorSyncTimerRef.current !== null) {
+        window.clearTimeout(colorSyncTimerRef.current);
+      }
+      colorSyncTimerRef.current = window.setTimeout(() => {
+        colorSyncTimerRef.current = null;
+        const latest = sessionRef.current;
+        if (!latest) return;
+        void apiClient
+          .updateMyProfile(latest.serverUrl, latest.token, latest.colonyId, {
+            color: safeColor,
+          })
+          .catch(() => {
+            notify("Warna cursor tersimpan lokal dan akan disinkronkan saat tersambung.");
+          });
+      }, 260);
+    },
+    [notify],
+  );
 
   const handleAuthenticated = useCallback(
     async (newSession: StoredSession, initialBoardId?: string) => {
@@ -205,6 +261,12 @@ export function App() {
     return (
       <AppErrorBoundary>
         <div className={`app-root ${reduceMotion ? "sb-no-motion" : ""}`}>
+          <LocalCustomCursor
+            color={benchSession.color}
+            label={benchSession.username}
+            showLabel
+            reduceMotion={reduceMotion}
+          />
           <BoardRoomScreen
             session={benchSession}
             board={benchBoard}
@@ -213,6 +275,7 @@ export function App() {
             benchmarkMode
             onToggleTheme={toggleTheme}
             onToggleReduceMotion={toggleReduceMotion}
+            onUpdateCursorColor={handleUpdateCursorColor}
             onBack={() => {
               window.location.search = "";
             }}
@@ -225,14 +288,27 @@ export function App() {
     );
   }
 
+  const activeCursorColor = session ? session.color : draftCursorColor;
+  const activeCursorLabel = session ? session.username : draftUsername;
+  const showLocalCursorLabel = Boolean(session && activeBoard);
+
   return (
     <AppErrorBoundary>
       <div className={`app-root ${reduceMotion ? "sb-no-motion" : ""}`}>
+        <LocalCustomCursor
+          color={activeCursorColor}
+          label={activeCursorLabel}
+          showLabel={showLocalCursorLabel}
+          reduceMotion={reduceMotion}
+        />
         {!session ? (
           <JoinColonyScreen
             theme={theme}
             reduceMotion={reduceMotion}
             localServerStatus={localServerStatus}
+            cursorColor={draftCursorColor}
+            onCursorColorChange={setDraftCursorColor}
+            onUsernameChange={setDraftUsername}
             onRestartLocalServer={() => void handleRestartLocalServer()}
             onToggleTheme={toggleTheme}
             onAuthenticated={(s, bid) => void handleAuthenticated(s, bid)}
@@ -246,6 +322,7 @@ export function App() {
             reduceMotion={reduceMotion}
             onToggleTheme={toggleTheme}
             onToggleReduceMotion={toggleReduceMotion}
+            onUpdateCursorColor={handleUpdateCursorColor}
             onBack={() => setActiveBoard(null)}
             onRevoked={handleLogout}
             onNotify={notify}
@@ -259,6 +336,7 @@ export function App() {
             onLocalServerStatusChange={setLocalServerStatus}
             onToggleTheme={toggleTheme}
             onToggleReduceMotion={toggleReduceMotion}
+            onUpdateCursorColor={handleUpdateCursorColor}
             onOpenBoard={(b) => setActiveBoard(b)}
             onLogout={handleLogout}
             onNotify={notify}

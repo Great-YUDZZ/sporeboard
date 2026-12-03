@@ -9,6 +9,7 @@ import {
 import {
   clearLocalBoardCache,
   COLONY_CURSOR_COLORS,
+  CursorColorCustomizer,
   estimateLocalCacheBytes,
   type ThemeMode,
 } from "@sporeboard/board";
@@ -42,6 +43,7 @@ export interface ColonyWorkspaceScreenProps {
   onLocalServerStatusChange: (next: LocalServerStatus) => void;
   onToggleTheme: () => void;
   onToggleReduceMotion: () => void;
+  onUpdateCursorColor: (nextHex: string) => void;
   onOpenBoard: (board: BoardDTO) => void;
   onLogout: () => void;
   onNotify: (text: string) => void;
@@ -55,6 +57,7 @@ export function ColonyWorkspaceScreen({
   onLocalServerStatusChange,
   onToggleTheme,
   onToggleReduceMotion,
+  onUpdateCursorColor,
   onOpenBoard,
   onLogout,
   onNotify,
@@ -681,7 +684,14 @@ export function ColonyWorkspaceScreen({
               {(colony?.members ?? []).map((m) => (
                 <div key={m.userId} className="hairline-row">
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span className="sb-status-dot" style={{ width: 10, height: 10, background: m.color }} />
+                    <span
+                      className="sb-status-dot"
+                      style={{
+                        width: 10,
+                        height: 10,
+                        background: m.userId === session.userId ? session.color : m.color,
+                      }}
+                    />
                     <div>
                       <div style={{ fontWeight: 600 }}>
                         {m.username} {m.userId === session.userId ? "(kamu)" : ""}
@@ -868,6 +878,21 @@ export function ColonyWorkspaceScreen({
         {tab === "settings" && (
           <section style={{ maxWidth: 640 }}>
             <h1 style={{ margin: "0 0 12px 0", fontSize: 20, fontWeight: 700 }}>Pengaturan perangkat & Tentang</h1>
+
+            <div className="settings-cursor-card">
+              <div>
+                <div style={{ fontWeight: 600, marginBottom: 2 }}>Tampilan dan warna cursor</div>
+                <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                  Warna ini berlaku pada cursor kamu di seluruh aplikasi dan langsung terlihat oleh anggota lain di kanvas.
+                </div>
+              </div>
+              <CursorColorCustomizer
+                color={session.color}
+                previewName={session.username}
+                onChangeColor={onUpdateCursorColor}
+                mode="full"
+              />
+            </div>
 
             <div className="hairline-row">
               <div>

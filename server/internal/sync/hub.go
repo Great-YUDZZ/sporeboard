@@ -309,6 +309,28 @@ func (h *Hub) OnlineMembersInColony(colonyID string) []OnlineMember {
 	return out
 }
 
+// UpdateUserProfile updates cached display name and cursor color for active WebSocket sessions
+// belonging to userID so colony preview and member status stay consistent without reconnecting.
+func (h *Hub) UpdateUserProfile(userID, username, color string) {
+	if userID == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for _, s := range h.sessions {
+		if s.identity.UserID != userID || s.identity.IsAgent {
+			continue
+		}
+		if username != "" {
+			s.identity.Username = username
+		}
+		if color != "" {
+			s.identity.Color = color
+		}
+	}
+}
+
 // MutateBoard executes fn against the board's live Yjs document on the server,
 // persisting the resulting V1 update and broadcasting it immediately to all
 // connected WebSocket peers.

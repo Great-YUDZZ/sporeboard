@@ -1,6 +1,7 @@
 export * from "./registry.js";
 export * from "./benchmark.js";
 export * from "./theme/tokens.js";
+export * from "./theme/cursorColor.js";
 export * from "./yjs/doc.js";
 export * from "./editor/CollaborativeNoteEditor.js";
 export * from "./items/NoteNode.js";
@@ -22,4 +23,7 @@ export * from "./canvas/SporeCanvas.js";
 export * from "./sync/provider.js";
 export * from "./sync/tauriBridge.js";
 export * from "./presence/usePresence.js";
+export * from "./presence/CursorGraphic.js";
+export * from "./presence/LocalCustomCursor.js";
+export * from "./presence/CursorColorCustomizer.js";
 export * from "./presence/SporeCursors.js";

@@ -7,7 +7,12 @@ import {
   ROOM_TERM,
   SOURCE_REPO_URL,
 } from "@sporeboard/shared";
-import { COLONY_CURSOR_COLORS, type ThemeMode } from "@sporeboard/board";
+import {
+  COLONY_CURSOR_COLORS,
+  CursorColorCustomizer,
+  sanitizeHexColor,
+  type ThemeMode,
+} from "@sporeboard/board";
 import { apiClient, ApiError, type ColonyPreviewDTO } from "../lib/api.js";
 import type { LocalServerStatus } from "../lib/desktopBridge.js";
 import { formatServerHostLabel, parseInviteInput } from "../lib/inviteParser.js";
@@ -17,6 +22,9 @@ export interface JoinColonyScreenProps {
   theme: ThemeMode;
   reduceMotion: boolean;
   localServerStatus: LocalServerStatus;
+  cursorColor?: string;
+  onCursorColorChange?: (hex: string) => void;
+  onUsernameChange?: (name: string) => void;
   onRestartLocalServer: () => void;
   onToggleTheme: () => void;
   onAuthenticated: (session: StoredSession, initialBoardId?: string) => void;
@@ -27,6 +35,9 @@ export function JoinColonyScreen({
   theme,
   reduceMotion,
   localServerStatus,
+  cursorColor,
+  onCursorColorChange,
+  onUsernameChange,
   onRestartLocalServer,
   onToggleTheme,
   onAuthenticated,
@@ -46,7 +57,15 @@ export function JoinColonyScreen({
   const [inviteCode, setInviteCode] = useState(initialCode);
   const [colonyName, setColonyName] = useState("");
   const [username, setUsername] = useState("");
-  const [color, setColor] = useState<string>(COLONY_CURSOR_COLORS[0].hex);
+  const [localColor, setLocalColor] = useState<string>(
+    sanitizeHexColor(cursorColor, COLONY_CURSOR_COLORS[0].hex),
+  );
+  const color = cursorColor ? sanitizeHexColor(cursorColor) : localColor;
+  const setColor = (nextHex: string) => {
+    const safe = sanitizeHexColor(nextHex);
+    setLocalColor(safe);
+    onCursorColorChange?.(safe);
+  };
   const [preview, setPreview] = useState<ColonyPreviewDTO | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -349,32 +368,24 @@ export function JoinColonyScreen({
                   className="input-field"
                   type="text"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    onUsernameChange?.(e.target.value);
+                  }}
                   placeholder="Nama kamu di papan"
                   required
                 />
               </div>
 
               <div className="field-group">
-                <span className="field-label">Warna cursor spora</span>
-                <div className="color-grid">
-                  {COLONY_CURSOR_COLORS.map((c) => {
-                    const isUsed = usedColorSet.has(c.hex);
-                    const selected = color === c.hex;
-                    return (
-                      <button
-                        key={c.hex}
-                        type="button"
-                        className={`color-swatch-btn ${selected ? "is-selected" : ""}`}
-                        onClick={() => setColor(c.hex)}
-                        title={isUsed ? `${c.label} (sedang dipakai anggota online)` : c.label}
-                      >
-                        <span className="color-swatch-dot" style={{ backgroundColor: c.hex }} />
-                        <span>{isUsed ? "dipakai" : c.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <span className="field-label">Warna cursor</span>
+                <CursorColorCustomizer
+                  color={color}
+                  previewName={username}
+                  onChangeColor={setColor}
+                  usedColors={usedColorSet}
+                  mode="full"
+                />
               </div>
 
               <div style={{ marginBottom: 14 }}>
