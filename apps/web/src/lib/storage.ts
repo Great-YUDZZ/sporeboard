@@ -11,40 +11,179 @@ export interface StoredSession {
   color: string;
   colonyId: string;
   colonyName: string;
+  lastAccessedAt?: number;
 }
 
-const SESSION_KEY = "sporeboard.session.v1";
+export interface StoredColonyStore {
+  activeColonyId: string | null;
+  colonies: StoredSession[];
+}
+
+const LEGACY_SESSION_KEY = "sporeboard.session.v1";
+const SESSIONS_KEY = "sporeboard.sessions.v2";
 const THEME_KEY = "sporeboard.theme.v1";
 const REDUCE_MOTION_KEY = "sporeboard.reduceMotion.v1";
 
-export function loadStoredSession(): StoredSession | null {
+function normalizeStoredSession(raw: Partial<StoredSession> | null | undefined): StoredSession | null {
+  if (!raw || !raw.token || !raw.colonyId || !raw.userId) return null;
+  return {
+    serverUrl: raw.serverUrl || defaultServerUrl(),
+    isLocalSidecar: Boolean(raw.isLocalSidecar),
+    token: raw.token,
+    userId: raw.userId,
+    role: raw.role === "owner" ? "owner" : "member",
+    username: raw.username || "Anggota",
+    color: raw.color || "#26684E",
+    colonyId: raw.colonyId,
+    colonyName: raw.colonyName || "Koloni",
+    lastAccessedAt: typeof raw.lastAccessedAt === "number" ? raw.lastAccessedAt : Date.now(),
+  };
+}
+
+function sortColonies(colonies: StoredSession[]): StoredSession[] {
+  return [...colonies].sort((a, b) => (b.lastAccessedAt ?? 0) - (a.lastAccessedAt ?? 0));
+}
+
+export function loadColonyStore(): StoredColonyStore {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSession>;
-    if (!parsed.token || !parsed.colonyId || !parsed.userId) return null;
-    return {
-      serverUrl: parsed.serverUrl || defaultServerUrl(),
-      isLocalSidecar: Boolean(parsed.isLocalSidecar),
-      token: parsed.token,
-      userId: parsed.userId,
-      role: parsed.role === "owner" ? "owner" : "member",
-      username: parsed.username || "Anggota",
-      color: parsed.color || "#26684E",
-      colonyId: parsed.colonyId,
-      colonyName: parsed.colonyName || "Koloni",
-    };
+    const rawV2 = localStorage.getItem(SESSIONS_KEY);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2) as Partial<StoredColonyStore>;
+      const dedup = new Map<string, StoredSession>();
+      for (const item of Array.isArray(parsed.colonies) ? parsed.colonies : []) {
+        const normalized = normalizeStoredSession(item);
+        if (normalized) {
+          dedup.set(normalized.colonyId, normalized);
+        }
+      }
+      const colonies = sortColonies(Array.from(dedup.values()));
+      const activeId =
+        parsed.activeColonyId && dedup.has(parsed.activeColonyId)
+          ? parsed.activeColonyId
+          : colonies[0]?.colonyId ?? null;
+      return { activeColonyId: activeId, colonies };
+    }
+
+    // Migrasi otomatis dari sesi tunggal v1 agar pengguna lama tidak kehilangan akses Pemilik.
+    const rawLegacy = localStorage.getItem(LEGACY_SESSION_KEY);
+    if (rawLegacy) {
+      const legacy = normalizeStoredSession(JSON.parse(rawLegacy) as Partial<StoredSession>);
+      if (legacy) {
+        const migrated: StoredColonyStore = {
+          activeColonyId: legacy.colonyId,
+          colonies: [legacy],
+        };
+        saveColonyStore(migrated);
+        return migrated;
+      }
+    }
   } catch {
-    return null;
+    // Abaikan data storage yang rusak.
   }
+  return { activeColonyId: null, colonies: [] };
+}
+
+export function saveColonyStore(store: StoredColonyStore): void {
+  const dedup = new Map<string, StoredSession>();
+  for (const item of store.colonies) {
+    const normalized = normalizeStoredSession(item);
+    if (normalized) {
+      dedup.set(normalized.colonyId, normalized);
+    }
+  }
+  const colonies = sortColonies(Array.from(dedup.values()));
+  const activeColonyId =
+    store.activeColonyId && dedup.has(store.activeColonyId)
+      ? store.activeColonyId
+      : colonies[0]?.colonyId ?? null;
+  const payload: StoredColonyStore = { activeColonyId, colonies };
+  localStorage.setItem(SESSIONS_KEY, JSON.stringify(payload));
+  // Hapus kunci v1 lama setelah v2 tersimpan bersih.
+  localStorage.removeItem(LEGACY_SESSION_KEY);
+}
+
+export function getActiveSession(store: StoredColonyStore): StoredSession | null {
+  if (!store.activeColonyId) return null;
+  return store.colonies.find((c) => c.colonyId === store.activeColonyId) ?? null;
+}
+
+export function upsertSavedSession(
+  store: StoredColonyStore,
+  session: StoredSession,
+  makeActive = true,
+): StoredColonyStore {
+  const normalized: StoredSession = {
+    ...session,
+    lastAccessedAt: makeActive ? Date.now() : (session.lastAccessedAt ?? Date.now()),
+  };
+  const rest = store.colonies.filter((c) => c.colonyId !== normalized.colonyId);
+  const next: StoredColonyStore = {
+    activeColonyId: makeActive ? normalized.colonyId : store.activeColonyId,
+    colonies: sortColonies([normalized, ...rest]),
+  };
+  saveColonyStore(next);
+  return next;
+}
+
+export function setActiveColony(store: StoredColonyStore, colonyId: string | null): StoredColonyStore {
+  if (!colonyId) {
+    const next: StoredColonyStore = { ...store, activeColonyId: null };
+    saveColonyStore(next);
+    return next;
+  }
+  const target = store.colonies.find((c) => c.colonyId === colonyId);
+  if (!target) return store;
+  const updatedTarget: StoredSession = { ...target, lastAccessedAt: Date.now() };
+  const next: StoredColonyStore = {
+    activeColonyId: colonyId,
+    colonies: sortColonies([updatedTarget, ...store.colonies.filter((c) => c.colonyId !== colonyId)]),
+  };
+  saveColonyStore(next);
+  return next;
+}
+
+export function removeSavedSession(store: StoredColonyStore, colonyId: string): StoredColonyStore {
+  const remaining = sortColonies(store.colonies.filter((c) => c.colonyId !== colonyId));
+  const nextActive =
+    store.activeColonyId === colonyId
+      ? (remaining[0]?.colonyId ?? null)
+      : store.activeColonyId;
+  const next: StoredColonyStore = {
+    activeColonyId: nextActive,
+    colonies: remaining,
+  };
+  saveColonyStore(next);
+  return next;
+}
+
+export function syncLocalSidecarUrl(store: StoredColonyStore, localUrl: string): StoredColonyStore {
+  let changed = false;
+  const colonies = store.colonies.map((c) => {
+    if (c.isLocalSidecar && c.serverUrl !== localUrl) {
+      changed = true;
+      return { ...c, serverUrl: localUrl };
+    }
+    return c;
+  });
+  if (!changed) return store;
+  const next: StoredColonyStore = { ...store, colonies };
+  saveColonyStore(next);
+  return next;
+}
+
+export function loadStoredSession(): StoredSession | null {
+  return getActiveSession(loadColonyStore());
 }
 
 export function saveStoredSession(session: StoredSession): void {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  upsertSavedSession(loadColonyStore(), session, true);
 }
 
 export function clearStoredSession(): void {
-  localStorage.removeItem(SESSION_KEY);
+  const store = loadColonyStore();
+  if (store.activeColonyId) {
+    removeSavedSession(store, store.activeColonyId);
+  }
 }
 
 export function loadThemeMode(): ThemeMode {

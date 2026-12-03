@@ -718,3 +718,286 @@
     width: auto;
   }
 }
+
+/* Switcher Multi-Koloni di Sidebar & Layar Gabung */
+.colony-switcher {
+  position: relative;
+  margin-top: 12px;
+}
+
+.colony-switcher-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-canvas);
+  color: var(--sb-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.colony-switcher-trigger:hover {
+  border-color: var(--sb-border-strong);
+  background: var(--sb-bg-inset);
+}
+
+.colony-switcher-trigger:focus-visible {
+  outline: 2px solid var(--sb-accent-sage);
+  outline-offset: 2px;
+}
+
+.colony-switcher-trigger-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.colony-switcher-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sb-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.colony-switcher-meta {
+  font-size: 11px;
+  color: var(--sb-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.colony-switcher-chevron {
+  flex-shrink: 0;
+  color: var(--sb-text-muted);
+  transition: transform 140ms ease;
+}
+
+.colony-switcher-chevron.open {
+  transform: rotate(180deg);
+}
+
+.colony-switcher-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 244px;
+  z-index: 50;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  box-shadow: var(--sb-shadow-dock);
+}
+
+.colony-switcher-section-label {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sb-text-muted);
+}
+
+.colony-switcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.colony-switcher-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sb-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.colony-switcher-item:hover {
+  background: var(--sb-bg-inset);
+}
+
+.colony-switcher-item.active {
+  background: var(--sb-bg-inset);
+  border-color: var(--sb-border-hairline);
+}
+
+.colony-switcher-item-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.colony-switcher-item-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.colony-switcher-item-sub {
+  font-size: 11px;
+  color: var(--sb-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.colony-switcher-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.colony-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--sb-bg-inset);
+  color: var(--sb-text-secondary);
+  border: 1px solid var(--sb-border-hairline);
+}
+
+.colony-role-badge.owner {
+  background: var(--sb-accent-sage-soft);
+  color: var(--sb-accent-sage);
+  border-color: transparent;
+}
+
+.colony-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sb-accent-sage);
+}
+
+.colony-switcher-divider {
+  height: 1px;
+  background: var(--sb-border-hairline);
+  margin: 6px 2px;
+}
+
+.colony-switcher-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.colony-switcher-action-btn {
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--sb-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.colony-switcher-action-btn:hover {
+  background: var(--sb-bg-inset);
+}
+
+.colony-switcher-action-btn.muted {
+  color: var(--sb-text-secondary);
+  font-weight: 500;
+}
+
+/* Daftar Cepat Koloni Tersimpan di Layar Gabung */
+.saved-colonies-box {
+  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-canvas);
+  display: grid;
+  gap: 8px;
+}
+
+.saved-colonies-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sb-text-secondary);
+}
+
+.saved-colonies-list {
+  display: grid;
+  gap: 6px;
+}
+
+.saved-colony-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.saved-colony-row:hover {
+  border-color: var(--sb-border-strong);
+  background: var(--sb-bg-inset);
+}
+
+/* Konfirmasi Peringatan Keras Lupa Sesi Pemilik */
+.danger-confirm-box {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--sb-status-danger);
+  background: var(--sb-status-danger-bg);
+  display: grid;
+  gap: 10px;
+}
+
+.danger-confirm-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sb-text-primary);
+}
+
+@media (max-width: 768px) {
+  .colony-switcher-popover {
+    position: fixed;
+    top: 72px;
+    left: 14px;
+    right: 14px;
+    min-width: 0;
+  }
+}

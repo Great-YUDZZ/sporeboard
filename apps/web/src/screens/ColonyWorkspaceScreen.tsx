@@ -20,6 +20,7 @@ import {
   type ColonyDTO,
 } from "../lib/api.js";
 import { SporeboardLogo } from "../components/SporeboardLogo.js";
+import { ColonySwitcher } from "../components/ColonySwitcher.js";
 import {
   getTunnelCapabilities,
   listenDesktopEvent,
@@ -39,6 +40,7 @@ type WorkspaceTab = "boards" | "trash" | "members" | "agents" | "settings";
 
 export interface ColonyWorkspaceScreenProps {
   session: StoredSession;
+  savedColonies: StoredSession[];
   theme: ThemeMode;
   reduceMotion: boolean;
   localServerStatus: LocalServerStatus;
@@ -53,12 +55,16 @@ export interface ColonyWorkspaceScreenProps {
   onToggleReduceMotion: () => void;
   onUpdateCursorColor: (nextHex: string) => void;
   onOpenBoard: (board: BoardDTO) => void;
-  onLogout: () => void;
+  onSwitchColony: (colonyId: string) => void;
+  onAddColony: () => void;
+  onLeaveColony: (target: StoredSession) => Promise<void>;
+  onColonyDeleted: (colonyId: string) => void;
   onNotify: (text: string) => void;
 }
 
 export function ColonyWorkspaceScreen({
   session,
+  savedColonies,
   theme,
   reduceMotion,
   localServerStatus,
@@ -73,7 +79,10 @@ export function ColonyWorkspaceScreen({
   onToggleReduceMotion,
   onUpdateCursorColor,
   onOpenBoard,
-  onLogout,
+  onSwitchColony,
+  onAddColony,
+  onLeaveColony,
+  onColonyDeleted,
   onNotify,
 }: ColonyWorkspaceScreenProps) {
   const [tab, setTab] = useState<WorkspaceTab>("boards");
@@ -92,6 +101,8 @@ export function ColonyWorkspaceScreen({
 
   const [deleteTarget, setDeleteTarget] = useState<BoardDTO | null>(null);
   const [confirmTitle, setConfirmTitle] = useState("");
+  const [leavingColony, setLeavingColony] = useState(false);
+  const [confirmForgetOwner, setConfirmForgetOwner] = useState(false);
 
   // State form buat token agent
   const [agentName, setAgentName] = useState("");
@@ -329,9 +340,19 @@ export function ColonyWorkspaceScreen({
     try {
       await apiClient.deleteColony(session.serverUrl, session.token, session.colonyId);
       onNotify(`${ROOM_TERM} dihapus.`);
-      onLogout();
+      onColonyDeleted(session.colonyId);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "Gagal menghapus koloni.");
+    }
+  };
+
+  const handleLeaveOrForgetCurrent = async () => {
+    setLeavingColony(true);
+    try {
+      await onLeaveColony(session);
+    } finally {
+      setLeavingColony(false);
+      setConfirmForgetOwner(false);
     }
   };
 
@@ -426,12 +447,14 @@ export function ColonyWorkspaceScreen({
               {theme === "light" ? "Gelap" : "Terang"}
             </button>
           </div>
-          <div style={{ marginTop: 6, fontSize: 13, fontWeight: 600 }}>
-            {colony?.name || session.colonyName}
-          </div>
-          <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
-            {session.username} ({isOwner ? "Pemilik" : "Anggota"})
-          </div>
+          <ColonySwitcher
+            activeSession={colony ? { ...session, colonyName: colony.name } : session}
+            savedColonies={savedColonies}
+            reduceMotion={reduceMotion}
+            onSelectColony={onSwitchColony}
+            onAddColony={onAddColony}
+            onOpenSettings={() => setTab("settings")}
+          />
 
           <nav className="sidebar-nav" aria-label="Navigasi koloni">
             <button type="button" className={`sidebar-nav-btn ${tab === "boards" ? "is-active" : ""}`} onClick={() => setTab("boards")}>
@@ -467,8 +490,8 @@ export function ColonyWorkspaceScreen({
               Kode: <span className="mono-code">{colony.inviteCode}</span>
             </button>
           )}
-          <button type="button" className="btn-secondary" onClick={onLogout}>
-            Keluar perangkat ini
+          <button type="button" className="btn-secondary" onClick={onAddColony}>
+            Gabung / Buat koloni
           </button>
         </div>
       </aside>
@@ -1076,6 +1099,71 @@ export function ColonyWorkspaceScreen({
                   {updateChecking ? "Memeriksa..." : "Cek pembaruan"}
                 </button>
               </div>
+            </div>
+
+            <div className="hairline-row" style={{ alignItems: "flex-start", flexDirection: "column", gap: 10 }}>
+              <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>
+                    {isOwner ? "Sesi koloni di perangkat ini" : "Keanggotaan di koloni ini"}
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                    {isOwner
+                      ? `Koloni "${colony?.name || session.colonyName}" tersimpan dengan akses Pemilik. Pindah ke koloni lain lewat switcher di sidebar tidak akan menghapus akses ini.`
+                      : `Keluar dari "${colony?.name || session.colonyName}" akan mencabut token keanggotaanmu di server dan menghapusnya dari perangkat ini.`}
+                  </div>
+                </div>
+                {isOwner ? (
+                  !confirmForgetOwner && (
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      disabled={leavingColony}
+                      onClick={() => setConfirmForgetOwner(true)}
+                    >
+                      Lupakan dari perangkat ini
+                    </button>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    disabled={leavingColony}
+                    onClick={() => void handleLeaveOrForgetCurrent()}
+                  >
+                    {leavingColony ? "Keluar..." : "Keluar dari koloni ini"}
+                  </button>
+                )}
+              </div>
+
+              {isOwner && confirmForgetOwner && (
+                <div className="danger-confirm-box" role="alert">
+                  <p className="danger-confirm-text">
+                    <strong>Peringatan akses Pemilik:</strong> Kamu adalah Pemilik koloni "{colony?.name || session.colonyName}".
+                    Jika dilupakan dari perangkat ini, token Pemilik akan terhapus dari penyimpanan lokal.
+                    Kamu tidak dapat kembali sebagai Pemilik memakai kode undangan biasa tanpa menjalankan perintah CLI{" "}
+                    <code className="mono-code">recover-owner</code> di server.
+                  </p>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      disabled={leavingColony}
+                      onClick={() => void handleLeaveOrForgetCurrent()}
+                    >
+                      {leavingColony ? "Melupakan..." : "Ya, lupakan akses Pemilik"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={leavingColony}
+                      onClick={() => setConfirmForgetOwner(false)}
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="hairline-row">

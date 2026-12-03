@@ -102,6 +102,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /api/colonies/{id}", a.handleGetColony)
 	mux.HandleFunc("POST /api/colonies/{id}/invite/rotate", a.handleRotateInvite)
 	mux.HandleFunc("DELETE /api/colonies/{id}", a.handleDeleteColony)
+	mux.HandleFunc("POST /api/colonies/{id}/leave", a.handleLeaveColony)
 	mux.HandleFunc("PATCH /api/colonies/{id}/members/me", a.handleUpdateMyProfile)
 	mux.HandleFunc("POST /api/colonies/{id}/members/{userId}/kick", a.handleKickMember)
 

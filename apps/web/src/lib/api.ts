@@ -189,6 +189,15 @@ export const apiClient = {
     );
   },
 
+  leaveColony(serverUrl: string, token: string, colonyId: string) {
+    return requestJSON<{ leftUserId: string; disconnectedWS: number; boardsReassigned: boolean }>(
+      serverUrl,
+      `/api/colonies/${encodeURIComponent(colonyId)}/leave`,
+      { method: "POST" },
+      token,
+    );
+  },
+
   listBoards(serverUrl: string, token: string, colonyId: string) {
     return requestJSON<{ active: BoardDTO[]; trashed: BoardDTO[] }>(
       serverUrl,

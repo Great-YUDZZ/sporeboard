@@ -133,6 +133,7 @@ func TestRBACMatrixF18TombstoneAndKickDisconnect(t *testing.T) {
 		t.Fatalf("member B join status %d: %v", resp.StatusCode, joinB)
 	}
 	tokenB := joinB["token"].(string)
+	userB := joinB["user"].(map[string]any)["userId"].(string)
 
 	// Reconnect test: Member A changes username with existing token -> userId stays identical.
 	resp, reconn := doJSON(t, http.MethodPost, ts.URL+"/api/colonies/join", tokenA, map[string]string{
@@ -314,6 +315,73 @@ func TestRBACMatrixF18TombstoneAndKickDisconnect(t *testing.T) {
 	})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("owner deleting inherited board expected 200, got %d", resp.StatusCode)
+	}
+
+	// 5. Voluntary leave colony checks:
+	// Owner cannot voluntarily leave their own colony (400).
+	resp, _ = doJSON(t, http.MethodPost, ts.URL+"/api/colonies/"+colonyID+"/leave", ownerToken, nil)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("owner leave expected 400, got %d", resp.StatusCode)
+	}
+
+	// Insert an active AI agent for Member B and create a board owned by Member B.
+	agentBRaw, agentBHash, _ := auth.GenerateToken()
+	if _, err := app.DB.Exec(
+		`INSERT INTO agent_tokens (agent_id, colony_id, owner_user_id, agent_name, color, scope, token_hash, created_at)
+		 VALUES ('agt_b', ?, ?, 'Agent-Citra', '#26684E', 'write', ?, ?)`,
+		colonyID, userB, agentBHash, time.Now().UnixMilli(),
+	); err != nil {
+		t.Fatalf("insert agent B token: %v", err)
+	}
+	resp, brdB := doJSON(t, http.MethodPost, ts.URL+"/api/colonies/"+colonyID+"/boards", tokenB, map[string]string{
+		"title": "Board Citra",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create board B failed: %d %v", resp.StatusCode, brdB)
+	}
+	boardBID := brdB["id"].(string)
+
+	// Agent cannot call /leave (403).
+	resp, _ = doJSON(t, http.MethodPost, ts.URL+"/api/colonies/"+colonyID+"/leave", agentBRaw, nil)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("agent leave expected 403, got %d", resp.StatusCode)
+	}
+
+	// Snapshot current invite code before Member B leaves.
+	resp, colBefore := doJSON(t, http.MethodGet, ts.URL+"/api/colonies/"+colonyID, ownerToken, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("get colony before leave failed: %d", resp.StatusCode)
+	}
+	inviteBefore := colBefore["inviteCode"].(string)
+
+	// Member B leaves voluntarily (200).
+	resp, leaveRes := doJSON(t, http.MethodPost, ts.URL+"/api/colonies/"+colonyID+"/leave", tokenB, nil)
+	if resp.StatusCode != http.StatusOK || leaveRes["boardsReassigned"] != true {
+		t.Fatalf("member B leave expected 200, got %d %v", resp.StatusCode, leaveRes)
+	}
+
+	// Member B's token and agent token are now revoked (401).
+	resp, _ = doJSON(t, http.MethodGet, ts.URL+"/api/colonies/"+colonyID, tokenB, nil)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("left member token expected 401, got %d", resp.StatusCode)
+	}
+	resp, _ = doJSON(t, http.MethodGet, ts.URL+"/api/colonies/"+colonyID, agentBRaw, nil)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("left member's agent token expected 401, got %d", resp.StatusCode)
+	}
+
+	// Invite code must remain unchanged after voluntary leave.
+	resp, colAfter := doJSON(t, http.MethodGet, ts.URL+"/api/colonies/"+colonyID, ownerToken, nil)
+	if resp.StatusCode != http.StatusOK || colAfter["inviteCode"].(string) != inviteBefore {
+		t.Fatalf("invite code should not rotate on voluntary leave: before=%s after=%v", inviteBefore, colAfter["inviteCode"])
+	}
+
+	// Board Citra ownership transferred to Owner, so Owner can permanently delete it.
+	resp, _ = doJSON(t, http.MethodDelete, ts.URL+"/api/boards/"+boardBID, ownerToken, map[string]string{
+		"confirmTitle": "Board Citra",
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("owner deleting board from left member expected 200, got %d", resp.StatusCode)
 	}
 }
 

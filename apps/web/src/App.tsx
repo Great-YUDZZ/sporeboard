@@ -6,7 +6,7 @@ import {
   sanitizeHexColor,
   type ThemeMode,
 } from "@sporeboard/board";
-import { apiClient, type BoardDTO } from "./lib/api.js";
+import { apiClient, ApiError, type BoardDTO } from "./lib/api.js";
 import {
   getLocalServerStatus,
   isTauriDesktop,
@@ -25,13 +25,17 @@ import {
   openSporeboardReleasePage,
 } from "./lib/updater.js";
 import {
-  clearStoredSession,
+  getActiveSession,
+  loadColonyStore,
   loadReduceMotion,
-  loadStoredSession,
   loadThemeMode,
+  removeSavedSession,
   saveReduceMotion,
-  saveStoredSession,
   saveThemeMode,
+  setActiveColony,
+  syncLocalSidecarUrl,
+  upsertSavedSession,
+  type StoredColonyStore,
   type StoredSession,
 } from "./lib/storage.js";
 import { AppErrorBoundary, ToastStack, type ToastMessage } from "./components/BoundaryStates.js";
@@ -43,7 +47,10 @@ import { BoardRoomScreen } from "./screens/BoardRoomScreen.js";
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadThemeMode());
   const [reduceMotion, setReduceMotion] = useState<boolean>(() => loadReduceMotion());
-  const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
+  const [colonyStore, setColonyStore] = useState<StoredColonyStore>(() => loadColonyStore());
+  const [addingColony, setAddingColony] = useState<boolean>(false);
+  const session = getActiveSession(colonyStore);
+  const savedColonies = colonyStore.colonies;
   const [draftCursorColor, setDraftCursorColor] = useState<string>(COLONY_CURSOR_COLORS[0].hex);
   const [draftUsername, setDraftUsername] = useState<string>("");
   const [activeBoard, setActiveBoard] = useState<BoardDTO | null>(null);
@@ -111,19 +118,13 @@ export function App() {
     };
   }, []);
 
-  // Sinkronkan port sidecar terbaru ke sesi lokal yang tersimpan jika port bergeser.
+  // Sinkronkan port sidecar terbaru ke seluruh sesi lokal yang tersimpan jika port bergeser.
   useEffect(() => {
-    if (
-      localServerStatus.status === "running" &&
-      localServerStatus.localUrl &&
-      session?.isLocalSidecar &&
-      session.serverUrl !== localServerStatus.localUrl
-    ) {
-      const updated: StoredSession = { ...session, serverUrl: localServerStatus.localUrl };
-      saveStoredSession(updated);
-      setSession(updated);
+    if (localServerStatus.status === "running" && localServerStatus.localUrl) {
+      const nextUrl = localServerStatus.localUrl;
+      setColonyStore((prev) => syncLocalSidecarUrl(prev, nextUrl));
     }
-  }, [localServerStatus, session]);
+  }, [localServerStatus.status, localServerStatus.localUrl]);
 
   const handleRestartLocalServer = useCallback(async () => {
     setLocalServerStatus((prev) => ({ ...prev, status: "starting", error: undefined }));
@@ -245,36 +246,45 @@ export function App() {
     void openSporeboardReleasePage(updateInfo.releaseUrl);
   }, [updateInfo]);
 
-  // Saat sesi tersimpan dibuka ulang, verifikasi diam-diam tanpa meminta ulang kode undangan.
+  // Saat sesi aktif berubah atau dibuka ulang, verifikasi diam-diam tanpa meminta ulang kode undangan.
   useEffect(() => {
-    if (!session) return;
+    const active = sessionRef.current;
+    if (!active) return;
     let cancelled = false;
     void apiClient
       .joinColony(
-        session.serverUrl,
-        { username: session.username, color: session.color },
-        session.token,
+        active.serverUrl,
+        { username: active.username, color: active.color },
+        active.token,
       )
       .then((res) => {
         if (cancelled) return;
-        const refreshed: StoredSession = {
-          ...session,
-          role: res.user.role,
-          username: res.user.username,
-          color: res.user.color,
-          colonyName: res.colony.name,
-        };
-        saveStoredSession(refreshed);
-        setSession(refreshed);
+        setColonyStore((prev) => {
+          const current = prev.colonies.find((c) => c.colonyId === active.colonyId);
+          if (!current) return prev;
+          const refreshed: StoredSession = {
+            ...current,
+            role: res.user.role,
+            username: res.user.username,
+            color: res.user.color,
+            colonyName: res.colony.name,
+          };
+          return upsertSavedSession(prev, refreshed, prev.activeColonyId === active.colonyId);
+        });
       })
-      .catch(() => {
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 404 || err.status === 410)) {
+          setColonyStore((prev) => removeSavedSession(prev, active.colonyId));
+          setActiveBoard(null);
+          notify(`Akses ke "${active.colonyName}" sudah dicabut atau koloni telah dihapus.`);
+        }
         // Jika offline, pertahankan sesi lokal agar papan IndexedDB tetap dapat dibuka.
       });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [session?.colonyId, session?.serverUrl, notify]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === "light" ? "dark" : "light"));
@@ -284,23 +294,89 @@ export function App() {
     setReduceMotion((prev) => !prev);
   }, []);
 
-  const handleLogout = useCallback(() => {
+  const clearPendingColorSync = useCallback(() => {
     if (colorSyncTimerRef.current !== null) {
       window.clearTimeout(colorSyncTimerRef.current);
       colorSyncTimerRef.current = null;
     }
-    clearStoredSession();
-    setActiveBoard(null);
-    setSession(null);
   }, []);
+
+  const handleSwitchColony = useCallback(
+    (colonyId: string) => {
+      clearPendingColorSync();
+      setActiveBoard(null);
+      setAddingColony(false);
+      setColonyStore((prev) => setActiveColony(prev, colonyId));
+    },
+    [clearPendingColorSync],
+  );
+
+  const handleOpenAddColony = useCallback(() => {
+    clearPendingColorSync();
+    setActiveBoard(null);
+    setAddingColony(true);
+  }, [clearPendingColorSync]);
+
+  const handleRemoveColonyFromDevice = useCallback(
+    (colonyId: string, toastMessage?: string) => {
+      clearPendingColorSync();
+      setActiveBoard(null);
+      setAddingColony(false);
+      setColonyStore((prev) => removeSavedSession(prev, colonyId));
+      if (toastMessage) {
+        notify(toastMessage);
+      }
+    },
+    [clearPendingColorSync, notify],
+  );
+
+  const handleLeaveColony = useCallback(
+    async (target: StoredSession) => {
+      clearPendingColorSync();
+      if (target.role === "owner") {
+        setActiveBoard(null);
+        setAddingColony(false);
+        setColonyStore((prev) => removeSavedSession(prev, target.colonyId));
+        notify(`Koloni "${target.colonyName}" dilupakan dari perangkat ini.`);
+        return;
+      }
+
+      let serverRevoked = false;
+      try {
+        await apiClient.leaveColony(target.serverUrl, target.token, target.colonyId);
+        serverRevoked = true;
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 404 || err.status === 410)) {
+          serverRevoked = true;
+        }
+      }
+
+      setActiveBoard(null);
+      setAddingColony(false);
+      setColonyStore((prev) => removeSavedSession(prev, target.colonyId));
+      notify(
+        serverRevoked
+          ? `Keluar dari koloni "${target.colonyName}".`
+          : `Server sedang tidak terjangkau. "${target.colonyName}" tetap dihapus dari perangkat ini.`,
+      );
+    },
+    [clearPendingColorSync, notify],
+  );
+
+  const handleRevoked = useCallback(() => {
+    const active = sessionRef.current;
+    if (!active) return;
+    handleRemoveColonyFromDevice(
+      active.colonyId,
+      `Sesi untuk "${active.colonyName}" telah berakhir atau dicabut.`,
+    );
+  }, [handleRemoveColonyFromDevice]);
 
   useEffect(() => {
     return () => {
-      if (colorSyncTimerRef.current !== null) {
-        window.clearTimeout(colorSyncTimerRef.current);
-      }
+      clearPendingColorSync();
     };
-  }, []);
+  }, [clearPendingColorSync]);
 
   // Perbarui warna cursor secara instan (lokal + awareness) lalu sinkronkan ke server dengan debounce.
   const handleUpdateCursorColor = useCallback(
@@ -314,16 +390,13 @@ export function App() {
       if (sanitizeHexColor(current.color) === safeColor) return;
 
       const updated: StoredSession = { ...current, color: safeColor };
-      saveStoredSession(updated);
-      setSession(updated);
+      setColonyStore((prev) => upsertSavedSession(prev, updated, prev.activeColonyId === updated.colonyId));
 
-      if (colorSyncTimerRef.current !== null) {
-        window.clearTimeout(colorSyncTimerRef.current);
-      }
+      clearPendingColorSync();
       colorSyncTimerRef.current = window.setTimeout(() => {
         colorSyncTimerRef.current = null;
         const latest = sessionRef.current;
-        if (!latest) return;
+        if (!latest || latest.colonyId !== updated.colonyId) return;
         void apiClient
           .updateMyProfile(latest.serverUrl, latest.token, latest.colonyId, {
             color: safeColor,
@@ -333,13 +406,14 @@ export function App() {
           });
       }, 260);
     },
-    [notify],
+    [clearPendingColorSync, notify],
   );
 
   const handleAuthenticated = useCallback(
     async (newSession: StoredSession, initialBoardId?: string) => {
-      saveStoredSession(newSession);
-      setSession(newSession);
+      setAddingColony(false);
+      setActiveBoard(null);
+      setColonyStore((prev) => upsertSavedSession(prev, newSession, true));
       if (initialBoardId) {
         try {
           const list = await apiClient.listBoards(newSession.serverUrl, newSession.token, newSession.colonyId);
@@ -394,7 +468,7 @@ export function App() {
             onBack={() => {
               window.location.search = "";
             }}
-            onRevoked={handleLogout}
+            onRevoked={handleRevoked}
             onNotify={notify}
           />
           <ToastStack toasts={toasts} />
@@ -403,9 +477,10 @@ export function App() {
     );
   }
 
-  const activeCursorColor = session ? session.color : draftCursorColor;
-  const activeCursorLabel = session ? session.username : draftUsername;
-  const showLocalCursorLabel = Boolean(session && activeBoard);
+  const showingJoin = !session || addingColony;
+  const activeCursorColor = !showingJoin && session ? session.color : draftCursorColor;
+  const activeCursorLabel = !showingJoin && session ? session.username : draftUsername;
+  const showLocalCursorLabel = Boolean(!showingJoin && session && activeBoard);
 
   return (
     <AppErrorBoundary>
@@ -416,16 +491,19 @@ export function App() {
           showLabel={showLocalCursorLabel}
           reduceMotion={reduceMotion}
         />
-        {!session ? (
+        {showingJoin ? (
           <JoinColonyScreen
             theme={theme}
             reduceMotion={reduceMotion}
             localServerStatus={localServerStatus}
+            savedColonies={savedColonies}
             cursorColor={draftCursorColor}
             onCursorColorChange={setDraftCursorColor}
             onUsernameChange={setDraftUsername}
             onRestartLocalServer={() => void handleRestartLocalServer()}
             onToggleTheme={toggleTheme}
+            onSelectSavedColony={handleSwitchColony}
+            onCancelAddColony={session && addingColony ? () => setAddingColony(false) : undefined}
             onAuthenticated={(s, bid) => void handleAuthenticated(s, bid)}
             onNotify={notify}
           />
@@ -440,12 +518,14 @@ export function App() {
             onUpdateCursorColor={handleUpdateCursorColor}
             onRenameBoard={(updated) => setActiveBoard(updated)}
             onBack={() => setActiveBoard(null)}
-            onRevoked={handleLogout}
+            onRevoked={handleRevoked}
             onNotify={notify}
           />
         ) : (
           <ColonyWorkspaceScreen
+            key={session.colonyId}
             session={session}
+            savedColonies={savedColonies}
             theme={theme}
             reduceMotion={reduceMotion}
             localServerStatus={localServerStatus}
@@ -463,7 +543,10 @@ export function App() {
             onToggleReduceMotion={toggleReduceMotion}
             onUpdateCursorColor={handleUpdateCursorColor}
             onOpenBoard={(b) => setActiveBoard(b)}
-            onLogout={handleLogout}
+            onSwitchColony={handleSwitchColony}
+            onAddColony={handleOpenAddColony}
+            onLeaveColony={(target) => handleLeaveColony(target)}
+            onColonyDeleted={(colonyId) => handleRemoveColonyFromDevice(colonyId)}
             onNotify={notify}
           />
         )}

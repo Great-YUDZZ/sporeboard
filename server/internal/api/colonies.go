@@ -665,6 +665,99 @@ func (a *App) handleKickMember(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleLeaveColony lets a non-owner human member voluntarily leave a colony.
+// It revokes the member's own token and their AI agent tokens, transfers board
+// creator ownership to the colony owner, and disconnects active WebSockets
+// without rotating the colony's invite code.
+func (a *App) handleLeaveColony(w http.ResponseWriter, r *http.Request) {
+	principal, err := a.authenticateRequest(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "token tidak valid")
+		return
+	}
+	colonyID := r.PathValue("id")
+	if principal.IsAgent {
+		writeError(w, http.StatusForbidden, "AI agent tidak dapat keluar dari koloni sendiri")
+		return
+	}
+	if principal.ColonyID != colonyID {
+		writeError(w, http.StatusForbidden, "akses ditolak untuk koloni ini")
+		return
+	}
+	if principal.Role == "owner" {
+		writeError(w, http.StatusBadRequest, "pemilik koloni tidak dapat keluar; gunakan hapus koloni atau lupakan dari perangkat")
+		return
+	}
+
+	now := time.Now().UnixMilli()
+	tx, err := a.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal memulai transaksi")
+		return
+	}
+	defer tx.Rollback()
+
+	var ownerUserID string
+	if err := tx.QueryRowContext(
+		r.Context(),
+		`SELECT owner_user_id FROM colonies WHERE id = ?`,
+		colonyID,
+	).Scan(&ownerUserID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "koloni tidak ditemukan")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "gagal memuat data koloni")
+		return
+	}
+
+	res, err := tx.ExecContext(
+		r.Context(),
+		`UPDATE members SET revoked_at = ? WHERE user_id = ? AND colony_id = ? AND revoked_at IS NULL`,
+		now, principal.UserID, colonyID,
+	)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal mencabut token keanggotaan")
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		writeError(w, http.StatusNotFound, "anggota tidak ditemukan atau sudah keluar")
+		return
+	}
+
+	if _, err := tx.ExecContext(
+		r.Context(),
+		`UPDATE agent_tokens SET revoked_at = ? WHERE owner_user_id = ? AND colony_id = ? AND revoked_at IS NULL`,
+		now, principal.UserID, colonyID,
+	); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal mencabut token agent milik anggota")
+		return
+	}
+
+	if _, err := tx.ExecContext(
+		r.Context(),
+		`UPDATE boards SET creator_user_id = ?, updated_at = ? WHERE colony_id = ? AND creator_user_id = ?`,
+		ownerUserID, now, colonyID, principal.UserID,
+	); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal memindahkan kepemilikan papan")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal menyimpan perubahan")
+		return
+	}
+
+	disconnected := a.Hub.DisconnectUser(principal.UserID)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"leftUserId":       principal.UserID,
+		"disconnectedWS":   disconnected,
+		"boardsReassigned": true,
+	})
+}
+
 // RecoverOwner generates a fresh owner bearer token for colonyID and revokes the old one,
 // intended for CLI disaster recovery when the colony owner loses their device.
 func RecoverOwner(ctx context.Context, conn *sql.DB, colonyID string) (ownerUserID string, newToken string, err error) {

@@ -23,11 +23,14 @@ export interface JoinColonyScreenProps {
   theme: ThemeMode;
   reduceMotion: boolean;
   localServerStatus: LocalServerStatus;
+  savedColonies?: StoredSession[];
   cursorColor?: string;
   onCursorColorChange?: (hex: string) => void;
   onUsernameChange?: (name: string) => void;
   onRestartLocalServer: () => void;
   onToggleTheme: () => void;
+  onSelectSavedColony?: (colonyId: string) => void;
+  onCancelAddColony?: () => void;
   onAuthenticated: (session: StoredSession, initialBoardId?: string) => void;
   onNotify: (text: string) => void;
 }
@@ -36,11 +39,14 @@ export function JoinColonyScreen({
   theme,
   reduceMotion,
   localServerStatus,
+  savedColonies = [],
   cursorColor,
   onCursorColorChange,
   onUsernameChange,
   onRestartLocalServer,
   onToggleTheme,
+  onSelectSavedColony,
+  onCancelAddColony,
   onAuthenticated,
   onNotify,
 }: JoinColonyScreenProps) {
@@ -228,12 +234,50 @@ export function JoinColonyScreen({
               <SporeboardLogo size={26} />
               <span className="wordmark">{APP_NAME}</span>
             </span>
-            <button type="button" className="btn-secondary" onClick={onToggleTheme}>
-              {theme === "light" ? "Mode gelap" : "Mode terang"}
-            </button>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              {onCancelAddColony && (
+                <button type="button" className="btn-secondary" onClick={onCancelAddColony}>
+                  Kembali
+                </button>
+              )}
+              <button type="button" className="btn-secondary" onClick={onToggleTheme}>
+                {theme === "light" ? "Mode gelap" : "Mode terang"}
+              </button>
+            </div>
           </div>
 
-          <div style={{ marginTop: 32 }}>
+          <div style={{ marginTop: 28 }}>
+            {savedColonies.length > 0 && onSelectSavedColony && (
+              <div className="saved-colonies-box">
+                <div className="saved-colonies-header">
+                  <span>Koloni tersimpan di perangkat ini</span>
+                  <span style={{ color: "var(--sb-text-muted)", fontWeight: 500 }}>
+                    {savedColonies.length}
+                  </span>
+                </div>
+                <div className="saved-colonies-list">
+                  {savedColonies.map((item) => (
+                    <button
+                      key={item.colonyId}
+                      type="button"
+                      className="saved-colony-row"
+                      onClick={() => onSelectSavedColony(item.colonyId)}
+                    >
+                      <div className="colony-switcher-item-main">
+                        <span className="colony-switcher-item-name">{item.colonyName}</span>
+                        <span className="colony-switcher-item-sub">
+                          {item.username} · {item.isLocalSidecar ? "Lokal" : formatServerHostLabel(item.serverUrl)}
+                        </span>
+                      </div>
+                      <span className={`colony-role-badge ${item.role === "owner" ? "owner" : ""}`}>
+                        {item.role === "owner" ? "Pemilik" : "Anggota"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <h1 className="join-heading">
               {mode === "join" ? `Masuk ke ${ROOM_TERM.toLowerCase()}` : `Buat ${ROOM_TERM.toLowerCase()} baru`}
             </h1>
