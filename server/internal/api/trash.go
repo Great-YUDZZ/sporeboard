@@ -28,11 +28,6 @@ type TrashReport struct {
 //   - Lapis item dan panah: entri Y.Doc yang ber-flag deleted dengan waktu hapus
 //     lebih tua dari cutoff dibuang permanen dari dokumen lewat Hub.MutateBoard,
 //     lalu diff-nya direplikasi ke semua peer yang tersambung.
-//
-// Auto-purge papan atas nama sistem sengaja melewati kunci creator-only pada
-// handleDeleteBoardPermanent: retensi 30 hari adalah kebijakan eksplisit produk,
-// bukan tindakan satu pengguna. Otoritas kedaluwarsa tetap di server SQLite dan
-// Y.Doc, tidak pernah di klien, sesuai aturan AGENTS.md.
 func (a *App) SweepExpiredTrash(ctx context.Context, retention time.Duration) (TrashReport, error) {
 	if a == nil || a.DB == nil {
 		return TrashReport{}, errors.New("trash: aplikasi belum siap")

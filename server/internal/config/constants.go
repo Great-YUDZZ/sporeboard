@@ -1,5 +1,5 @@
 package config
-
+ 
 // Konstanta identitas dan batas sistem terpusat untuk server Sporeboard.
 const (
 	AppName                    = "Sporeboard"
