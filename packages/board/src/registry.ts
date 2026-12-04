@@ -52,6 +52,7 @@ export function buildBaseItemMap(
   m.set("createdAt", now);
   m.set("updatedAt", now);
   m.set("deleted", false);
+  m.set("deletedAt", 0);
   m.set("votes", new Y.Map<boolean>());
   return m;
 }

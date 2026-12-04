@@ -24,6 +24,8 @@ export interface BoardItemSnapshot {
   createdAt: number;
   updatedAt: number;
   deleted: boolean;
+  // Waktu soft-delete (epoch ms); 0 saat item aktif. Dipakai countdown sampah dan sweeper server.
+  deletedAt: number;
   rawMap: Y.Map<unknown>;
 }
 
@@ -47,6 +49,8 @@ export interface BoardEdgeSnapshot {
   color?: string;
   deleted: boolean;
   deletedWithItem: string;
+  // Waktu soft-delete panah (epoch ms); 0 saat aktif.
+  deletedAt: number;
 }
 
 export interface BoardCommentSnapshot {
@@ -148,18 +152,42 @@ export class SporeBoardDoc {
   softDeleteItem(itemId: string): void {
     const item = this.items.get(itemId);
     if (!item) return;
+    const stamp = Date.now();
     this.transactLocal(() => {
       item.set("deleted", true);
-      item.set("updatedAt", Date.now());
+      item.set("deletedAt", stamp);
+      item.set("updatedAt", stamp);
       this.edges.forEach((edgeMap) => {
         const from = String(edgeMap.get("from") ?? "");
         const to = String(edgeMap.get("to") ?? "");
         const alreadyDeleted = Boolean(edgeMap.get("deleted"));
         if (!alreadyDeleted && (from === itemId || to === itemId)) {
           edgeMap.set("deleted", true);
+          edgeMap.set("deletedAt", stamp);
           edgeMap.set("deletedWithItem", itemId);
         }
       });
+    });
+  }
+
+  // Hard delete membuang item beserta panah yang menggantung darinya secara permanen dari Y.Doc.
+  // Dipakai panel sampah untuk penghapusan lebih cepat sebelum masa inap 30 hari habis.
+  hardDeleteItem(itemId: string): void {
+    if (!this.items.get(itemId)) return;
+    this.transactLocal(() => {
+      this.edges.forEach((edgeMap, edgeKey) => {
+        const from = String(edgeMap.get("from") ?? "");
+        const to = String(edgeMap.get("to") ?? "");
+        if (from === itemId || to === itemId) {
+          this.edges.delete(edgeKey);
+        }
+      });
+      this.comments.forEach((commentMap, commentKey) => {
+        if (String(commentMap.get("itemId") ?? "") === itemId) {
+          this.comments.delete(commentKey);
+        }
+      });
+      this.items.delete(itemId);
     });
   }
 
@@ -168,6 +196,7 @@ export class SporeBoardDoc {
     if (!item) return;
     this.transactLocal(() => {
       item.set("deleted", false);
+      item.set("deletedAt", 0);
       item.set("updatedAt", Date.now());
       this.edges.forEach((edgeMap) => {
         const deletedWith = String(edgeMap.get("deletedWithItem") ?? "");
@@ -180,6 +209,7 @@ export class SporeBoardDoc {
         const toActive = toItem && !Boolean(toItem.get("deleted"));
         if (fromActive && toActive) {
           edgeMap.set("deleted", false);
+          edgeMap.set("deletedAt", 0);
           edgeMap.set("deletedWithItem", "");
         }
       });
@@ -227,6 +257,7 @@ export class SporeBoardDoc {
         m.set("color", cleanColor);
       }
       m.set("deleted", false);
+      m.set("deletedAt", 0);
       m.set("deletedWithItem", "");
       this.edges.set(id, m);
     });
@@ -264,7 +295,16 @@ export class SporeBoardDoc {
     if (!edge) return;
     this.transactLocal(() => {
       edge.set("deleted", true);
+      edge.set("deletedAt", Date.now());
       edge.set("deletedWithItem", "");
+    });
+  }
+
+  // Hard delete panah secara permanen dari Y.Doc, dipakai panel sampah untuk hapus lebih cepat.
+  hardDeleteEdge(edgeId: string): void {
+    if (!this.edges.get(edgeId)) return;
+    this.transactLocal(() => {
+      this.edges.delete(edgeId);
     });
   }
 
@@ -338,7 +378,40 @@ export class SporeBoardDoc {
         createdAt: Number(rawMap.get("createdAt") ?? 0),
         updatedAt: Number(rawMap.get("updatedAt") ?? 0),
         deleted,
+        // Fallback ke updatedAt untuk item yang dihapus sebelum field deletedAt diperkenalkan.
+        deletedAt: Number(rawMap.get("deletedAt") ?? 0) || (deleted ? Number(rawMap.get("updatedAt") ?? 0) : 0),
         rawMap,
+      });
+    });
+    return out;
+  }
+
+  // Semua panah termasuk yang sedang di soft-delete, untuk panel sampah.
+  listEdges(includeDeleted = false): BoardEdgeSnapshot[] {
+    const out: BoardEdgeSnapshot[] = [];
+    this.edges.forEach((rawMap, key) => {
+      if (!(rawMap instanceof Y.Map)) return;
+      const deleted = Boolean(rawMap.get("deleted"));
+      if (!includeDeleted && deleted) return;
+      const from = String(rawMap.get("from") ?? "");
+      const to = String(rawMap.get("to") ?? "");
+      const rawColor = normalizeHexColor(
+        typeof rawMap.get("color") === "string" ? String(rawMap.get("color")) : null,
+      );
+      out.push({
+        id: String(rawMap.get("id") ?? key),
+        from,
+        to,
+        sourceHandle: normalizeHandleSide(rawMap.get("sourceHandle"), "right"),
+        targetHandle: normalizeHandleSide(rawMap.get("targetHandle"), "left"),
+        label: String(rawMap.get("label") ?? ""),
+        createdBy: String(rawMap.get("createdBy") ?? ""),
+        ...(rawColor ? { color: rawColor } : {}),
+        deleted,
+        deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
+        deletedAt:
+          Number(rawMap.get("deletedAt") ?? 0) ||
+          (deleted ? Number(rawMap.get("updatedAt") ?? 0) : 0),
       });
     });
     return out;
@@ -369,6 +442,7 @@ export class SporeBoardDoc {
         ...(rawColor ? { color: rawColor } : {}),
         deleted: false,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
+        deletedAt: 0,
       });
     });
     return out;

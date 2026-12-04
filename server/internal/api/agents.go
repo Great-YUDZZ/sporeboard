@@ -117,6 +117,10 @@ func (a *App) handleListAgents(w http.ResponseWriter, r *http.Request) {
 		}
 		list = append(list, v)
 	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal membaca data agent")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"agents": list})
 }
 
@@ -283,6 +287,10 @@ func (a *App) handleListAgentMessages(w http.ResponseWriter, r *http.Request) {
 			m.ReadAt = &v
 		}
 		msgs = append(msgs, m)
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal membaca pesan agent")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"messages": msgs})
 }

@@ -34,6 +34,9 @@ func main() {
 		case "cleanup-files":
 			runCleanupFiles(os.Args[2:])
 			return
+		case "cleanup-trash":
+			runCleanupTrash(os.Args[2:])
+			return
 		case "--version", "-version", "version":
 			printVersion()
 			return
@@ -71,6 +74,14 @@ func main() {
 
 	// Background sweeper auto-release klaim Kanban macet >= 30 menit.
 	app.Kanban.StartClaimSweeper(ctx, time.Minute, time.Duration(config.AgentTaskClaimTimeoutMins)*time.Minute)
+
+	// Background sweeper tempat sampah: hapus permanen papan, item, dan panah
+	// yang sudah melewati masa inap TRASH_RETENTION_DAYS (default 30 hari).
+	go app.StartTrashSweeper(
+		ctx,
+		time.Duration(config.TrashSweepIntervalMins)*time.Minute,
+		time.Duration(cfg.TrashRetentionDays)*24*time.Hour,
+	)
 
 	// Opsional scheduler backup harian via BACKUP_INTERVAL_HOURS (misal 24).
 	if cfg.BackupIntervalHours > 0 {
@@ -203,6 +214,32 @@ func runCleanupFiles(args []string) {
 		log.Fatalf("cleanup gagal: %v", err)
 	}
 	fmt.Printf("Cleanup selesai: referenced=%d, ditandai_yatim=%d, dihapus=%d\n", report.ReferencedHashes, report.MarkedOrphan, report.DeletedFiles)
+}
+
+func runCleanupTrash(args []string) {
+	fs := flag.NewFlagSet("cleanup-trash", flag.ExitOnError)
+	dataDir := fs.String("data-dir", config.LoadFromEnv().DataDir, "direktori data server")
+	retentionDays := fs.Int("retention-days", config.TrashRetentionDays, "masa inap hari sebelum sampah dihapus permanen")
+	_ = fs.Parse(args)
+
+	conn, err := db.Open(filepath.Join(*dataDir, "sporeboard.sqlite"))
+	if err != nil {
+		log.Fatalf("gagal membuka database: %v", err)
+	}
+	defer conn.Close()
+
+	cfg := config.ServerConfig{DataDir: *dataDir, AccessMode: config.AccessModeLocal, TrashRetentionDays: *retentionDays}
+	app, err := api.NewApp(cfg, conn)
+	if err != nil {
+		log.Fatalf("gagal inisialisasi server: %v", err)
+	}
+	defer app.Close(context.Background())
+
+	report, err := app.SweepExpiredTrash(context.Background(), time.Duration(*retentionDays)*24*time.Hour)
+	if err != nil {
+		log.Fatalf("cleanup trash gagal: %v", err)
+	}
+	fmt.Printf("Cleanup trash selesai: papan=%d, item=%d, panah=%d\n", report.PurgedBoards, report.PurgedItems, report.PurgedEdges)
 }
 
 func printVersion() {

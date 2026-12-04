@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -76,6 +78,10 @@ func (a *App) handleListBoards(w http.ResponseWriter, r *http.Request) {
 		} else {
 			active = append(active, b)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "gagal membaca papan")
+		return
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -414,41 +420,53 @@ func (a *App) handleDeleteBoardPermanent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	now := time.Now().UnixMilli()
-	tx, err := a.DB.BeginTx(r.Context(), nil)
+	deletedAt, err := a.purgeBoardPermanent(r.Context(), boardID, colonyID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "gagal memulai transaksi")
+		writeError(w, http.StatusInternalServerError, "gagal menghapus papan secara permanen")
 		return
 	}
-	defer tx.Rollback()
-
-	if _, err := tx.ExecContext(
-		r.Context(),
-		`INSERT OR REPLACE INTO board_tombstones (board_id, colony_id, deleted_at) VALUES (?, ?, ?)`,
-		boardID, colonyID, now,
-	); err != nil {
-		writeError(w, http.StatusInternalServerError, "gagal mencatat tombstone papan")
-		return
-	}
-	if _, err := tx.ExecContext(
-		r.Context(),
-		`UPDATE boards SET status = 'deleted', updated_at = ? WHERE id = ?`,
-		now, boardID,
-	); err != nil {
-		writeError(w, http.StatusInternalServerError, "gagal menandai papan terhapus")
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		writeError(w, http.StatusInternalServerError, "gagal menyimpan penghapusan permanen")
-		return
-	}
-
-	_ = a.Hub.CloseBoard(r.Context(), boardID)
-	_ = a.Store.ClearDocument(r.Context(), boardID)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"boardId":    boardID,
 		"tombstoned": true,
-		"deletedAt":  now,
+		"deletedAt":  deletedAt,
 	})
+}
+
+// purgeBoardPermanent menghancurkan papan secara permanen: menulis tombstone,
+// menandai status 'deleted', memutus semua peer, lalu menghapus log CRDT papan.
+// Setelah ini, GET/WS papan yang sama dijawab 410 Gone sehingga klien offline tidak
+// membangkitkan papan zombie dari cache IndexedDB mereka.
+//
+// Dipakai dua jalur: handleDeleteBoardPermanent (setelah cek RBAC creator-only dan
+// konfirmasi judul) serta sweeper sampah 30 hari yang berjalan atas nama sistem.
+func (a *App) purgeBoardPermanent(ctx context.Context, boardID, colonyID string) (int64, error) {
+	now := time.Now().UnixMilli()
+	tx, err := a.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("mulai transaksi: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(
+		ctx,
+		`INSERT OR REPLACE INTO board_tombstones (board_id, colony_id, deleted_at) VALUES (?, ?, ?)`,
+		boardID, colonyID, now,
+	); err != nil {
+		return 0, fmt.Errorf("catat tombstone: %w", err)
+	}
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE boards SET status = 'deleted', updated_at = ? WHERE id = ?`,
+		now, boardID,
+	); err != nil {
+		return 0, fmt.Errorf("tandai papan terhapus: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit tombstone: %w", err)
+	}
+
+	_ = a.Hub.CloseBoard(ctx, boardID)
+	_ = a.Store.ClearDocument(ctx, boardID)
+	return now, nil
 }

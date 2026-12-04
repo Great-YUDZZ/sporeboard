@@ -27,6 +27,7 @@ type ServerConfig struct {
 	AccessMode          AccessMode
 	TrustedProxy        bool
 	BackupIntervalHours int
+	TrashRetentionDays  int
 	LocalAdminSecret    string
 	AllowDynamicTunnel  bool
 }
@@ -82,6 +83,15 @@ func LoadFromEnv() ServerConfig {
 		}
 	}
 
+	// Masa inap tempat sampah default 30 hari; TRASH_RETENTION_DAYS=0 berarti kedaluwarsa seketika
+	// (berguna untuk pengujian end-to-end).
+	trashDays := TrashRetentionDays
+	if raw := strings.TrimSpace(os.Getenv("TRASH_RETENTION_DAYS")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed >= 0 {
+			trashDays = parsed
+		}
+	}
+
 	localAdminSecret := strings.TrimSpace(os.Getenv("LOCAL_ADMIN_SECRET"))
 
 	return ServerConfig{
@@ -93,6 +103,7 @@ func LoadFromEnv() ServerConfig {
 		AccessMode:          mode,
 		TrustedProxy:        trustedProxy,
 		BackupIntervalHours: backupHours,
+		TrashRetentionDays:  trashDays,
 		LocalAdminSecret:    localAdminSecret,
 		AllowDynamicTunnel:  localAdminSecret != "",
 	}

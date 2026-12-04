@@ -4,6 +4,7 @@ import {
   APP_NAME,
   ROOM_TERM,
   SOURCE_REPO_URL,
+  TRASH_RETENTION_DAYS,
   type AgentScope,
 } from "@sporeboard/shared";
 import {
@@ -37,6 +38,18 @@ import type { StoredSession } from "../lib/storage.js";
 import { BoardSkeletonGrid, EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
 
 type WorkspaceTab = "boards" | "trash" | "members" | "agents" | "settings";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Label sisa masa inap tempat sampah. Papan yang trashedAt-nya belum tersimpan
+// (mis. data lama) ditampilkan tanpa hitungan mundur.
+function trashRetentionLabel(trashedAt: number | undefined): string {
+  if (!trashedAt) return "";
+  const elapsedDays = Math.floor((Date.now() - trashedAt) / DAY_MS);
+  const left = TRASH_RETENTION_DAYS - elapsedDays;
+  if (left <= 0) return `· siap dihapus permanen otomatis`;
+  return `· tersisa ${left} hari`;
+}
 
 export interface ColonyWorkspaceScreenProps {
   session: StoredSession;
@@ -645,7 +658,8 @@ export function ColonyWorkspaceScreen({
           <section>
             <h1 style={{ margin: "0 0 8px 0", fontSize: 20, fontWeight: 700 }}>Sampah papan</h1>
             <p style={{ margin: "0 0 18px 0", fontSize: 13, color: "var(--sb-text-secondary)" }}>
-              Pembuat papan atau pemilik koloni dapat memulihkan papan. Penghapusan permanen hanya dapat dilakukan oleh pembuat papan.
+              Papan disimpan di sini selama {TRASH_RETENTION_DAYS} hari lalu dihapus permanen otomatis oleh server.
+              Pembuat papan atau pemilik koloni dapat memulihkan lebih awal, dan pembuat papan dapat menghapus permanen sekarang.
             </p>
             {trashedBoards.length === 0 ? (
               <EmptyStateBox title="Sampah kosong" description="Tidak ada papan yang dihapus sementara." />
@@ -660,6 +674,7 @@ export function ColonyWorkspaceScreen({
                         <div style={{ fontWeight: 600 }}>{board.title}</div>
                         <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
                           Dipindahkan ke sampah pada {board.trashedAt ? new Date(board.trashedAt).toLocaleString("id-ID") : "-"}
+                          {trashRetentionLabel(board.trashedAt)}
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: 8 }}>

@@ -199,3 +199,85 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(sameRef).toBe(reconciledMidDrag);
   });
 });
+
+describe("Siklus hidup tempat sampah item dan panah", () => {
+  function seedBoard() {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+    const board = new SporeBoardDoc("board-trash");
+    const n1 = registry.createItemYMap("note", { x: 0, y: 0 }, authorA);
+    const n2 = registry.createItemYMap("note", { x: 300, y: 0 }, authorA);
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+    return { board, registry, n1, n2 };
+  }
+
+  it("soft delete menyimpan deletedAt dan menyeret panah yang terhubung", () => {
+    const { board, n1, n2 } = seedBoard();
+    const edgeId = board.createEdge(n1.id, n2.id, "terkait", authorA.userId)!;
+
+    const before = Date.now();
+    board.softDeleteItem(n1.id);
+
+    const deleted = board.listItems(true).find((i) => i.id === n1.id);
+    expect(deleted?.deleted).toBe(true);
+    expect(deleted?.deletedAt).toBeGreaterThanOrEqual(before);
+
+    // Panah ikut soft-delete dan mencatat induknya supaya bisa pulih otomatis.
+    const edge = board.listEdges(true).find((e) => e.id === edgeId);
+    expect(edge?.deleted).toBe(true);
+    expect(edge?.deletedWithItem).toBe(n1.id);
+    expect(edge?.deletedAt).toBeGreaterThanOrEqual(before);
+
+    // Jalur default tetap menyaring semuanya, jadi kanvas tidak menampilkan sampah.
+    expect(board.listItems(false).some((i) => i.id === n1.id)).toBe(false);
+    expect(board.listActiveEdges().some((e) => e.id === edgeId)).toBe(false);
+  });
+
+  it("restore menghapus deletedAt dan mengaktifkan kembali panah hasil cascade", () => {
+    const { board, n1, n2 } = seedBoard();
+    const edgeId = board.createEdge(n1.id, n2.id, "terkait", authorA.userId)!;
+    board.softDeleteItem(n1.id);
+
+    board.restoreItem(n1.id);
+
+    const restored = board.listItems(true).find((i) => i.id === n1.id);
+    expect(restored?.deleted).toBe(false);
+    expect(restored?.deletedAt).toBe(0);
+    expect(board.listActiveEdges().some((e) => e.id === edgeId)).toBe(true);
+  });
+
+  it("hard delete membuang item, panah, dan komentarnya permanen dari Y.Doc", () => {
+    const { board, registry, n1, n2 } = seedBoard();
+    const edgeId = board.createEdge(n1.id, n2.id, "terkait", authorA.userId)!;
+    board.addComment(n1.id, "Catatan pada item ini", authorA);
+
+    // Panah yang tidak menyentuh item terhapus dibuat lebih dulu supaya bisa
+    // dibandingkan setelahnya.
+    const n3 = registry.createItemYMap("note", { x: 600, y: 0 }, authorA);
+    board.insertItemMap(n3.id, n3.map);
+    const survivor = board.createEdge(n2.id, n3.id, "aman", authorA.userId)!;
+
+    board.softDeleteItem(n1.id);
+    board.hardDeleteItem(n1.id);
+
+    // Bukan sekadar flag: key benar-benar hilang, sehingga peer lain yang mengirim
+    // state lama tidak bisa membangkitkannya kembali lewat merge CRDT.
+    expect(board.items.has(n1.id)).toBe(false);
+    expect(board.edges.has(edgeId)).toBe(false);
+    expect(board.listItems(true).some((i) => i.id === n1.id)).toBe(false);
+    expect(board.listEdges(true).some((e) => e.id === edgeId)).toBe(false);
+    expect(board.listComments(n1.id)).toHaveLength(0);
+    expect(board.listEdges(true).some((e) => e.id === survivor)).toBe(true);
+  });
+
+  it("hard delete panah melepas satu edge tanpa menyentuh itemnya", () => {
+    const { board, n1, n2 } = seedBoard();
+    const edgeId = board.createEdge(n1.id, n2.id, "terkait", authorA.userId)!;
+
+    board.hardDeleteEdge(edgeId);
+
+    expect(board.edges.has(edgeId)).toBe(false);
+    expect(board.listItems(true).filter((i) => i.deleted)).toHaveLength(0);
+  });
+});

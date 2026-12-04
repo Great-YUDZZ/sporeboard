@@ -49,6 +49,7 @@ export function populateBenchmarkBoard(
       itemMap.set("createdAt", now);
       itemMap.set("updatedAt", now);
       itemMap.set("deleted", false);
+      itemMap.set("deletedAt", 0);
       itemMap.set("votes", new Y.Map<boolean>());
 
       const text = new Y.Text();
@@ -70,6 +71,7 @@ export function populateBenchmarkBoard(
       edgeMap.set("label", i % 5 === 0 ? "terkait" : "");
       edgeMap.set("createdBy", "benchmark-user");
       edgeMap.set("deleted", false);
+      edgeMap.set("deletedAt", 0);
       edgeMap.set("deletedWithItem", "");
       edges.set(edgeId, edgeMap);
     }

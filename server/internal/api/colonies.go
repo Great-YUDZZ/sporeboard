@@ -40,9 +40,7 @@ func normalizeHexColor(raw string) (string, bool) {
 	if trimmed == "" {
 		return "", false
 	}
-	if strings.HasPrefix(trimmed, "#") {
-		trimmed = trimmed[1:]
-	}
+	trimmed = strings.TrimPrefix(trimmed, "#")
 	if len(trimmed) == 3 {
 		for i := 0; i < 3; i++ {
 			if !isHexDigit(trimmed[i]) {
@@ -480,6 +478,11 @@ func (a *App) handleDeleteColony(w http.ResponseWriter, r *http.Request) {
 			boardIDs = append(boardIDs, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		writeError(w, http.StatusInternalServerError, "gagal membaca daftar papan")
+		return
+	}
 	rows.Close()
 
 	memberRows, err := a.DB.QueryContext(r.Context(), `SELECT user_id FROM members WHERE colony_id = ?`, colonyID)
@@ -490,6 +493,11 @@ func (a *App) handleDeleteColony(w http.ResponseWriter, r *http.Request) {
 			if err := memberRows.Scan(&uid); err == nil {
 				memberIDs = append(memberIDs, uid)
 			}
+		}
+		if err := memberRows.Err(); err != nil {
+			memberRows.Close()
+			writeError(w, http.StatusInternalServerError, "gagal membaca daftar anggota")
+			return
 		}
 		memberRows.Close()
 	}

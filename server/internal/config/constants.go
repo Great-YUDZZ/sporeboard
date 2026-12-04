@@ -17,4 +17,6 @@ const (
 	MaxAndroidSyncBytes        = 8 * 1024 * 1024
 	AgentTaskClaimTimeoutMins  = 30
 	DocSchemaVersion           = 1
+	TrashRetentionDays         = 30
+	TrashSweepIntervalMins     = 60
 )
