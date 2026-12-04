@@ -93,6 +93,9 @@ export function BoardRoomScreen({
   const [memberNamesById, setMemberNamesById] = useState<Record<string, string>>({
     [session.userId]: session.username,
   });
+  const [memberColorsById, setMemberColorsById] = useState<Record<string, string>>({
+    [session.userId]: session.color,
+  });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cursorPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -171,14 +174,19 @@ export function BoardRoomScreen({
     void apiClient
       .getColony(session.serverUrl, session.token, session.colonyId)
       .then((col) => {
-        const next: Record<string, string> = { [session.userId]: session.username };
+        const nextNames: Record<string, string> = { [session.userId]: session.username };
+        const nextColors: Record<string, string> = { [session.userId]: session.color };
         for (const m of col.members ?? []) {
-          next[m.userId] = m.username;
+          nextNames[m.userId] = m.username;
+          if (m.color) {
+            nextColors[m.userId] = m.color;
+          }
         }
-        setMemberNamesById(next);
+        setMemberNamesById(nextNames);
+        setMemberColorsById(nextColors);
       })
       .catch(() => {});
-  }, [benchmarkMode, session.serverUrl, session.token, session.colonyId, session.userId, session.username]);
+  }, [benchmarkMode, session.serverUrl, session.token, session.colonyId, session.userId, session.username, session.color]);
 
   const author = useMemo(
     () => ({
@@ -554,6 +562,7 @@ export function BoardRoomScreen({
           reduceMotion={reduceMotion}
           editingPeersByItem={editingPeersByItem}
           memberNamesById={memberNamesById}
+          memberColorsById={memberColorsById}
           focusItemId={focusItemId}
           onFocusHandled={handleFocusHandled}
           onCursorMove={updateCursor}

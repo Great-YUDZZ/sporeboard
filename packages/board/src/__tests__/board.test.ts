@@ -124,13 +124,14 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     board.insertItemMap(n2.id, n2.map);
     board.insertItemMap(n3.id, n3.map);
 
-    const edgeId = board.createEdge(n1.id, n2.id, "arah bebas", authorA.userId, "left", "bottom");
+    const edgeId = board.createEdge(n1.id, n2.id, "arah bebas", authorA.userId, "left", "bottom", authorA.color);
     expect(edgeId).toBeTruthy();
 
     let edges = board.listActiveEdges();
     expect(edges).toHaveLength(1);
     expect(edges[0].sourceHandle).toBe("left");
     expect(edges[0].targetHandle).toBe("bottom");
+    expect(edges[0].color).toBe("#26684E");
 
     // Reconnect ke kartu ke-3 dan sisi top -> right.
     board.reconnectEdge(edgeId!, n1.id, n3.id, "top", "right");

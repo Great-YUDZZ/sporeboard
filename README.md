@@ -55,7 +55,7 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 - **Kanvas Kolaboratif Offline-First**: Berbasis React Flow, Yjs CRDT, CodeMirror 6 (`Y.Text`), dan `y-indexeddb` dengan cursor spora real-time serta undo per-pengguna (`Ctrl+Z`).
 - **Interaksi Kanvas Intuitif**:
   - Tarik kartu dari seluruh area badan atau header untuk menggeser; klik ganda untuk mengedit teks atau judul.
-  - Panah hifa 4 sisi bebas (`atas`, `kanan`, `bawah`, `kiri`) dengan preview live mengikuti kursor, tombol **Hapus** / `Delete`, serta 2 titik pegangan untuk memindahkan pangkal atau ujung panah.
+   - Hubungkan ide dengan **panah hifa** 4 sisi bebas (`atas`, `kanan`, `bawah`, `kiri`) dengan preview live mengikuti kursor, pewarnaan panah otomatis mengikuti warna kursor pemiliknya, tombol **Hapus** / `Delete`, serta 2 titik pegangan untuk memindahkan pangkal atau ujung panah.
 - **Tipe Kartu Modular (`ItemKind`)**:
   - Catatan Markdown kolaboratif, Daftar Kerja, Progres/Hambatan, Bentuk Diagram.
   - **Kanban Manusia dan AI Agent**: Drag-and-drop tugas antar kolom atau klik tombol pindah cepat; AI agent tetap memakai klaim atomik di SQLite dan maksimal memindahkan tugas sampai tahap Tinjau.
@@ -72,7 +72,7 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 3. Di layar awal:
    - Pilih **Buat koloni** untuk membuat ruang kerja baru milikmu, masukkan nama tampilan serta warna kursor, lalu klik masuk.
    - Atau pilih **Pakai kode undangan** dan tempel tautan / kode 6 karakter untuk bergabung ke koloni rekan tim.
-4. Sesi koloni tersimpan otomatis di perangkat. Kamu dapat berpindah antar beberapa koloni lewat switcher di sidebar tanpa kehilangan akses ke koloni milikmu sendiri.
+4. Sesi koloni tersimpan otomatis di perangkat. Kamu dapat berpindah antar beberapa koloni lewat switcher di sidebar, atau menghapus koloni dari daftar **Koloni tersimpan di perangkat ini** pada layar awal.
 
 ### 2. Berbagi ke Rekan Tim (LAN & Internet)
 
@@ -92,14 +92,87 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 3. Tempel konfigurasi MCP tersebut ke klien AI pilihanmu (VS Code, Antigravity IDE, atau agen MCP lainnya). Jika memakai ekstensi **Sporeboard IDE** (`.vsix`), kamu bisa langsung menyalin konfigurasi MCP lewat perintah `Sporeboard: Copy MCP Config`.
 4. AI agent dapat membaca ringkasan papan, mengklaim tugas Kanban secara atomik (maksimal memindahkan sampai tahap Tinjau), dan meninggalkan pembaruan progres di utas agent.
 
-### 5. Menjalankan Server Mandiri (Opsional VPS / Self-Host)
+### 5. Membuat Server yang Bisa Diakses Orang Lain
 
-Jika ingin menghosting koloni 24 jam di VPS atau server kantor, jalankan binary `sporeboard-server` yang sudah menyertakan Web UI tertanam:
+Ada dua jalur utama agar rekan tim bisa masuk ke server Sporeboard milikmu:
+
+#### Jalur A: Dari Aplikasi Desktop (Tanpa Terminal)
+
+1. **Satu Jaringan Wi-Fi / LAN**:
+   - Buka tab **Anggota** atau panel berbagi di workspace, lalu salin tautan undangan lokal (IP LAN terdeteksi otomatis).
+   - Pastikan firewall sistem operasi (Windows Defender Firewall / `ufw`) mengizinkan koneksi masuk ke aplikasi Sporeboard pada port yang ditampilkan.
+2. **Lewat Internet (Cloudflare Quick Tunnel)**:
+   - Klik **Bagikan ke Internet** di workspace. Aplikasi akan mengunduh `cloudflared` secara otomatis saat pertama kali dipakai dan membuat alamat HTTPS publik sementara (`*.trycloudflare.com`) tanpa perlu port-forwarding router atau IP publik.
+3. **Lewat VPN Mesh (Tailscale)**:
+   - Hubungkan perangkat host dan perangkat rekan tim ke jaringan Tailscale yang sama, lalu pilih opsi berbagi Tailscale atau bagikan alamat `http://<IP-Tailscale>:<port>`.
+
+#### Jalur B: Server Mandiri di VPS / Server Kantor (`sporeboard-server`)
+
+Jika ingin menghosting koloni 24 jam di VPS, Raspberry Pi, atau server kantor, gunakan binary `sporeboard-server` (Web UI sudah tertanam) dan atur variabel lingkungan berikut:
+
+| Variabel | Default | Keterangan |
+| :--- | :--- | :--- |
+| `LISTEN_ADDR` | `:8080` | Alamat dan port bind server (`:8080` atau `0.0.0.0:8080` agar menerima koneksi dari luar `localhost`) |
+| `PUBLIC_URL` | `http://localhost:8080` | Alamat publik utama yang dipakai untuk tautan undangan dan validasi Origin WebSocket |
+| `ACCESS_MODE` | `local` | Mode eksposur jaringan: `local` (hanya perangkat ini), `private` (LAN/VPN), atau `public` (domain internet) |
+| `DATA_DIR` | `./data` | Lokasi penyimpanan database SQLite dan lampiran file |
+| `TRUSTED_PROXY` | `false` | Set `true` jika server berjalan di balik reverse proxy (Nginx, Caddy, Cloudflare) |
+
+**Contoh 1: Akses Langsung di Jaringan Kantor / VPN (`private`)**
 
 ```bash
 chmod +x sporeboard-server-linux-amd64
-./sporeboard-server-linux-amd64 --addr :8080
+LISTEN_ADDR=:8080 \
+PUBLIC_URL=http://192.168.1.50:8080 \
+ACCESS_MODE=private \
+DATA_DIR=/var/lib/sporeboard \
+./sporeboard-server-linux-amd64
 ```
+
+Pastikan port `8080` dibuka di firewall server (mis. `sudo ufw allow 8080/tcp`).
+
+**Contoh 2: Ekspos ke Internet dengan Domain & HTTPS (`public` + Reverse Proxy)**
+
+Jalankan server pada port lokal (mis. `127.0.0.1:8080`) di belakang Caddy atau Nginx agar koneksi HTTP dan WebSocket (`wss://`) terenkripsi TLS:
+
+```bash
+LISTEN_ADDR=127.0.0.1:8080 \
+PUBLIC_URL=https://board.domainmu.com \
+ACCESS_MODE=public \
+TRUSTED_PROXY=true \
+DATA_DIR=/var/lib/sporeboard \
+./sporeboard-server-linux-amd64
+```
+
+Contoh konfigurasi **Caddy** (`/etc/caddy/Caddyfile`):
+
+```caddy
+board.domainmu.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Contoh konfigurasi **Nginx** (wajib meneruskan header `Upgrade` dan `Connection` untuk sinkronisasi realtime WebSocket):
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name board.domainmu.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 110M;
+    }
+}
+```
+
+Setelah server aktif, buka `PUBLIC_URL` di browser, buat koloni pertama, lalu bagikan kode undangan 6 karakter atau tautan undangan ke rekan tim.
 
 ---
 

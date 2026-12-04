@@ -5,8 +5,9 @@ import {
   type ConnectionLineComponentProps,
   type Node,
 } from "@xyflow/react";
-import type { HandleTargetRef, PendingConnectionState } from "../canvas/BoardContext.js";
+import { useBoardContext, type HandleTargetRef, type PendingConnectionState } from "../canvas/BoardContext.js";
 import type { SporeNodeData } from "../registry.js";
+import { sanitizeHexColor } from "../theme/cursorColor.js";
 import type { HandleSide } from "../yjs/doc.js";
 
 function sideToPosition(side: HandleSide): Position {
@@ -83,6 +84,8 @@ export function HyphaConnectionLine({
   toY,
   toPosition,
 }: ConnectionLineComponentProps) {
+  const { author } = useBoardContext();
+  const lineColor = sanitizeHexColor(author.color);
   const [edgePath] = getBezierPath({
     sourceX: fromX,
     sourceY: fromY,
@@ -98,12 +101,12 @@ export function HyphaConnectionLine({
       <path
         d={edgePath}
         fill="none"
-        stroke="var(--sb-accent-sage)"
+        stroke={lineColor}
         strokeWidth={2}
         strokeDasharray="5 4"
         strokeLinecap="round"
       />
-      <path d={buildArrowHeadPath(toX, toY, toPosition)} fill="var(--sb-accent-sage)" />
+      <path d={buildArrowHeadPath(toX, toY, toPosition)} fill={lineColor} />
     </g>
   );
 }
@@ -113,6 +116,7 @@ export interface PendingHyphaOverlayProps {
   nodes: Node<SporeNodeData>[];
   pointerFlowPos: { x: number; y: number } | null;
   hoveredTargetHandle: HandleTargetRef | null;
+  color?: string;
 }
 
 // Overlay panah hifa live di ruang koordinat flow untuk pembuatan panah baru maupun pemindahan pangkal/ujung panah.
@@ -121,7 +125,10 @@ export function PendingHyphaOverlay({
   nodes,
   pointerFlowPos,
   hoveredTargetHandle,
+  color,
 }: PendingHyphaOverlayProps) {
+  const { author } = useBoardContext();
+  const lineColor = color ?? sanitizeHexColor(author.color);
   const fixedNodeId =
     pendingConnection.kind === "create"
       ? pendingConnection.sourceId
@@ -181,12 +188,12 @@ export function PendingHyphaOverlay({
         <path
           d={edgePath}
           fill="none"
-          stroke="var(--sb-accent-sage)"
+          stroke={lineColor}
           strokeWidth={2}
           strokeDasharray="6 4"
           strokeLinecap="round"
         />
-        <path d={buildArrowHeadPath(targetAnchor.x, targetAnchor.y, targetPos)} fill="var(--sb-accent-sage)" />
+        <path d={buildArrowHeadPath(targetAnchor.x, targetAnchor.y, targetPos)} fill={lineColor} />
       </svg>
     </ViewportPortal>
   );

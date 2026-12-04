@@ -1,5 +1,6 @@
 import * as Y from "yjs";
 import { DOC_SCHEMA_VERSION, type ItemType } from "@sporeboard/shared";
+import { normalizeHexColor } from "../theme/cursorColor.js";
 
 export interface BoardAuthor {
   userId: string;
@@ -43,6 +44,7 @@ export interface BoardEdgeSnapshot {
   targetHandle: HandleSide;
   label: string;
   createdBy: string;
+  color?: string;
   deleted: boolean;
   deletedWithItem: string;
 }
@@ -191,10 +193,12 @@ export class SporeBoardDoc {
     createdBy: string,
     sourceHandle: HandleSide = "right",
     targetHandle: HandleSide = "left",
+    color?: string,
   ): string | null {
     if (!from || !to || from === to) return null;
     const cleanSource = normalizeHandleSide(sourceHandle, "right");
     const cleanTarget = normalizeHandleSide(targetHandle, "left");
+    const cleanColor = normalizeHexColor(color);
     let existingId: string | null = null;
     this.edges.forEach((edgeMap, key) => {
       if (
@@ -219,6 +223,9 @@ export class SporeBoardDoc {
       m.set("targetHandle", cleanTarget);
       m.set("label", label.trim());
       m.set("createdBy", createdBy);
+      if (cleanColor) {
+        m.set("color", cleanColor);
+      }
       m.set("deleted", false);
       m.set("deletedWithItem", "");
       this.edges.set(id, m);
@@ -348,6 +355,9 @@ export class SporeBoardDoc {
       const toItem = this.items.get(to);
       if (!fromItem || !toItem) return;
       if (Boolean(fromItem.get("deleted")) || Boolean(toItem.get("deleted"))) return;
+      const rawColor = normalizeHexColor(
+        typeof rawMap.get("color") === "string" ? String(rawMap.get("color")) : null,
+      );
       out.push({
         id: String(rawMap.get("id") ?? key),
         from,
@@ -356,6 +366,7 @@ export class SporeBoardDoc {
         targetHandle: normalizeHandleSide(rawMap.get("targetHandle"), "left"),
         label: String(rawMap.get("label") ?? ""),
         createdBy: String(rawMap.get("createdBy") ?? ""),
+        ...(rawColor ? { color: rawColor } : {}),
         deleted: false,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
       });

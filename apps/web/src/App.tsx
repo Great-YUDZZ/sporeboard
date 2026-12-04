@@ -333,11 +333,13 @@ export function App() {
   const handleLeaveColony = useCallback(
     async (target: StoredSession) => {
       clearPendingColorSync();
+      const isCurrentActive = target.colonyId === sessionRef.current?.colonyId;
       if (target.role === "owner") {
-        setActiveBoard(null);
-        setAddingColony(false);
+        if (isCurrentActive) {
+          setActiveBoard(null);
+        }
         setColonyStore((prev) => removeSavedSession(prev, target.colonyId));
-        notify(`Koloni "${target.colonyName}" dilupakan dari perangkat ini.`);
+        notify(`Koloni "${target.colonyName}" dihapus dari perangkat ini.`);
         return;
       }
 
@@ -351,8 +353,9 @@ export function App() {
         }
       }
 
-      setActiveBoard(null);
-      setAddingColony(false);
+      if (isCurrentActive) {
+        setActiveBoard(null);
+      }
       setColonyStore((prev) => removeSavedSession(prev, target.colonyId));
       notify(
         serverRevoked
@@ -503,6 +506,7 @@ export function App() {
             onRestartLocalServer={() => void handleRestartLocalServer()}
             onToggleTheme={toggleTheme}
             onSelectSavedColony={handleSwitchColony}
+            onRemoveSavedColony={(target) => handleLeaveColony(target)}
             onCancelAddColony={session && addingColony ? () => setAddingColony(false) : undefined}
             onAuthenticated={(s, bid) => void handleAuthenticated(s, bid)}
             onNotify={notify}

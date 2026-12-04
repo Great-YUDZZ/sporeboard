@@ -1076,6 +1076,9 @@ func (s *Service) createHyphaEdge(ctx context.Context, p auth.Principal, boardID
 		em.Set(txn, "to", toID)
 		em.Set(txn, "label", strings.TrimSpace(label))
 		em.Set(txn, "createdBy", p.AgentID)
+		if color := strings.TrimSpace(p.Color); color != "" {
+			em.Set(txn, "color", color)
+		}
 		em.Set(txn, "deleted", false)
 		em.Set(txn, "deletedWithItem", "")
 		return nil

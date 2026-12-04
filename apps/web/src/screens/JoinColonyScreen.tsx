@@ -31,6 +31,7 @@ export interface JoinColonyScreenProps {
   onRestartLocalServer: () => void;
   onToggleTheme: () => void;
   onSelectSavedColony?: (colonyId: string) => void;
+  onRemoveSavedColony?: (colony: StoredSession) => Promise<void> | void;
   onCancelAddColony?: () => void;
   onAuthenticated: (session: StoredSession, initialBoardId?: string) => void;
   onNotify: (text: string) => void;
@@ -47,6 +48,7 @@ export function JoinColonyScreen({
   onRestartLocalServer,
   onToggleTheme,
   onSelectSavedColony,
+  onRemoveSavedColony,
   onCancelAddColony,
   onAuthenticated,
   onNotify,
@@ -77,6 +79,8 @@ export function JoinColonyScreen({
   const [preview, setPreview] = useState<ColonyPreviewDTO | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   // Sinkronkan alamat server otomatis saat sidecar Desktop siap (selama user belum mengubah manual).
   useEffect(() => {
@@ -257,24 +261,76 @@ export function JoinColonyScreen({
                   </span>
                 </div>
                 <div className="saved-colonies-list">
-                  {savedColonies.map((item) => (
-                    <button
-                      key={item.colonyId}
-                      type="button"
-                      className="saved-colony-row"
-                      onClick={() => onSelectSavedColony(item.colonyId)}
-                    >
-                      <div className="colony-switcher-item-main">
-                        <span className="colony-switcher-item-name">{item.colonyName}</span>
-                        <span className="colony-switcher-item-sub">
-                          {item.username} · {item.isLocalSidecar ? "Lokal" : formatServerHostLabel(item.serverUrl)}
-                        </span>
+                  {savedColonies.map((item) => {
+                    const isConfirming = confirmRemoveId === item.colonyId;
+                    const isRemoving = removingId === item.colonyId;
+                    return (
+                      <div key={item.colonyId} className="saved-colony-row">
+                        <button
+                          type="button"
+                          className="saved-colony-main-btn"
+                          onClick={() => onSelectSavedColony(item.colonyId)}
+                        >
+                          <div className="colony-switcher-item-main">
+                            <span className="colony-switcher-item-name">{item.colonyName}</span>
+                            <span className="colony-switcher-item-sub">
+                              {item.username} · {item.isLocalSidecar ? "Lokal" : formatServerHostLabel(item.serverUrl)}
+                            </span>
+                          </div>
+                          <span className={`colony-role-badge ${item.role === "owner" ? "owner" : ""}`}>
+                            {item.role === "owner" ? "Pemilik" : "Anggota"}
+                          </span>
+                        </button>
+                        {onRemoveSavedColony &&
+                          (isConfirming ? (
+                            <div className="saved-colony-confirm-actions">
+                              <button
+                                type="button"
+                                className="saved-colony-confirm-btn"
+                                disabled={isRemoving}
+                                onClick={async () => {
+                                  setRemovingId(item.colonyId);
+                                  try {
+                                    await onRemoveSavedColony(item);
+                                  } finally {
+                                    setRemovingId(null);
+                                    setConfirmRemoveId(null);
+                                  }
+                                }}
+                              >
+                                {isRemoving ? "..." : item.role === "owner" ? "Hapus" : "Keluar"}
+                              </button>
+                              <button
+                                type="button"
+                                className="saved-colony-cancel-btn"
+                                disabled={isRemoving}
+                                onClick={() => setConfirmRemoveId(null)}
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="saved-colony-remove-btn"
+                              aria-label={`Hapus koloni ${item.colonyName} dari perangkat`}
+                              title={item.role === "owner" ? "Hapus dari daftar perangkat" : "Keluar & hapus dari daftar"}
+                              onClick={() => setConfirmRemoveId(item.colonyId)}
+                            >
+                              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path
+                                  d="M3.5 4.5h9M6.5 4.5V3.2c0-.4.3-.7.7-.7h1.6c.4 0 .7.3.7.7v1.3m-5 0 .5 8c0 .5.4.9.9.9h4.2c.5 0 .9-.4.9-.9l.5-8"
+                                  stroke="currentColor"
+                                  strokeWidth="1.4"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            </button>
+                          ))}
                       </div>
-                      <span className={`colony-role-badge ${item.role === "owner" ? "owner" : ""}`}>
-                        {item.role === "owner" ? "Pemilik" : "Anggota"}
-                      </span>
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

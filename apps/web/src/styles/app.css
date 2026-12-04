@@ -1400,20 +1400,85 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 11px;
+  gap: 8px;
+  padding: 4px 6px 4px 4px;
   border-radius: 9px;
   border: 1px solid var(--sb-border-hairline);
   background: var(--sb-bg-surface);
   color: var(--sb-text-primary);
-  text-align: left;
-  cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease;
 }
 
 .saved-colony-row:hover {
   border-color: var(--sb-border-strong);
   background: var(--sb-bg-inset);
+}
+
+.saved-colony-main-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 7px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.saved-colony-remove-btn {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-secondary);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.saved-colony-remove-btn:hover {
+  color: var(--sb-status-danger);
+  background: var(--sb-status-danger-bg);
+  border-color: var(--sb-status-danger);
+}
+
+.saved-colony-confirm-actions {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.saved-colony-confirm-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--sb-status-danger);
+  background: var(--sb-status-danger);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saved-colony-cancel-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 /* Konfirmasi Peringatan Keras Lupa Sesi Pemilik */

@@ -39,6 +39,7 @@ function HyphaEdgeInner({
   targetPosition,
   selected,
   markerEnd,
+  data,
 }: EdgeProps) {
   const { boardDoc, readOnly, pendingConnection, onStartEdgeReconnect } = useBoardContext();
 
@@ -66,12 +67,28 @@ function HyphaEdgeInner({
   const branchEndY = sourceY + dy * 0.46;
   const branchPath = `M ${branchStartX} ${branchStartY} Q ${branchCtrlX} ${branchCtrlY} ${branchEndX} ${branchEndY}`;
 
-  const strokeColor = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
+  const edgeData = data as { color?: unknown } | undefined;
+  const ownerColor =
+    typeof edgeData?.color === "string" && edgeData.color.trim()
+      ? edgeData.color.trim()
+      : null;
+  const strokeColor = ownerColor ?? (selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)");
   const sourceGrab = offsetEndpoint(sourceX, sourceY, sourcePosition, 16);
   const targetGrab = offsetEndpoint(targetX, targetY, targetPosition, 16);
 
   return (
     <>
+      {selected && !isReconnectingThis && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={6}
+          strokeOpacity={0.22}
+          strokeLinecap="round"
+          style={{ pointerEvents: "none" }}
+        />
+      )}
       <BaseEdge
         id={id}
         path={edgePath}
@@ -79,7 +96,7 @@ function HyphaEdgeInner({
         interactionWidth={22}
         style={{
           stroke: strokeColor,
-          strokeWidth: selected ? 2 : 1.5,
+          strokeWidth: selected ? 2.5 : 1.75,
           opacity: isReconnectingThis ? 0.2 : 1,
           transition: "stroke 120ms cubic-bezier(0.23, 1, 0.32, 1), opacity 120ms ease",
         }}

@@ -29,6 +29,7 @@ import type { ItemType, PresenceState } from "@sporeboard/shared";
 import { HyphaConnectionLine, PendingHyphaOverlay } from "../edges/HyphaConnectionLine.js";
 import { HyphaEdge } from "../edges/HyphaEdge.js";
 import type { ItemKindRegistry, SporeNodeData } from "../registry.js";
+import { normalizeHexColor } from "../theme/cursorColor.js";
 import { normalizeHandleSide, type BoardAuthor, type HandleSide, type SporeBoardDoc } from "../yjs/doc.js";
 import {
   BoardProvider,
@@ -47,6 +48,7 @@ export interface SporeCanvasProps {
   readOnly?: boolean;
   editingPeersByItem?: Record<string, PresenceState[]>;
   memberNamesById?: Record<string, string>;
+  memberColorsById?: Record<string, string>;
   focusItemId?: string | null;
   onFocusHandled?: () => void;
   onCursorMove?: (canvasPoint: { x: number; y: number } | null) => void;
@@ -78,6 +80,7 @@ function SporeCanvasInner({
   readOnly = false,
   editingPeersByItem = {},
   memberNamesById = {},
+  memberColorsById = {},
   focusItemId = null,
   onFocusHandled,
   onCursorMove,
@@ -102,6 +105,7 @@ function SporeCanvasInner({
   const [selectionMode, setSelectionMode] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(false);
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<Set<string>>(() => new Set());
+  const [awarenessColorsById, setAwarenessColorsById] = useState<Record<string, string>>({});
   const draggingIdsRef = useRef<Set<string>>(new Set());
   const lastDragPosRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const hoveredTargetRef = useRef<HandleTargetRef | null>(null);
@@ -113,6 +117,42 @@ function SporeCanvasInner({
   const [nodes, setNodes] = useState<Node<SporeNodeData>[]>(() =>
     reconcileNodesFromYjs([], boardDoc.listItems(false), 0, draggingIdsRef.current),
   );
+
+  // Pantau warna kursor peer aktif di Awareness agar warna panah kolaborator ikut berubah real-time.
+  useEffect(() => {
+    if (!awareness) {
+      setAwarenessColorsById({});
+      return;
+    }
+    const syncColors = () => {
+      const next: Record<string, string> = {};
+      awareness.getStates().forEach((raw) => {
+        if (!raw || typeof raw !== "object") return;
+        const candidate = raw as Partial<PresenceState>;
+        const uid = candidate.user?.userId;
+        const hex = normalizeHexColor(candidate.user?.color);
+        if (uid && hex) {
+          next[uid] = hex;
+        }
+      });
+      setAwarenessColorsById((prev) => {
+        const prevKeys = Object.keys(prev);
+        const nextKeys = Object.keys(next);
+        if (
+          prevKeys.length === nextKeys.length &&
+          nextKeys.every((k) => prev[k] === next[k])
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    };
+    syncColors();
+    awareness.on("change", syncColors);
+    return () => {
+      awareness.off("change", syncColors);
+    };
+  }, [awareness]);
 
   // Selaraskan state nodes React Flow setiap kali Yjs (boardDoc atau revision) berubah,
   // sambil mempertahankan `measured`, `dragging`, dan `selected` agar tidak pernah berkedip.
@@ -205,8 +245,15 @@ function SporeCanvasInner({
   const availableTypes = useMemo(() => registry.list().map((k) => k.type), [registry]);
 
   const edges: Edge[] = useMemo(() => {
+    const localColor = normalizeHexColor(author.color);
     return boardDoc.listActiveEdges().map((edge) => {
       const isSelected = selectedEdgeIds.has(edge.id);
+      const ownerColor =
+        (edge.createdBy === author.userId ? localColor : null) ??
+        awarenessColorsById[edge.createdBy] ??
+        normalizeHexColor(memberColorsById[edge.createdBy]) ??
+        normalizeHexColor(edge.color);
+      const strokeColor = ownerColor ?? (isSelected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)");
       return {
         id: edge.id,
         source: edge.from,
@@ -215,16 +262,16 @@ function SporeCanvasInner({
         targetHandle: edge.targetHandle,
         type: "hypha",
         selected: isSelected,
-        data: { label: edge.label },
+        data: { label: edge.label, color: ownerColor ?? undefined },
         markerEnd: {
           type: MarkerType.ArrowClosed,
           width: 16,
           height: 16,
-          color: isSelected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)",
+          color: strokeColor,
         },
       };
     });
-  }, [boardDoc, revision, selectedEdgeIds]);
+  }, [boardDoc, revision, selectedEdgeIds, author.userId, author.color, awarenessColorsById, memberColorsById]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<Node<SporeNodeData>>[]) => {
@@ -311,13 +358,13 @@ function SporeCanvasInner({
       if (readOnly || !connection.source || !connection.target) return;
       const srcSide = normalizeHandleSide(connection.sourceHandle, "right");
       const dstSide = normalizeHandleSide(connection.targetHandle, "left");
-      boardDoc.createEdge(connection.source, connection.target, "", author.userId, srcSide, dstSide);
+      boardDoc.createEdge(connection.source, connection.target, "", author.userId, srcSide, dstSide, author.color);
       setPendingConnection(null);
       setHoveredTargetHandle(null);
       setConnectMode(false);
       setConnectSourceId(null);
     },
-    [boardDoc, author.userId, readOnly],
+    [boardDoc, author.userId, author.color, readOnly],
   );
 
   const onReconnect = useCallback(
@@ -450,13 +497,14 @@ function SporeCanvasInner({
         author.userId,
         pendingConnection.sourceHandle,
         handleId,
+        author.color,
       );
       setPendingConnection(null);
       setHoveredTargetHandle(null);
       setConnectMode(false);
       setConnectSourceId(null);
     },
-    [readOnly, pendingConnection, boardDoc, author.userId],
+    [readOnly, pendingConnection, boardDoc, author.userId, author.color],
   );
 
   const handleNodeTapForConnect = useCallback(
@@ -470,11 +518,11 @@ function SporeCanvasInner({
         setConnectSourceId(null);
         return;
       }
-      boardDoc.createEdge(connectSourceId, itemId, "", author.userId, "right", "left");
+      boardDoc.createEdge(connectSourceId, itemId, "", author.userId, "right", "left", author.color);
       setConnectSourceId(null);
       setConnectMode(false);
     },
-    [connectMode, connectSourceId, readOnly, boardDoc, author.userId],
+    [connectMode, connectSourceId, readOnly, boardDoc, author.userId, author.color],
   );
 
   const handleAddItem = useCallback(
@@ -665,6 +713,11 @@ function SporeCanvasInner({
               nodes={nodes}
               pointerFlowPos={pointerFlowPos}
               hoveredTargetHandle={hoveredTargetHandle}
+              color={
+                pendingConnection.kind === "reconnect"
+                  ? ((edges.find((e) => e.id === pendingConnection.edgeId)?.data as { color?: string } | undefined)?.color ?? undefined)
+                  : undefined
+              }
             />
           )}
         </ReactFlow>
