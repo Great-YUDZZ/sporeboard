@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Deln0r/ygo"
@@ -30,18 +32,21 @@ func principalFromCtx(ctx context.Context) (auth.Principal, error) {
 
 // Service implements the Sporeboard MCP server at /mcp using the official MCP Go SDK.
 type Service struct {
-	db     *sql.DB
-	hub    *boardsync.Hub
-	kanban *KanbanService
-	server *mcp.Server
+	db          *sql.DB
+	hub         *boardsync.Hub
+	kanban      *KanbanService
+	server      *mcp.Server
+	cursorMu    sync.Mutex
+	lastCursors map[string]boardsync.PresenceCursor
 }
 
 // NewHandler constructs the authenticated Streamable HTTP handler for /mcp.
 func NewHandler(conn *sql.DB, hub *boardsync.Hub, kanban *KanbanService) http.Handler {
 	svc := &Service{
-		db:     conn,
-		hub:    hub,
-		kanban: kanban,
+		db:          conn,
+		hub:         hub,
+		kanban:      kanban,
+		lastCursors: make(map[string]boardsync.PresenceCursor),
 	}
 	svc.server = mcp.NewServer(&mcp.Implementation{
 		Name:    strings.ToLower(config.AppName) + "-mcp",
@@ -126,6 +131,68 @@ func (s *Service) broadcastCursor(boardID string, p auth.Principal, x, y float64
 		},
 		Cursor: &boardsync.PresenceCursor{X: x, Y: y},
 	})
+}
+
+// glideCursor menyiarkan perpindahan kursor agent secara bertahap agar tampak meluncur mulus di kanvas.
+func (s *Service) glideCursor(ctx context.Context, boardID string, p auth.Principal, targetX, targetY float64) {
+	if s.hub == nil {
+		return
+	}
+	key := boardID + ":" + p.AgentID
+
+	s.cursorMu.Lock()
+	if s.lastCursors == nil {
+		s.lastCursors = make(map[string]boardsync.PresenceCursor)
+	}
+	start, hasPrev := s.lastCursors[key]
+	if !hasPrev {
+		start = boardsync.PresenceCursor{X: targetX - 160, Y: targetY - 90}
+	}
+	s.lastCursors[key] = boardsync.PresenceCursor{X: targetX, Y: targetY}
+	s.cursorMu.Unlock()
+
+	dx := targetX - start.X
+	dy := targetY - start.Y
+	if math.Hypot(dx, dy) < 2 {
+		s.broadcastCursor(boardID, p, targetX, targetY)
+		return
+	}
+
+	const steps = 8
+	const stepDelay = 40 * time.Millisecond
+	for i := 1; i <= steps; i++ {
+		t := float64(i) / float64(steps)
+		ease := 1 - math.Pow(1-t, 3)
+		s.broadcastCursor(boardID, p, start.X+dx*ease, start.Y+dy*ease)
+		if i < steps {
+			select {
+			case <-ctx.Done():
+				s.broadcastCursor(boardID, p, targetX, targetY)
+				return
+			case <-time.After(stepDelay):
+			}
+		}
+	}
+}
+
+func (s *Service) itemAnchorPos(ctx context.Context, boardID, itemID string) (float64, float64, bool) {
+	doc, err := s.hub.ReadBoardDoc(ctx, boardID)
+	if err != nil {
+		return 0, 0, false
+	}
+	rtxn := doc.ReadTxn()
+	defer rtxn.Close()
+	itemsMap := ygo.NewMap(doc, "items")
+	m, ok := itemsMap.Get(itemID).(*ygo.Map)
+	if !ok {
+		return 0, 0, false
+	}
+	if del, _ := m.Get("deleted").(bool); del {
+		return 0, 0, false
+	}
+	x := toFloat(m.Get("x"))
+	y := toFloat(m.Get("y"))
+	return x + 80, y + 28, true
 }
 
 func (s *Service) registerTools() {
@@ -317,7 +384,7 @@ func (s *Service) registerTools() {
 		if err != nil {
 			return nil, createNoteOut{}, err
 		}
-		s.broadcastCursor(in.BoardID, p, x, y)
+		s.glideCursor(ctx, in.BoardID, p, x+80, y+28)
 		return nil, createNoteOut{ItemID: itemID, X: x, Y: y}, nil
 	})
 
@@ -360,7 +427,7 @@ func (s *Service) registerTools() {
 				return nil, updateNoteOut{}, err
 			}
 			edgeID, _ := s.createHyphaEdge(ctx, p, in.BoardID, in.ItemID, compID, "saran agent")
-			s.broadcastCursor(in.BoardID, p, x, y)
+			s.glideCursor(ctx, in.BoardID, p, x+80, y+28)
 			return nil, updateNoteOut{
 				ItemID:             in.ItemID,
 				AvoidedConflict:    true,
@@ -370,12 +437,15 @@ func (s *Service) registerTools() {
 		}
 
 		now := time.Now().UnixMilli()
+		var itemX, itemY float64
 		_, err = s.hub.MutateBoard(ctx, in.BoardID, func(d *ygo.Doc, txn *ygo.TransactionMut) error {
 			items := ygo.MapIn(txn, "items")
 			target, ok := items.Get(in.ItemID).(*ygo.Map)
 			if !ok {
 				return errors.New("item tidak ditemukan di papan")
 			}
+			itemX = toFloat(target.Get("x"))
+			itemY = toFloat(target.Get("y"))
 			if strings.TrimSpace(in.Title) != "" {
 				target.Set(txn, "title", strings.TrimSpace(in.Title))
 			}
@@ -393,6 +463,7 @@ func (s *Service) registerTools() {
 		if err != nil {
 			return nil, updateNoteOut{}, err
 		}
+		s.glideCursor(ctx, in.BoardID, p, itemX+80, itemY+28)
 		return nil, updateNoteOut{ItemID: in.ItemID, AvoidedConflict: false}, nil
 	})
 
@@ -708,7 +779,7 @@ func (s *Service) registerTools() {
 			}
 			relatedItemID = newID
 			createdCard = true
-			s.broadcastCursor(in.BoardID, p, x, y)
+			s.glideCursor(ctx, in.BoardID, p, x+80, y+28)
 		} else {
 			prefix := fmt.Sprintf("[%s]", kind)
 			if strings.TrimSpace(in.ToAgentID) != "" {
@@ -840,6 +911,56 @@ func (s *Service) registerTools() {
 			return nil, ackMsgOut{}, errors.New("pesan tidak ditemukan untuk agent ini")
 		}
 		return nil, ackMsgOut{Acknowledged: true, ReadAt: now}, nil
+	})
+
+	// 15. move_cursor (read/presence) - menggerakkan kursor AI secara halus di kanvas
+	type moveCursorIn struct {
+		BoardID string   `json:"board_id" jsonschema:"ID papan tujuan"`
+		ItemID  string   `json:"item_id,omitempty" jsonschema:"ID item tujuan opsional agar kursor meluncur ke kartu tersebut"`
+		X       *float64 `json:"x,omitempty" jsonschema:"Koordinat X tujuan jika item_id tidak diisi"`
+		Y       *float64 `json:"y,omitempty" jsonschema:"Koordinat Y tujuan jika item_id tidak diisi"`
+	}
+	type moveCursorOut struct {
+		X float64 `json:"x"`
+		Y float64 `json:"y"`
+	}
+	mcp.AddTool(s.server, &mcp.Tool{
+		Name:        "move_cursor",
+		Description: "Menggerakkan kursor AI agent secara halus ke koordinat tertentu atau ke suatu item di kanvas.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in moveCursorIn) (*mcp.CallToolResult, moveCursorOut, error) {
+		p, err := principalFromCtx(ctx)
+		if err != nil {
+			return nil, moveCursorOut{}, err
+		}
+		if err := s.assertBoardInColony(ctx, p.ColonyID, in.BoardID); err != nil {
+			return nil, moveCursorOut{}, err
+		}
+
+		var targetX, targetY float64
+		if strings.TrimSpace(in.ItemID) != "" {
+			doc, err := s.hub.ReadBoardDoc(ctx, in.BoardID)
+			if err != nil {
+				return nil, moveCursorOut{}, err
+			}
+			items := ygo.NewMap(doc, "items")
+			rtxn := doc.ReadTxn()
+			val, ok := items.Get(strings.TrimSpace(in.ItemID)).(*ygo.Map)
+			if !ok {
+				rtxn.Close()
+				return nil, moveCursorOut{}, errors.New("item tujuan tidak ditemukan di papan")
+			}
+			targetX = toFloat(val.Get("x")) + 80
+			targetY = toFloat(val.Get("y")) + 28
+			rtxn.Close()
+		} else if in.X != nil && in.Y != nil {
+			targetX = *in.X
+			targetY = *in.Y
+		} else {
+			return nil, moveCursorOut{}, errors.New("isi item_id atau pasangan koordinat x dan y")
+		}
+
+		s.glideCursor(ctx, in.BoardID, p, targetX, targetY)
+		return nil, moveCursorOut{X: targetX, Y: targetY}, nil
 	})
 }
 
