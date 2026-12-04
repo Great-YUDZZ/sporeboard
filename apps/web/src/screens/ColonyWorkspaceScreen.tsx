@@ -496,7 +496,7 @@ export function ColonyWorkspaceScreen({
         </div>
       </aside>
 
-      <main className="workspace-main">
+           <main className="workspace-main">
         {offlineErr && (
           <div style={{ marginBottom: 16 }}>
             <OfflineBanner message={offlineErr} onRetry={() => void refreshData()} />
@@ -509,6 +509,7 @@ export function ColonyWorkspaceScreen({
               <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Papan aktif</h1>
               <form onSubmit={handleCreateBoard} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input
+                  id="new-board-title"
                   type="text"
                   className="input-field"
                   style={{ width: 220 }}
@@ -532,85 +533,109 @@ export function ColonyWorkspaceScreen({
                 actionLabel="Buat papan pertama"
                 onAction={() => {
                   setNewBoardTitle("Papan Utama");
+                  document.getElementById("new-board-title")?.focus();
                 }}
               />
             ) : (
               <div className="boards-grid">
-                {activeBoards.map((board) => (
-                  <article key={board.id} className="board-card">
-                    <div>
-                      {editingBoardId === board.id ? (
+                {activeBoards.map((board) => {
+                  const isEditing = editingBoardId === board.id;
+                  const isRenaming = renamingBoardId === board.id;
+                  const buttonStyle = { whiteSpace: "nowrap", padding: "0 12px", minHeight: 36, fontSize: 13 } as const;
+
+                  return (
+                    <article
+                      key={board.id}
+                      className="board-card"
+                      style={{ display: "flex", flexDirection: "column", minWidth: 0 }}
+                    >
+                      {isEditing ? (
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
+                            if (!editingBoardTitle.trim()) return;
                             void handleSaveRenameBoard(board);
                           }}
-                          style={{ display: "flex", gap: 6, marginBottom: 8 }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") handleCancelRenameBoard();
+                          }}
+                          style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 8 }}
                         >
                           <input
                             type="text"
                             className="sb-input"
                             value={editingBoardTitle}
                             onChange={(e) => setEditingBoardTitle(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Escape") {
-                                handleCancelRenameBoard();
-                              }
-                            }}
                             maxLength={120}
                             autoFocus
-                            disabled={renamingBoardId === board.id}
+                            disabled={isRenaming}
                             aria-label="Judul baru kanvas"
-                            style={{ flex: 1, minHeight: 32, padding: "4px 8px", fontSize: 14 }}
+                            style={{ width: "100%", minWidth: 0, boxSizing: "border-box", minHeight: 36, padding: "4px 8px", fontSize: 14, borderRadius: 10 }}
                           />
+                          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={handleCancelRenameBoard}
+                              disabled={isRenaming}
+                              style={buttonStyle}
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="submit"
+                              className="btn-primary"
+                              disabled={isRenaming || !editingBoardTitle.trim()}
+                              style={buttonStyle}
+                            >
+                              {isRenaming ? "Menyimpan..." : "Simpan"}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <h2 style={{ margin: "0 0 6px 0", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>
+                          {board.title}
+                        </h2>
+                      )}
+
+                      <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+                        Diperbarui{" "}
+                        {new Date(board.updatedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+                      </div>
+
+                      {!isEditing && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: "auto", paddingTop: 16 }}>
                           <button
-                            type="submit"
+                            type="button"
                             className="btn-primary"
-                            disabled={renamingBoardId === board.id}
-                            style={{ minHeight: 32, padding: "0 10px", fontSize: 12 }}
+                            style={{ ...buttonStyle, flex: "1 1 120px" }}
+                            onClick={() => onOpenBoard(board)}
                           >
-                            {renamingBoardId === board.id ? "..." : "Simpan"}
+                            Buka kanvas
                           </button>
                           <button
                             type="button"
                             className="btn-secondary"
-                            onClick={handleCancelRenameBoard}
-                            disabled={renamingBoardId === board.id}
-                            style={{ minHeight: 32, padding: "0 10px", fontSize: 12 }}
+                            onClick={() => handleStartRenameBoard(board)}
+                            title="Ganti nama kanvas"
+                            style={buttonStyle}
                           >
-                            Batal
+                            Ubah nama
                           </button>
-                        </form>
-                      ) : (
-                        <h2 style={{ margin: "0 0 6px 0", fontSize: 15, fontWeight: 700 }}>{board.title}</h2>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => void handleTrashBoard(board)}
+                            title="Pindahkan ke Sampah"
+                            style={buttonStyle}
+                          >
+                            Sampah
+                          </button>
+                        </div>
                       )}
-                      <div style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
-                        Diperbarui {new Date(board.updatedAt).toLocaleString("id-ID")}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-                      <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={() => onOpenBoard(board)}>
-                        Buka kanvas
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() => handleStartRenameBoard(board)}
-                        title="Ganti nama kanvas"
-                      >
-                        Ubah nama
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() => void handleTrashBoard(board)}
-                        title="Pindahkan ke Sampah"
-                      >
-                        Sampah
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )}
           </section>

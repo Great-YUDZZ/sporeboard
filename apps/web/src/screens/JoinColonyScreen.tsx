@@ -373,11 +373,11 @@ export function JoinColonyScreen({
                   </label>
                   <input
                     id="invite-code-input"
-                    className="input-field mono-code"
+                    className="input-field"
                     type="text"
                     value={inviteRawInput}
                     onChange={(e) => handleSmartInviteChange(e.target.value)}
-                    placeholder="Tempel tautan undangan atau ketik kode 6 karakter (mis. K7M9QP)"
+                    placeholder="Masukan kode undangan(mis. K7M9QP)"
                     required
                   />
                   {serverUrlTouched && (
@@ -421,7 +421,7 @@ export function JoinColonyScreen({
                     setUsername(e.target.value);
                     onUsernameChange?.(e.target.value);
                   }}
-                  placeholder="Nama kamu di papan"
+                  placeholder="Nama yang akan dilihat user lain"
                   required
                 />
               </div>
