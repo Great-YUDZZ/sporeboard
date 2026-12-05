@@ -150,21 +150,36 @@ export class SporeBoardDoc {
   // Soft delete item sekaligus menandai semua panah hifa yang terhubung agar
   // tersembunyi bersama item dan dapat pulih otomatis saat item direstore.
   softDeleteItem(itemId: string): void {
-    const item = this.items.get(itemId);
-    if (!item) return;
+    this.softDeleteItems([itemId]);
+  }
+
+  // Versi batch untuk hapus multi-select: semua item dihapus dalam satu transaksi
+  // sehingga menjadi satu langkah undo. stopCapturing menjaga penghapusan tetap
+  // terpisah dari aksi lokal sebelumnya (tidak ikut tergabung window capture 400ms).
+  softDeleteItems(itemIds: string[]): void {
+    const idSet = new Set(itemIds);
+    const targets: Y.Map<unknown>[] = [];
+    for (const id of idSet) {
+      const item = this.items.get(id);
+      if (item) targets.push(item);
+    }
+    if (targets.length === 0) return;
+    this.undoManager.stopCapturing();
     const stamp = Date.now();
     this.transactLocal(() => {
-      item.set("deleted", true);
-      item.set("deletedAt", stamp);
-      item.set("updatedAt", stamp);
+      for (const item of targets) {
+        item.set("deleted", true);
+        item.set("deletedAt", stamp);
+        item.set("updatedAt", stamp);
+      }
       this.edges.forEach((edgeMap) => {
         const from = String(edgeMap.get("from") ?? "");
         const to = String(edgeMap.get("to") ?? "");
         const alreadyDeleted = Boolean(edgeMap.get("deleted"));
-        if (!alreadyDeleted && (from === itemId || to === itemId)) {
+        if (!alreadyDeleted && (idSet.has(from) || idSet.has(to))) {
           edgeMap.set("deleted", true);
           edgeMap.set("deletedAt", stamp);
-          edgeMap.set("deletedWithItem", itemId);
+          edgeMap.set("deletedWithItem", idSet.has(from) ? from : to);
         }
       });
     });
@@ -174,6 +189,7 @@ export class SporeBoardDoc {
   // Dipakai panel sampah untuk penghapusan lebih cepat sebelum masa inap 30 hari habis.
   hardDeleteItem(itemId: string): void {
     if (!this.items.get(itemId)) return;
+    this.undoManager.stopCapturing();
     this.transactLocal(() => {
       this.edges.forEach((edgeMap, edgeKey) => {
         const from = String(edgeMap.get("from") ?? "");
@@ -194,6 +210,7 @@ export class SporeBoardDoc {
   restoreItem(itemId: string): void {
     const item = this.items.get(itemId);
     if (!item) return;
+    this.undoManager.stopCapturing();
     this.transactLocal(() => {
       item.set("deleted", false);
       item.set("deletedAt", 0);
@@ -291,18 +308,32 @@ export class SporeBoardDoc {
   }
 
   softDeleteEdge(edgeId: string): void {
-    const edge = this.edges.get(edgeId);
-    if (!edge) return;
+    this.softDeleteEdges([edgeId]);
+  }
+
+  // Versi batch untuk hapus multi-select panah: satu transaksi, satu langkah undo.
+  softDeleteEdges(edgeIds: string[]): void {
+    const targets: Y.Map<unknown>[] = [];
+    for (const id of new Set(edgeIds)) {
+      const edge = this.edges.get(id);
+      if (edge) targets.push(edge);
+    }
+    if (targets.length === 0) return;
+    this.undoManager.stopCapturing();
+    const stamp = Date.now();
     this.transactLocal(() => {
-      edge.set("deleted", true);
-      edge.set("deletedAt", Date.now());
-      edge.set("deletedWithItem", "");
+      for (const edge of targets) {
+        edge.set("deleted", true);
+        edge.set("deletedAt", stamp);
+        edge.set("deletedWithItem", "");
+      }
     });
   }
 
   // Hard delete panah secara permanen dari Y.Doc, dipakai panel sampah untuk hapus lebih cepat.
   hardDeleteEdge(edgeId: string): void {
     if (!this.edges.get(edgeId)) return;
+    this.undoManager.stopCapturing();
     this.transactLocal(() => {
       this.edges.delete(edgeId);
     });

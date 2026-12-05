@@ -6,6 +6,7 @@ export interface FloatingDockProps {
   selectionMode: boolean;
   snapToGrid: boolean;
   canUndo: boolean;
+  canRedo: boolean;
   readOnly: boolean;
   onSelectDefaultMode: () => void;
   onToggleSelectionMode: () => void;
@@ -14,6 +15,7 @@ export interface FloatingDockProps {
   onAddItem: (type: ItemType) => void;
   onTriggerUpload?: () => void;
   onUndo: () => void;
+  onRedo: () => void;
 }
 
 export function FloatingDock({
@@ -22,6 +24,7 @@ export function FloatingDock({
   selectionMode,
   snapToGrid,
   canUndo,
+  canRedo,
   readOnly,
   onSelectDefaultMode,
   onToggleSelectionMode,
@@ -30,6 +33,7 @@ export function FloatingDock({
   onAddItem,
   onTriggerUpload,
   onUndo,
+  onRedo,
 }: FloatingDockProps) {
   const has = (t: ItemType) => availableTypes.includes(t);
 
@@ -200,6 +204,20 @@ export function FloatingDock({
               <path d="M5 6.5H10a3 3 0 110 6H7.5M5 6.5L7.5 4M5 6.5L7.5 9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="sb-dock-label">Undo</span>
+          </button>
+
+          <button
+            type="button"
+            className="sb-dock-btn"
+            disabled={!canRedo}
+            onClick={onRedo}
+            title="Ulangi aksi yang dibatalkan (Ctrl+Shift+Z)"
+            aria-label="Redo"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M11 6.5H6a3 3 0 100 6H8.5M11 6.5L8.5 4M11 6.5L8.5 9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sb-dock-label">Redo</span>
           </button>
         </>
       )}

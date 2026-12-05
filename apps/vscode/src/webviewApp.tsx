@@ -78,8 +78,10 @@ function WebviewBoardApp({ cfg }: { cfg: IdeBootConfig }) {
     window.addEventListener("message", onMsg);
     return () => {
       window.removeEventListener("message", onMsg);
+      // boardDoc tidak di-destroy karena instansinya memoized dan dipakai ulang saat
+      // effect berjalan lagi (StrictMode atau cfg berubah); mematikan UndoManager
+      // membuat undo mati permanen.
       sync.destroy();
-      boardDoc.destroy();
     };
   }, [cfg, boardDoc]);
 

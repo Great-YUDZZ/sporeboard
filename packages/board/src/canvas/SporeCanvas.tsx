@@ -182,7 +182,8 @@ function SporeCanvasInner({
     };
   }, [boardDoc]);
 
-  // Pintasan keyboard Ctrl+Z / Cmd+Z untuk Undo per-user & Escape untuk membatalkan mode aktif.
+  // Pintasan keyboard Ctrl+Z / Cmd+Z untuk Undo per-user, Ctrl+Shift+Z / Ctrl+Y untuk Redo,
+  // dan Escape untuk membatalkan mode aktif.
   useEffect(() => {
     if (readOnly) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -217,6 +218,12 @@ function SporeCanvasInner({
         } else {
           boardDoc.undo();
         }
+        return;
+      }
+      // Ctrl+Y / Cmd+Y sebagai alternatif redo.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        boardDoc.redo();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -276,6 +283,7 @@ function SporeCanvasInner({
   const onNodesChange = useCallback(
     (changes: NodeChange<Node<SporeNodeData>>[]) => {
       const nonRemoveChanges: NodeChange<Node<SporeNodeData>>[] = [];
+      const removedIds: string[] = [];
 
       for (const ch of changes) {
         if (ch.type === "position") {
@@ -300,13 +308,18 @@ function SporeCanvasInner({
           nonRemoveChanges.push(ch);
         } else if (ch.type === "remove") {
           if (!readOnly) {
-            boardDoc.softDeleteItem(ch.id);
+            removedIds.push(ch.id);
             setActiveEditItemId((prev) => (prev === ch.id ? null : prev));
           }
         } else {
           // Pertahankan `dimensions` dan perubahan internal lain lewat applyNodeChanges.
           nonRemoveChanges.push(ch);
         }
+      }
+
+      // Hapus massal dalam satu transaksi supaya multi-select jadi satu langkah undo.
+      if (removedIds.length > 0) {
+        boardDoc.softDeleteItems(removedIds);
       }
 
       if (nonRemoveChanges.length > 0) {
@@ -329,6 +342,7 @@ function SporeCanvasInner({
 
   const onEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
+      const removedEdgeIds: string[] = [];
       for (const ch of changes) {
         if (ch.type === "select") {
           setSelectedEdgeIds((prev) => {
@@ -340,7 +354,7 @@ function SporeCanvasInner({
             return next;
           });
         } else if (ch.type === "remove" && !readOnly) {
-          boardDoc.softDeleteEdge(ch.id);
+          removedEdgeIds.push(ch.id);
           setSelectedEdgeIds((prev) => {
             if (!prev.has(ch.id)) return prev;
             const next = new Set(prev);
@@ -348,6 +362,9 @@ function SporeCanvasInner({
             return next;
           });
         }
+      }
+      if (removedEdgeIds.length > 0) {
+        boardDoc.softDeleteEdges(removedEdgeIds);
       }
     },
     [boardDoc, readOnly],
@@ -760,6 +777,7 @@ function SporeCanvasInner({
           selectionMode={selectionMode}
           snapToGrid={snapToGrid}
           canUndo={boardDoc.canUndo()}
+          canRedo={boardDoc.canRedo()}
           readOnly={readOnly}
           onSelectDefaultMode={() => {
             setConnectMode(false);
@@ -786,6 +804,7 @@ function SporeCanvasInner({
           onAddItem={handleAddItem}
           onTriggerUpload={onTriggerUpload}
           onUndo={() => boardDoc.undo()}
+          onRedo={() => boardDoc.redo()}
         />
       </div>
     </BoardProvider>

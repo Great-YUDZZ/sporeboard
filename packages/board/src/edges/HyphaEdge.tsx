@@ -26,9 +26,9 @@ function offsetEndpoint(
   }
 }
 
-// Panah organik bergaya hifa dengan kurva bezier halus (1.5px), cabang tipis
-// organik di dekat pangkal, tombol hapus saat terpilih, serta 2 titik pegangan
-// pangkal & ujung untuk memindahkan panah ke titik sisi/item lain.
+// Panah organik bergaya hifa dengan kurva bezier halus (1.5px), tombol hapus
+// saat terpilih, serta 2 titik pegangan pangkal & ujung untuk memindahkan
+// panah ke titik sisi/item lain.
 function HyphaEdgeInner({
   id,
   sourceX,
@@ -55,17 +55,6 @@ function HyphaEdgeInner({
     targetPosition,
     curvature: 0.32,
   });
-
-  // Cabang halus sekunder menyerupai serat hifa di 30% awal jalur.
-  const dx = targetX - sourceX;
-  const dy = targetY - sourceY;
-  const branchStartX = sourceX + dx * 0.22;
-  const branchStartY = sourceY + dy * 0.22;
-  const branchCtrlX = sourceX + dx * 0.34 - dy * 0.08;
-  const branchCtrlY = sourceY + dy * 0.34 + dx * 0.08;
-  const branchEndX = sourceX + dx * 0.46;
-  const branchEndY = sourceY + dy * 0.46;
-  const branchPath = `M ${branchStartX} ${branchStartY} Q ${branchCtrlX} ${branchCtrlY} ${branchEndX} ${branchEndY}`;
 
   const edgeData = data as { color?: unknown } | undefined;
   const ownerColor =
@@ -100,15 +89,6 @@ function HyphaEdgeInner({
           opacity: isReconnectingThis ? 0.2 : 1,
           transition: "stroke 120ms cubic-bezier(0.23, 1, 0.32, 1), opacity 120ms ease",
         }}
-      />
-      <path
-        d={branchPath}
-        fill="none"
-        stroke={strokeColor}
-        strokeWidth={1}
-        strokeOpacity={isReconnectingThis ? 0.1 : selected ? 0.55 : 0.3}
-        strokeLinecap="round"
-        style={{ pointerEvents: "none" }}
       />
       {selected && !readOnly && !isReconnectingThis && (
         <EdgeLabelRenderer>

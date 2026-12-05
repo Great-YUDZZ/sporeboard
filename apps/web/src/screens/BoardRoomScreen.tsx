@@ -202,9 +202,9 @@ export function BoardRoomScreen({
     if (benchmarkMode) {
       const stats = populateBenchmarkBoard(boardDoc.doc, 300, 150);
       onNotify(`Mode benchmark: ${stats.nodeCount} catatan + ${stats.edgeCount} panah (${stats.populateMs.toFixed(1)} ms).`);
-      return () => {
-        boardDoc.destroy();
-      };
+      // boardDoc adalah instansi memoized yang hidup lintas effect (StrictMode mount ulang),
+      // jadi tidak di-destroy di sini agar UndoManager tetap melacak transaksi lokal.
+      return () => {};
     }
 
     void applyNativeInboxUpdates(board.id, boardDoc.doc);
@@ -229,9 +229,10 @@ export function BoardRoomScreen({
     });
     setProvider(syncProvider);
 
+    // boardDoc tidak di-destroy karena instansinya memoized dan dipakai ulang saat
+    // StrictMode mount ulang effect; mematikan UndoManager membuat undo mati permanen.
     return () => {
       syncProvider.destroy();
-      boardDoc.destroy();
     };
   }, [benchmarkMode, board.id, boardDoc, session.serverUrl, session.token, onBack, onRevoked, onNotify]);
 

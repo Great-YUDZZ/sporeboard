@@ -281,3 +281,155 @@ describe("Siklus hidup tempat sampah item dan panah", () => {
     expect(board.listItems(true).filter((i) => i.deleted)).toHaveLength(0);
   });
 });
+
+describe("Undo dan Redo penghapusan item per-user", () => {
+  function seedBoard() {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+    const board = new SporeBoardDoc("board-undo-delete");
+    const n1 = registry.createItemYMap("note", { x: 0, y: 0 }, authorA, { title: "Catatan 1" });
+    const n2 = registry.createItemYMap("note", { x: 300, y: 0 }, authorA, { title: "Catatan 2" });
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+    return { board, registry, n1, n2 };
+  }
+
+  it("undo memulihkan item terhapus beserta panah kaskadenya dan redo menghapus lagi", () => {
+    const { board, n1, n2 } = seedBoard();
+    const edgeId = board.createEdge(n1.id, n2.id, "terkait", authorA.userId)!;
+
+    board.softDeleteItem(n1.id);
+    expect(board.listItems(false).some((i) => i.id === n1.id)).toBe(false);
+    expect(board.listActiveEdges()).toHaveLength(0);
+
+    // Undo: item dan panah yang ikut terhapus pulih tanpa perlu restore manual.
+    board.undo();
+    expect(board.listItems(false).some((i) => i.id === n1.id)).toBe(true);
+    expect(board.listActiveEdges()).toHaveLength(1);
+    expect(board.listActiveEdges()[0].id).toBe(edgeId);
+
+    // Redo: penghapusan diulang, kaskade panahnya juga.
+    board.redo();
+    expect(board.listItems(false).some((i) => i.id === n1.id)).toBe(false);
+    expect(board.listActiveEdges()).toHaveLength(0);
+  });
+
+  it("softDeleteItems multi-item menjadi satu langkah undo", () => {
+    const { board, registry, n1, n2 } = seedBoard();
+    const n3 = registry.createItemYMap("note", { x: 600, y: 0 }, authorA, { title: "Catatan 3" });
+    board.insertItemMap(n3.id, n3.map);
+    const edgeId = board.createEdge(n1.id, n2.id, "terkait", authorA.userId)!;
+
+    board.softDeleteItems([n1.id, n2.id]);
+    expect(board.listItems(false).map((i) => i.title)).toEqual(["Catatan 3"]);
+    expect(board.listActiveEdges()).toHaveLength(0);
+    expect(board.listEdges(true).find((e) => e.id === edgeId)?.deletedWithItem).toBe(n1.id);
+
+    // Satu undo mengembalikan kedua item sekaligus beserta panahnya.
+    board.undo();
+    expect(board.listItems(false)).toHaveLength(3);
+    expect(board.listActiveEdges()).toHaveLength(1);
+
+    board.redo();
+    expect(board.listItems(false).map((i) => i.title)).toEqual(["Catatan 3"]);
+    expect(board.listActiveEdges()).toHaveLength(0);
+  });
+
+  it("softDeleteEdges multi-panah menjadi satu langkah undo", () => {
+    const { board, registry, n1, n2 } = seedBoard();
+    const n3 = registry.createItemYMap("note", { x: 600, y: 0 }, authorA, { title: "Catatan 3" });
+    board.insertItemMap(n3.id, n3.map);
+    const e1 = board.createEdge(n1.id, n2.id, "satu", authorA.userId)!;
+    const e2 = board.createEdge(n2.id, n3.id, "dua", authorA.userId)!;
+
+    board.softDeleteEdges([e1, e2]);
+    expect(board.listActiveEdges()).toHaveLength(0);
+
+    board.undo();
+    expect(board.listActiveEdges().map((e) => e.id).sort()).toEqual([e1, e2].sort());
+
+    board.redo();
+    expect(board.listActiveEdges()).toHaveLength(0);
+  });
+
+  it("penghapusan menjadi langkah undo terpisah dari aksi sebelumnya", () => {
+    const { board, n1 } = seedBoard();
+
+    // Tutup window capture dari insert awal agar geseran menjadi entri undo sendiri,
+    // lalu geser dan hapus dalam waktu singkat: tanpa pemisahan stopCapturing di
+    // softDeleteItem, hapusan akan tergabung dengan geseran dalam satu entri undo.
+    board.undoManager.stopCapturing();
+    board.moveItem(n1.id, 500, 320);
+    board.softDeleteItem(n1.id);
+    expect(board.listItems(false)).toHaveLength(1);
+
+    // Undo pertama hanya memulihkan item; posisi hasil geseran tetap dipertahankan.
+    board.undo();
+    const restored = board.listItems(true).find((i) => i.id === n1.id);
+    expect(restored?.deleted).toBe(false);
+    expect(restored?.x).toBe(500);
+    expect(restored?.y).toBe(320);
+
+    // Undo kedua baru membatalkan pergeseran.
+    board.undo();
+    const movedBack = board.listItems(true).find((i) => i.id === n1.id);
+    expect(movedBack?.x).toBe(0);
+    expect(movedBack?.y).toBe(0);
+  });
+
+  it("undo tetap melacak transaksi lokal setelah efek mount ulang (StrictMode)", () => {
+    const { board, n1, n2 } = seedBoard();
+    const edgeId = board.createEdge(n1.id, n2.id, "terkait", authorA.userId)!;
+
+    // Simulasikan React StrictMode: transaksi lokal tetap dipakai pada instansi memoized
+    // setelah sinkronisasi di-setup ulang. Undo wajib tetap berfungsi.
+    board.undoManager.stopCapturing();
+    board.softDeleteItem(n1.id);
+    expect(board.canUndo()).toBe(true);
+    board.undo();
+    expect(board.listItems(false).some((i) => i.id === n1.id)).toBe(true);
+    expect(board.listActiveEdges().some((e) => e.id === edgeId)).toBe(true);
+  });
+
+  it("undo penghapusan tidak memulihkan item yang dihapus oleh user lain", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const boardA = new SporeBoardDoc("board-undo-delete-peer");
+    const boardB = new SporeBoardDoc("board-undo-delete-peer");
+
+    // Tukar state awal (SyncStep1/2) sebelum streaming incremental update.
+    Y.applyUpdate(boardA.doc, Y.encodeStateAsUpdate(boardB.doc), "remote");
+    Y.applyUpdate(boardB.doc, Y.encodeStateAsUpdate(boardA.doc), "remote");
+
+    // Sinkronkan perubahan dua arah antar boardA dan boardB.
+    boardA.doc.on("update", (u, origin) => {
+      if (origin !== "remote") Y.applyUpdate(boardB.doc, u, "remote");
+    });
+    boardB.doc.on("update", (u, origin) => {
+      if (origin !== "remote") Y.applyUpdate(boardA.doc, u, "remote");
+    });
+
+    const noteA = registry.createItemYMap("note", { x: 40, y: 40 }, authorA, { title: "Catatan A" });
+    boardA.insertItemMap(noteA.id, noteA.map);
+    const noteB = registry.createItemYMap("note", { x: 340, y: 40 }, authorB, { title: "Catatan B" });
+    boardB.insertItemMap(noteB.id, noteB.map);
+
+    // Masing-masing user menghapus itemnya sendiri.
+    boardA.softDeleteItem(noteA.id);
+    boardB.softDeleteItem(noteB.id);
+    expect(boardA.listItems(false)).toHaveLength(0);
+    expect(boardB.listItems(false)).toHaveLength(0);
+
+    // Undo milik A hanya memulihkan penghapusan A; hapusan B tetap terhapus di kedua peer.
+    boardA.undo();
+    expect(boardA.listItems(false).map((i) => i.title)).toEqual(["Catatan A"]);
+    expect(boardB.listItems(false).map((i) => i.title)).toEqual(["Catatan A"]);
+
+    // Redo milik A menghapus-ulang Catatan A saja, Catatan B tidak tersentuh.
+    boardA.redo();
+    expect(boardA.listItems(false)).toHaveLength(0);
+    expect(boardB.listItems(false)).toHaveLength(0);
+    expect(boardB.listItems(true).find((i) => i.id === noteB.id)?.deleted).toBe(true);
+  });
+});
