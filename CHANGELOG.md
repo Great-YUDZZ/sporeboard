@@ -4,6 +4,26 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.1.0] - 2026-12-05
+
+Rilis minor setelah 1.0.0 yang menambahkan item khusus menulis kode di kanvas kolaboratif, ikon launcher Android lengkap, dan penandatanganan APK rilis di pipeline CI.
+
+### Fitur Baru & Peningkatan
+- **Item Kode Kolaboratif (`CodeNode`, `CollaborativeCodeEditor`)**:
+  - Jenis item baru di papan untuk menulis dan mengedit kode bersama secara real-time lewat editor CodeMirror yang terikat `Y.Text` dengan `yCollab` dan awareness, lengkap dengan judul dan pemilih bahasa di header kartu.
+  - Registry `CODE_LANGUAGES` mendukung 13 bahasa: Plaintext, JavaScript, TypeScript, JSX, TSX, HTML, CSS, JSON, Python, Go, Rust, SQL, dan Bash. Bahasa default adalah JavaScript, dan nilai bahasa tak dikenal dari input agent dinormalisasi ke Plaintext agar highlight tidak salah.
+  - Item kode yang dibuat AI agent tetap menampilkan badge pembuat agent seperti jenis item lain.
+- **Ikon Launcher Android (`apps/desktop/src-tauri/icons/android`)**:
+  - Ikon launcher Android ditambahkan lengkap untuk semua densitas mipmap (mdpi sampai xxxhdpi), termasuk varian foreground, background, monochrome, dan round.
+- **APK Rilis Ditandatangani di CI (`.github/workflows/release.yml`)**:
+  - APK Android kini di-zipalign dan ditandatangani memakai release keystore dari repository secrets dengan alias `sporeboard`, lalu diverifikasi dengan `apksigner verify` sebelum diunggah sebagai aset rilis.
+  - Nama aset mengikuti pola baru `Sporeboard_<versi>_android.apk` (misalnya `Sporeboard_1.1.0_android.apk`), menggantikan `app-universal-release-unsigned.apk` pada rilis sebelumnya.
+
+### Stabilitas
+- Nomor versi diselaraskan ke `1.1.0` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml` dan `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.0.0] - 2026-12-05
 
 Rilis stabil pertama Sporeboard. Seluruh fitur inti papan koloni, sinkronisasi real-time, tempat sampah, dan integrasi MCP agent dinyatakan siap produksi.
