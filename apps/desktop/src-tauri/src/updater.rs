@@ -87,13 +87,7 @@ pub fn current_app_version() -> String {
             return trimmed.trim_start_matches('v').to_string();
         }
     }
-    // Selaraskan default lokal dengan pre-release aktif saat ini.
-    let pkg = env!("CARGO_PKG_VERSION");
-    if pkg == "0.3.2" {
-        "0.3.2-beta".to_string()
-    } else {
-        pkg.to_string()
-    }
+    env!("CARGO_PKG_VERSION").to_string()
 }
 
 pub fn detect_install_kind() -> (&'static str, &'static str, bool) {

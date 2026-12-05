@@ -4,6 +4,37 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.0.0] - 2026-12-05
+
+Rilis stabil pertama Sporeboard. Seluruh fitur inti papan koloni, sinkronisasi real-time, tempat sampah, dan integrasi MCP agent dinyatakan siap produksi.
+
+### Fitur Baru & Peningkatan
+- **Tempat Sampah Dua Lapis dengan Retensi 30 Hari (`server/internal/api/trash.go`)**:
+  - Item, panah, dan papan yang dihapus disimpan di tempat sampah selama `TRASH_RETENTION_DAYS` (default 30 hari) sebelum dibuang permanen otomatis.
+  - Sapuan latar berjalan tiap `TrashSweepIntervalMins` (default 60 menit) di dalam server, ditambah subperintah CLI `sporeboard cleanup-trash --data-dir --retention-days` untuk penyapuan terjadwal di sisi self-host.
+  - Lapis papan memakai jalur purge yang sama dengan penghapusan manual (tombstone, `CloseBoard`, `ClearDocument`), sehingga klien offline menjawab `410 Gone` dan tidak membangkitkan papan zombie dari cache IndexedDB.
+  - Lapis item dan panah membuang entri Y.Doc ber-flag `deleted` yang kedaluwarsa lewat `Hub.MutateBoard`, lalu mereplikasi diff ke semua peer.
+- **Panel Pulihkan dan Hapus Permanen (`DeletedItemsPanel`)**:
+  - Daftar item dan panah yang terhapus lengkap dengan hitungan hari sisa retensi, tombol **Pulihkan**, dan hapus permanen berbasis konfirmasi.
+  - Hak akses hapus dan pulih tetap diperiksa di server Go dengan SQLite, bukan di client atau Yjs.
+- **Penghapusan Koloni Penuh (`handleDeleteColony`)**:
+  - Pemilik koloni dapat menghapus koloni beserta seluruh papan dan anggotanya dari satu titik, dengan pemeriksaan RBAC atomik di server serta penanganan galat iterasi baris yang lebih ketat.
+- **Panah Hifa Berwarna dan Undo/Redo Presisi (`HyphaEdge`, `boardDoc`)**:
+  - Warna panah tersimpan di Y.Doc (`color`), dinormalisasi lewat `normalizeHexColor`, dan otomatis mengikuti warna kursor pemiliknya.
+  - Penghapusan multi-select panah, pemulihan item, dan penghapusan panah dirakit sebagai satu transaksi dengan `undoManager.stopCapturing()`, sehingga masing-masing menjadi tepat satu langkah undo atau redo.
+- **Cursor Agent AI Meluncur di Kanvas (`glideCursor` di `server/internal/mcp/server.go`)**:
+  - Perpindahan kursor agent disiarkan bertahap dengan easing dari posisi terakhir menuju jangkar item (`itemAnchorPos`), memakai mutex `cursorMu` dan peta `lastCursors` agar gerakan tampak mulus, bukan melompat.
+- **Perbaikan Tombol dan Form Input**:
+  - Penyesuaian keadaan fokus, jarak, dan validasi pada tombol serta kolom input di layar masuk, ruang kerja, dan papan.
+
+### Dokumentasi
+- Logo resmi, badge tech stack, panduan penggunaan, dan panduan pengembangan ditambahkan ke `README.md`.
+
+### Stabilitas
+- Nomor versi diselaraskan ke `1.0.0` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml`, dan konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v0.3.2-beta] - 2026-12-03
 
 ### Fitur Baru & Peningkatan
