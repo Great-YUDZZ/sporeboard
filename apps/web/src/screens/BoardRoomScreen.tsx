@@ -5,6 +5,7 @@ import {
   applyNativeInboxUpdates,
   BoardSyncProvider,
   classifyMediaItemType,
+  codeItemKind,
   CursorArrowSvg,
   CursorColorCustomizer,
   DeletedItemsPanel,
@@ -51,6 +52,7 @@ export interface BoardRoomScreenProps {
 export function buildBoardRegistry(): ItemKindRegistry {
   const reg = new ItemKindRegistry();
   reg.register(noteItemKind);
+  reg.register(codeItemKind);
   reg.register(progressItemKind);
   reg.register(todoItemKind);
   reg.register(shapeItemKind);

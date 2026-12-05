@@ -100,6 +100,21 @@ export function FloatingDock({
             </button>
           )}
 
+          {has("code") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("code")}
+              title="Tambah item kode dengan syntax highlighting"
+              aria-label="Tambah item kode"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="sb-dock-label">Kode</span>
+            </button>
+          )}
+
           {has("progress") && (
             <button
               type="button"

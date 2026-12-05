@@ -285,8 +285,8 @@ func TestRealtimeWebSocketSyncLatencyAndAgentAwareness(t *testing.T) {
 	// Test server-side AI agent cursor injection arriving at clientB Awareness.
 	err = hub.Awareness().BroadcastAgentCursor("board-rt", boardsync.PresenceState{
 		User: boardsync.PresenceUser{
-			UserID:    "agent-yuda",
-			Name:      "Agent-Yuda",
+			UserID:    "agent-Yudzz",
+			Name:      "Agent-Yudzz",
 			Color:     "#1D4ED8",
 			IsAgent:   true,
 			OwnerName: "Yuda",
@@ -300,7 +300,7 @@ func TestRealtimeWebSocketSyncLatencyAndAgentAwareness(t *testing.T) {
 	waitUntil(t, 1*time.Second, func() bool {
 		for _, raw := range clientB.Awareness().States() {
 			var st boardsync.PresenceState
-			if json.Unmarshal(raw, &st) == nil && st.User.IsAgent && st.User.UserID == "agent-yuda" {
+			if json.Unmarshal(raw, &st) == nil && st.User.IsAgent && st.User.UserID == "agent-Yudzz" {
 				return true
 			}
 		}

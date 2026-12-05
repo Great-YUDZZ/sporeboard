@@ -955,7 +955,7 @@ export function ColonyWorkspaceScreen({
                   fontSize: 13,
                 }}
               >
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>Simpan token agent sekarang (hanya ditampilkan sekali):</div>
+                <div className="Plus Jakarta Sans" style={{ fontWeight: 700, marginBottom: 6 }}>Simpan token agent sekarang (hanya ditampilkan sekali):</div>
                 <div className="mono-code" style={{ wordBreak: "break-all", marginBottom: 10 }}>
                   {freshAgentToken}
                 </div>

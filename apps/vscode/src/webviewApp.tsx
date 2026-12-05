@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@sporeboard/board/styles.css";
 import {
   BoardSyncProvider,
+  codeItemKind,
   fileItemKind,
   imageItemKind,
   ItemKindRegistry,
@@ -35,6 +36,7 @@ function WebviewBoardApp({ cfg }: { cfg: IdeBootConfig }) {
   const registry = useMemo(() => {
     const reg = new ItemKindRegistry();
     reg.register(noteItemKind);
+    reg.register(codeItemKind);
     reg.register(progressItemKind);
     reg.register(todoItemKind);
     reg.register(shapeItemKind);

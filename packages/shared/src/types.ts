@@ -1,5 +1,6 @@
 export type ItemType =
   | "note"
+  | "code"
   | "image"
   | "video"
   | "file"

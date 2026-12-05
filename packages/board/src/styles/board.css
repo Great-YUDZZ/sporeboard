@@ -21,6 +21,18 @@
   --sb-status-agent-bg: #EFF6FF;
   --sb-status-danger: #B91C1C;
   --sb-status-danger-bg: #FEE2E2;
+  --sb-code-keyword: #7C3AED;
+  --sb-code-string: #26684E;
+  --sb-code-number: #B45309;
+  --sb-code-comment: #82827C;
+  --sb-code-function: #1D4ED8;
+  --sb-code-type: #0F766E;
+  --sb-code-operator: #575752;
+  --sb-code-identifier: #171715;
+  --sb-code-atom: #B91C1C;
+  --sb-code-link: #1D4ED8;
+  --sb-code-selection: rgba(38, 104, 78, 0.18);
+  --sb-code-active-line: rgba(38, 104, 78, 0.06);
   --sb-shadow-card: 0 1px 2px rgba(23, 23, 21, 0.05), 0 4px 12px rgba(23, 23, 21, 0.04);
   --sb-shadow-dock: 0 4px 16px rgba(23, 23, 21, 0.08);
   --sb-font-display: "Outfit", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -49,6 +61,18 @@
   --sb-status-agent-bg: #152033;
   --sb-status-danger: #F87171;
   --sb-status-danger-bg: #2B1717;
+  --sb-code-keyword: #C4B5FD;
+  --sb-code-string: #86EFAC;
+  --sb-code-number: #FCD34D;
+  --sb-code-comment: #82827C;
+  --sb-code-function: #93C5FD;
+  --sb-code-type: #5EEAD4;
+  --sb-code-operator: #A1A19B;
+  --sb-code-identifier: #EFEFED;
+  --sb-code-atom: #FCA5A5;
+  --sb-code-link: #93C5FD;
+  --sb-code-selection: rgba(82, 183, 136, 0.25);
+  --sb-code-active-line: rgba(82, 183, 136, 0.07);
   --sb-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
   --sb-shadow-dock: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
@@ -353,6 +377,106 @@ a:focus-visible {
 
 .sb-cm-host .cm-focused {
   outline: none;
+}
+
+/* Item kode dengan syntax highlighting */
+.sb-code-node .sb-node-body {
+  padding: 0;
+  overflow: hidden;
+}
+
+.sb-code-lang-select {
+  flex: none;
+  max-width: 118px;
+  padding: 4px 6px;
+  border: 1px solid var(--sb-border-hairline);
+  border-radius: 7px;
+  background: var(--sb-bg-elevated);
+  color: var(--sb-text-secondary);
+  font-family: var(--sb-font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.sb-code-lang-select:hover {
+  border-color: var(--sb-border-strong);
+  color: var(--sb-text-primary);
+}
+
+.sb-code-lang-select:focus-visible {
+  outline: 2px solid var(--sb-accent-sage);
+  outline-offset: 1px;
+}
+
+.sb-code-lang-select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sb-code-host {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 120px;
+  background: var(--sb-bg-inset);
+  overflow: hidden;
+}
+
+.sb-code-host .cm-editor {
+  height: 100%;
+  background: transparent;
+  color: var(--sb-text-primary);
+  outline: none;
+}
+
+.sb-code-host .cm-scroller {
+  font-family: var(--sb-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow: auto;
+}
+
+.sb-code-host .cm-content {
+  padding: 8px 0;
+  caret-color: var(--sb-accent-sage);
+}
+
+.sb-code-host .cm-line {
+  padding: 0 10px 0 6px;
+}
+
+.sb-code-host .cm-gutters {
+  background: var(--sb-bg-elevated);
+  color: var(--sb-text-muted);
+  border-right: 1px solid var(--sb-border-hairline);
+}
+
+.sb-code-host .cm-activeLine {
+  background: var(--sb-code-active-line);
+}
+
+.sb-code-host .cm-activeLineGutter {
+  background: var(--sb-accent-sage-soft);
+  color: var(--sb-accent-sage);
+}
+
+.sb-code-host .cm-selectionBackground,
+.sb-code-host .cm-content ::selection {
+  background: var(--sb-code-selection) !important;
+}
+
+.sb-code-host .cm-cursor {
+  border-left-color: var(--sb-accent-sage);
+}
+
+.sb-code-host .cm-placeholder {
+  color: var(--sb-text-muted);
+  font-style: italic;
+}
+
+.sb-code-host .cm-foldGutter span {
+  color: var(--sb-text-muted);
 }
 
 /* Handle koneksi React Flow */

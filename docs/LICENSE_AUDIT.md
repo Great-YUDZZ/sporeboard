@@ -12,6 +12,7 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Node / TS | `@xyflow/react` | `^12.6.0` | MIT | Kompatibel | Mesin kanvas node dan panah hifa (`packages/board`) |
 | Node / TS | `yjs`, `y-websocket`, `y-indexeddb`, `y-protocols`, `lib0` | `^13.6.24`, `^2.1.0`, `^9.0.12`, `^1.0.6`, `^0.2.104` | MIT | Kompatibel | CRDT sinkronisasi realtime, Awareness, dan offline IndexedDB |
 | Node / TS | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/lang-markdown`, `y-codemirror.next` | `^6.x`, `^0.3.5` | MIT | Kompatibel | Editor kolaboratif ringan terikat `Y.Text` di dalam kartu Note |
+| Node / TS | `@codemirror/language`, `@codemirror/lang-javascript`, `@codemirror/lang-python`, `@codemirror/lang-html`, `@codemirror/lang-css`, `@codemirror/lang-json`, `@codemirror/lang-rust`, `@codemirror/lang-sql`, `@codemirror/legacy-modes`, `@lezer/highlight` | `^6.x` | MIT | Kompatibel | Grammar dan syntax highlighting untuk item kode (JS/TS, Python, HTML, CSS, JSON, Rust, SQL, Go, Bash) |
 | Node / TS | `motion` | `^12.12.0` | MIT | Kompatibel | Transisi antarmuka dan animasi spora tumbuh |
 | Node / TS | `mammoth` | `^1.x` | BSD-2-Clause | Kompatibel | Konversi dokumen `.docx` ke HTML ter-sanitasi untuk pratinjau inline di kanvas |
 | Node / TS | `read-excel-file` | `^5.x` / `^7.x` | MIT | Kompatibel | Pembaca spreadsheet `.xlsx` multi-sheet untuk pratinjau tabel inline di kanvas |

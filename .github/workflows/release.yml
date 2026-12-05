@@ -161,10 +161,46 @@ jobs:
         with:
           name: android-build-log
           path: /tmp/android-build.log
+
+      # Android menolak APK tanpa tanda tangan ("paket tampaknya tidak valid"), jadi APK rilis
+      # ditandatangani memakai keystore dari secrets. Kunci yang sama harus dipakai di setiap
+      # rilis agar pembaruan bisa dipasang menimpa versi lama tanpa uninstall.
+      - name: Sign Android APK (release keystore)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 belum diatur. Tambahkan secrets Android di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          UNSIGNED="$(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -1)"
+          if [ -z "$UNSIGNED" ]; then
+            echo "::error::APK release-unsigned tidak ditemukan; periksa artefak android-build-log."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sporeboard-release.jks"
+          # Versi diambil dari tag (vX.Y.Z), atau dari package.json saat dijalankan manual.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(node -p "require('./package.json').version")"
+          fi
+          mkdir -p release-android
+          SIGNED="release-android/Sporeboard_${VERSION}_android.apk"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/sporeboard-release.jks" --ks-key-alias sporeboard \
+            --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+            --out "$SIGNED" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$SIGNED"
+          rm -f "$RUNNER_TEMP/sporeboard-release.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: release-android/*.apk
 
   publish-release:
     needs: [build-server, build-vscode, build-desktop, build-android]

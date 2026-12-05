@@ -134,7 +134,7 @@ func TestAgentToAgentHubPromptSanitizationAndHumanConflictAvoidance(t *testing.T
 
 	// Each user creates an AI agent token.
 	_, agARes := postJSON(t, http.MethodPost, ts.URL+"/api/colonies/"+colonyID+"/agents", tokenYuda, map[string]string{
-		"agentName": "Agent-Yuda",
+		"agentName": "Agent-Yudzz",
 		"color":     "#1D4ED8",
 		"scope":     "write",
 	})
