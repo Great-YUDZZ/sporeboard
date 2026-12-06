@@ -28,6 +28,7 @@ import type { Awareness } from "y-protocols/awareness";
 import type { ItemType, PresenceState } from "@sporeboard/shared";
 import { HyphaConnectionLine, PendingHyphaOverlay } from "../edges/HyphaConnectionLine.js";
 import { HyphaEdge } from "../edges/HyphaEdge.js";
+import { DocumentEditorModal } from "../editor/DocumentEditorModal.js";
 import type { ItemKindRegistry, SporeNodeData } from "../registry.js";
 import { normalizeHexColor } from "../theme/cursorColor.js";
 import { normalizeHandleSide, type BoardAuthor, type HandleSide, type SporeBoardDoc } from "../yjs/doc.js";
@@ -56,6 +57,13 @@ export interface SporeCanvasProps {
   onOpenComments?: (itemId: string) => void;
   onTriggerUpload?: () => void;
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
+  onUploadFileBlob?: (file: File) => Promise<{
+    sha256: string;
+    name: string;
+    mime: string;
+    sizeBytes: number;
+  }>;
+  onNotify?: (message: string) => void;
   onOpenLightbox?: (url: string, title: string) => void;
   onKanbanHumanAction?: (
     action: "create" | "move" | "mark_done" | "reopen" | "delete",
@@ -88,6 +96,8 @@ function SporeCanvasInner({
   onOpenComments,
   onTriggerUpload,
   onRequestUploadMedia,
+  onUploadFileBlob,
+  onNotify,
   onOpenLightbox,
   onKanbanHumanAction,
   resolveFileUrl,
@@ -98,6 +108,7 @@ function SporeCanvasInner({
   const [revision, setRevision] = useState(0);
   const [connectMode, setConnectMode] = useState(false);
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
+  const [editingDocItemId, setEditingDocItemId] = useState<string | null>(null);
   const [pendingConnection, setPendingConnection] = useState<PendingConnectionState | null>(null);
   const [hoveredTargetHandle, setHoveredTargetHandle] = useState<HandleTargetRef | null>(null);
   const [pointerFlowPos, setPointerFlowPos] = useState<{ x: number; y: number } | null>(null);
@@ -602,6 +613,24 @@ function SporeCanvasInner({
     [onOpenComments],
   );
 
+  const handleCreateFileCopy = useCallback(
+    (
+      position: { x: number; y: number },
+      uploaded: { sha256: string; name: string; mime: string; sizeBytes: number },
+    ) => {
+      const { id, map } = registry.createItemYMap("file", position, author, {
+        fileHash: uploaded.sha256,
+        fileName: uploaded.name,
+        fileSize: uploaded.sizeBytes,
+        fileMime: uploaded.mime,
+        uploadStatus: "ready",
+        uploadProgress: 100,
+      });
+      boardDoc.insertItemMap(id, map);
+    },
+    [registry, author, boardDoc],
+  );
+
   const contextValue = useMemo(
     () => ({
       boardDoc,
@@ -624,6 +653,10 @@ function SporeCanvasInner({
       onHandleHover: setHoveredTargetHandle,
       onStartEdgeReconnect: handleStartEdgeReconnect,
       onOpenComments: handleOpenComments,
+      onOpenDocumentEditor: setEditingDocItemId,
+      onUploadFileBlob,
+      onCreateFileCopy: handleCreateFileCopy,
+      onNotify,
       onRequestUploadMedia,
       onOpenLightbox,
       onKanbanHumanAction,
@@ -649,6 +682,9 @@ function SporeCanvasInner({
       handleHandleClick,
       handleStartEdgeReconnect,
       handleOpenComments,
+      onUploadFileBlob,
+      handleCreateFileCopy,
+      onNotify,
       onRequestUploadMedia,
       onOpenLightbox,
       onKanbanHumanAction,
@@ -806,6 +842,14 @@ function SporeCanvasInner({
           onUndo={() => boardDoc.undo()}
           onRedo={() => boardDoc.redo()}
         />
+
+        {editingDocItemId && boardDoc.items.get(editingDocItemId) && (
+          <DocumentEditorModal
+            itemId={editingDocItemId}
+            itemMap={boardDoc.items.get(editingDocItemId)!}
+            onClose={() => setEditingDocItemId(null)}
+          />
+        )}
       </div>
     </BoardProvider>
   );

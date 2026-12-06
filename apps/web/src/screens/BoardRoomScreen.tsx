@@ -371,6 +371,24 @@ export function BoardRoomScreen({
     [registry, author, boardDoc, localMode, session.serverUrl, session.token, board.id, onNotify],
   );
 
+  const uploadFileBlob = useCallback(
+    async (file: File) => {
+      if (localMode) {
+        const result = await putLocalFile(file);
+        const url = await getLocalFileUrl(result.sha256);
+        if (url) setLocalFileUrls((prev) => ({ ...prev, [result.sha256]: url }));
+        return result;
+      }
+      return uploadFileInChunks({
+        serverUrl: session.serverUrl,
+        token: session.token,
+        boardId: board.id,
+        file,
+      });
+    },
+    [localMode, session.serverUrl, session.token, board.id],
+  );
+
   const resolveFileUrl = useCallback(
     (hash: string) => {
       // Berkas lokal dilayani dari object URL, bukan endpoint /api/files.
@@ -649,6 +667,8 @@ export function BoardRoomScreen({
           onSetEditingItem={setEditingItem}
           onOpenComments={handleOpenComments}
           onTriggerUpload={handleTriggerUpload}
+          onUploadFileBlob={uploadFileBlob}
+          onNotify={onNotify}
           onOpenLightbox={handleOpenLightbox}
           onKanbanHumanAction={localMode ? undefined : handleKanbanHumanAction}
           resolveFileUrl={resolveFileUrl}

@@ -14,8 +14,13 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Node / TS | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/lang-markdown`, `y-codemirror.next` | `^6.x`, `^0.3.5` | MIT | Kompatibel | Editor kolaboratif ringan terikat `Y.Text` di dalam kartu Note |
 | Node / TS | `@codemirror/language`, `@codemirror/lang-javascript`, `@codemirror/lang-python`, `@codemirror/lang-html`, `@codemirror/lang-css`, `@codemirror/lang-json`, `@codemirror/lang-rust`, `@codemirror/lang-sql`, `@codemirror/legacy-modes`, `@lezer/highlight` | `^6.x` | MIT | Kompatibel | Grammar dan syntax highlighting untuk item kode (JS/TS, Python, HTML, CSS, JSON, Rust, SQL, Go, Bash) |
 | Node / TS | `motion` | `^12.12.0` | MIT | Kompatibel | Transisi antarmuka dan animasi spora tumbuh |
-| Node / TS | `mammoth` | `^1.x` | BSD-2-Clause | Kompatibel | Konversi dokumen `.docx` ke HTML ter-sanitasi untuk pratinjau inline di kanvas |
-| Node / TS | `read-excel-file` | `^5.x` / `^7.x` | MIT | Kompatibel | Pembaca spreadsheet `.xlsx` multi-sheet untuk pratinjau tabel inline di kanvas |
+| Node / TS | `mammoth` | `^1.13.0` | BSD-2-Clause | Kompatibel | Konversi dokumen `.docx` ke HTML ter-sanitasi untuk pratinjau dan sumber awal editor di kanvas |
+| Node / TS | `docx` | `^9.16.2` | MIT | Kompatibel | Generator berkas `.docx` biner dari struktur rich-text editor |
+| Node / TS | `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extension-underline`, `@tiptap/extension-link`, `@tiptap/extension-table`, `@tiptap/extension-table-row`, `@tiptap/extension-table-cell`, `@tiptap/extension-table-header` | `^3.35.1` | MIT | Kompatibel | Editor rich-text WYSIWYG untuk penyuntingan dokumen `.docx` |
+| Node / TS | `read-excel-file` | `^9.3.20` | MIT | Kompatibel | Pembaca spreadsheet `.xlsx` multi-sheet untuk pratinjau dan sumber awal editor di kanvas |
+| Node / TS | `write-excel-file` | `^4.1.3` | MIT | Kompatibel | Penulis spreadsheet `.xlsx` multi-sheet dari grid editor kanvas |
+| Node / TS | `marked` | `^18.4.0` | MIT | Kompatibel | Parser Markdown untuk pratinjau langsung editor `.md` |
+| Node / TS | `dompurify` | `^3.5.1` | MPL-2.0 OR Apache-2.0 | Kompatibel | Sanitasi HTML hasil konversi `.docx` dan Markdown sebelum dirender |
 | Node / TS | `vitest`, `jsdom` | `^3.2.4`, `^26.1.0` | MIT | Kompatibel | Dev dependency pengujian unit frontend |
 | Node / TS | `esbuild`, `@vscode/vsce`, `@types/vscode`, `@types/node` | `^0.25.0`, `^3.3.2`, `^1.95.0`, `^22.10.0` | MIT | Kompatibel | Bundler, tipe API, dan pengemasan `.vsix` ekstensi VS Code & Antigravity IDE |
 | Go | Standard library | Go 1.23.4 | BSD-3-Clause | Kompatibel | Fondasi server HTTP, kripto, dan CLI |

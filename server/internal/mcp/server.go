@@ -17,6 +17,7 @@ import (
 
 	"github.com/Great-YUDZZ/sporeboard/server/internal/auth"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/config"
+	"github.com/Great-YUDZZ/sporeboard/server/internal/filestore"
 	boardsync "github.com/Great-YUDZZ/sporeboard/server/internal/sync"
 )
 
@@ -35,17 +36,23 @@ type Service struct {
 	db          *sql.DB
 	hub         *boardsync.Hub
 	kanban      *KanbanService
+	fileStore   filestore.FileStore
 	server      *mcp.Server
 	cursorMu    sync.Mutex
 	lastCursors map[string]boardsync.PresenceCursor
 }
 
 // NewHandler constructs the authenticated Streamable HTTP handler for /mcp.
-func NewHandler(conn *sql.DB, hub *boardsync.Hub, kanban *KanbanService) http.Handler {
+func NewHandler(conn *sql.DB, hub *boardsync.Hub, kanban *KanbanService, stores ...filestore.FileStore) http.Handler {
+	var fs filestore.FileStore
+	if len(stores) > 0 {
+		fs = stores[0]
+	}
 	svc := &Service{
 		db:          conn,
 		hub:         hub,
 		kanban:      kanban,
+		fileStore:   fs,
 		lastCursors: make(map[string]boardsync.PresenceCursor),
 	}
 	svc.server = mcp.NewServer(&mcp.Implementation{
@@ -180,9 +187,9 @@ func (s *Service) itemAnchorPos(ctx context.Context, boardID, itemID string) (fl
 	if err != nil {
 		return 0, 0, false
 	}
+	itemsMap := ygo.NewMap(doc, "items")
 	rtxn := doc.ReadTxn()
 	defer rtxn.Close()
-	itemsMap := ygo.NewMap(doc, "items")
 	m, ok := itemsMap.Get(itemID).(*ygo.Map)
 	if !ok {
 		return 0, 0, false
@@ -196,6 +203,8 @@ func (s *Service) itemAnchorPos(ctx context.Context, boardID, itemID string) (fl
 }
 
 func (s *Service) registerTools() {
+	s.registerFileTools()
+
 	// 1. list_boards (read)
 	type listBoardsIn struct{}
 	type boardSummary struct {

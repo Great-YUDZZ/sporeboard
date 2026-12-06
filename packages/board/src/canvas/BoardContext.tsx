@@ -48,6 +48,18 @@ export interface BoardContextValue {
     pointerClientPos: { x: number; y: number },
   ) => void;
   onOpenComments: (itemId: string) => void;
+  onOpenDocumentEditor?: (itemId: string) => void;
+  onUploadFileBlob?: (file: File) => Promise<{
+    sha256: string;
+    name: string;
+    mime: string;
+    sizeBytes: number;
+  }>;
+  onCreateFileCopy?: (
+    position: { x: number; y: number },
+    uploaded: { sha256: string; name: string; mime: string; sizeBytes: number },
+  ) => void;
+  onNotify?: (message: string) => void;
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
   onOpenLightbox?: (url: string, title: string) => void;
   onKanbanHumanAction?: (

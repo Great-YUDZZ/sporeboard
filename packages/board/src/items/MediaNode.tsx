@@ -9,6 +9,7 @@ import {
   loadDocumentPreview,
   type DocumentPreviewResult,
 } from "../media/documentPreview.js";
+import { isEditableDocumentKind } from "../media/documentEditor.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { getVoterIds } from "../yjs/doc.js";
 
@@ -38,6 +39,7 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
     connectSourceId,
     onNodeTapForConnect,
     onOpenComments,
+    onOpenDocumentEditor,
     onOpenLightbox,
     resolveFileUrl,
   } = useBoardContext();
@@ -288,6 +290,21 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
         >
           {fileName}
         </span>
+        {isReady && isEditableDocumentKind(previewKind) && onOpenDocumentEditor && (
+          <button
+            type="button"
+            className="sb-icon-btn nodrag"
+            title={readOnly ? "Buka editor (hanya baca)" : "Edit dokumen"}
+            aria-label={readOnly ? "Buka editor (hanya baca)" : "Edit dokumen"}
+            style={{ fontSize: 11, padding: "2px 8px", fontWeight: 600 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDocumentEditor(id);
+            }}
+          >
+            {readOnly ? "Lihat" : "Edit"}
+          </button>
+        )}
         {isReady && (
           <a
             href={`${fileUrl}${fileUrl.includes("?") ? "&" : "?"}download=1`}

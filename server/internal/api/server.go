@@ -69,7 +69,7 @@ func NewApp(cfg config.ServerConfig, conn *sql.DB) (*App, error) {
 		AuthorizeBoard: app.authorizeBoardWS,
 	})
 	app.Kanban = mcpserver.NewKanbanService(conn, app.Hub)
-	app.mcpHandler = mcpserver.NewHandler(conn, app.Hub, app.Kanban)
+	app.mcpHandler = mcpserver.NewHandler(conn, app.Hub, app.Kanban, app.FileStore)
 	return app, nil
 }
 
