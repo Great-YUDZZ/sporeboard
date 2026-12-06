@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
+mod discovery;
+
 #[cfg(desktop)]
 mod sidecar;
 #[cfg(desktop)]
@@ -429,6 +431,16 @@ fn setup_desktop_tray(app: &mut tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[tauri::command]
+async fn discover_lan_servers(
+    timeout_ms: Option<u64>,
+) -> Result<Vec<discovery::DiscoveredLanServer>, String> {
+    let wait = timeout_ms.unwrap_or(1200);
+    tauri::async_runtime::spawn_blocking(move || discovery::discover_servers(wait))
+        .await
+        .map_err(|e| format!("Pemindaian LAN gagal: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -436,6 +448,7 @@ pub fn run() {
             enqueue_outbox_update,
             drain_inbox_updates,
             get_sync_queue_status,
+            discover_lan_servers,
             get_local_server_status,
             restart_local_server,
             get_tunnel_capabilities,
