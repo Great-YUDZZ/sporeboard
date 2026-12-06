@@ -17,6 +17,7 @@ import (
 	"github.com/Great-YUDZZ/sporeboard/server/internal/backup"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/config"
 	"github.com/Great-YUDZZ/sporeboard/server/internal/db"
+	"github.com/Great-YUDZZ/sporeboard/server/internal/discovery"
 )
 
 func main() {
@@ -86,6 +87,14 @@ func main() {
 	// Opsional scheduler backup harian via BACKUP_INTERVAL_HOURS (misal 24).
 	if cfg.BackupIntervalHours > 0 {
 		go startBackupScheduler(ctx, cfg, app)
+	}
+
+	if info, ok := discovery.BuildAnnouncement(cfg, config.AppLicense); ok {
+		if err := discovery.StartResponder(ctx, cfg.DiscoveryPort, info); err != nil {
+			log.Printf("discovery LAN UDP (port %d) tidak aktif: %v", cfg.DiscoveryPort, err)
+		} else {
+			log.Printf("discovery LAN UDP aktif pada port %d (%s)", cfg.DiscoveryPort, info.LANURL)
+		}
 	}
 
 	go func() {

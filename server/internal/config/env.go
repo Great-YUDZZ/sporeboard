@@ -30,6 +30,7 @@ type ServerConfig struct {
 	TrashRetentionDays  int
 	LocalAdminSecret    string
 	AllowDynamicTunnel  bool
+	DiscoveryPort       int
 }
 
 // LoadFromEnv reads runtime settings from environment variables with safe defaults.
@@ -94,6 +95,16 @@ func LoadFromEnv() ServerConfig {
 
 	localAdminSecret := strings.TrimSpace(os.Getenv("LOCAL_ADMIN_SECRET"))
 
+	discoveryPort := DiscoveryUDPPort
+	if mode == AccessModePublic {
+		discoveryPort = 0
+	}
+	if raw := strings.TrimSpace(os.Getenv("DISCOVERY_PORT")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed >= 0 && parsed <= 65535 {
+			discoveryPort = parsed
+		}
+	}
+
 	return ServerConfig{
 		ListenAddr:          listenAddr,
 		PublicURL:           publicURL,
@@ -106,6 +117,7 @@ func LoadFromEnv() ServerConfig {
 		TrashRetentionDays:  trashDays,
 		LocalAdminSecret:    localAdminSecret,
 		AllowDynamicTunnel:  localAdminSecret != "",
+		DiscoveryPort:       discoveryPort,
 	}
 }
 

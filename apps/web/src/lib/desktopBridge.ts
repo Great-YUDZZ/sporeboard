@@ -30,6 +30,15 @@ export interface TunnelProgressEvent {
   message: string;
 }
 
+export interface DiscoveredLanServer {
+  app: string;
+  hostname: string;
+  lanUrl: string;
+  port: number;
+  version: string;
+  sourceIp: string;
+}
+
 export interface AppVersionInfo {
   currentVersion: string;
   platform: string;
@@ -192,6 +201,13 @@ export async function downloadAndInstallAppUpdate(payload: {
 export async function openReleaseUrlDesktop(url: string): Promise<void> {
   if (!isTauriDesktop()) return;
   await invokeDesktop<void>("open_release_url", { url });
+}
+
+export async function discoverLanServers(timeoutMs = 1200): Promise<DiscoveredLanServer[]> {
+  if (!isTauriHost()) {
+    return [];
+  }
+  return invokeDesktop<DiscoveredLanServer[]>("discover_lan_servers", { timeoutMs });
 }
 
 export async function listenDesktopEvent<T>(

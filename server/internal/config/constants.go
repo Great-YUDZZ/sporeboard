@@ -19,4 +19,6 @@ const (
 	DocSchemaVersion           = 1
 	TrashRetentionDays         = 30
 	TrashSweepIntervalMins     = 60
+	DiscoveryUDPPort           = 48910
+	DiscoveryProbeToken        = "SPOREBOARD_DISCOVER_V1"
 )

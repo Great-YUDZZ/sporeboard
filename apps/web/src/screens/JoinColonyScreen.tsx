@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   APP_LICENSE,
@@ -14,8 +14,13 @@ import {
   type ThemeMode,
 } from "@sporeboard/board";
 import { apiClient, ApiError, type ColonyPreviewDTO } from "../lib/api.js";
-import type { LocalServerStatus } from "../lib/desktopBridge.js";
-import { isLocalDeviceUi } from "../lib/desktopBridge.js";
+import {
+  discoverLanServers,
+  isLocalDeviceUi,
+  isTauriHost,
+  type DiscoveredLanServer,
+  type LocalServerStatus,
+} from "../lib/desktopBridge.js";
 import { formatServerHostLabel, parseInviteInput } from "../lib/inviteParser.js";
 import { seedDefaultBoard } from "../lib/localBoards.js";
 import { createLocalColonySession, defaultServerUrl, type StoredSession } from "../lib/storage.js";
@@ -89,6 +94,34 @@ export function JoinColonyScreen({
   const [errorMsg, setErrorMsg] = useState("");
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [lanServers, setLanServers] = useState<DiscoveredLanServer[]>([]);
+  const [lanScanning, setLanScanning] = useState(false);
+  const [lanScanError, setLanScanError] = useState("");
+  const canDiscoverLan = isTauriHost();
+
+  const scanLanServers = useCallback(async () => {
+    if (!canDiscoverLan) return;
+    setLanScanning(true);
+    setLanScanError("");
+    try {
+      const found = await discoverLanServers(1200);
+      setLanServers(found);
+      if (canCreateLocal && found.length === 1 && !serverUrlTouched) {
+        setServerUrl(found[0].lanUrl);
+        setServerUrlTouched(true);
+      }
+    } catch (err) {
+      setLanScanError(err instanceof Error ? err.message : "Gagal memindai server LAN.");
+    } finally {
+      setLanScanning(false);
+    }
+  }, [canCreateLocal, canDiscoverLan, serverUrlTouched]);
+
+  useEffect(() => {
+    if (canDiscoverLan && mode === "join") {
+      void scanLanServers();
+    }
+  }, [canDiscoverLan, mode]);
 
   // Sinkronkan alamat server otomatis saat sidecar Desktop siap (selama user belum mengubah manual).
   useEffect(() => {
@@ -454,30 +487,85 @@ export function JoinColonyScreen({
 
             <form onSubmit={handleSubmit}>
               {mode === "join" ? (
-                <div className="field-group">
-                  <label className="field-label" htmlFor="invite-code-input">
-                    Tautan atau kode undangan
-                  </label>
-                  <input
-                    id="invite-code-input"
-                    className="input-field"
-                    type="text"
-                    value={inviteRawInput}
-                    onChange={(e) => handleSmartInviteChange(e.target.value)}
-                    placeholder="Masukan kode undangan(mis. K7M9QP)"
-                    required
-                  />
-                  {serverUrlTouched && (
-                    <div style={{ fontSize: 12, color: "var(--sb-text-muted)", marginTop: 2 }}>
-                      Terhubung ke: <span className="mono-code">{formatServerHostLabel(serverUrl)}</span>
+                <>
+                  {canDiscoverLan && (
+                    <div className="lan-discovery-box" aria-live="polite">
+                      <div className="saved-colonies-header">
+                        <span>Server di jaringan lokal (LAN)</span>
+                        <button
+                          type="button"
+                          className="lan-rescan-btn"
+                          disabled={lanScanning}
+                          onClick={() => void scanLanServers()}
+                        >
+                          {lanScanning ? "Memindai..." : "Pindai ulang"}
+                        </button>
+                      </div>
+                      {lanScanning && lanServers.length === 0 ? (
+                        <div className="lan-discovery-empty">Mencari server Sporeboard di Wi-Fi yang sama...</div>
+                      ) : lanScanError ? (
+                        <div className="lan-discovery-error">{lanScanError}</div>
+                      ) : lanServers.length === 0 ? (
+                        <div className="lan-discovery-empty">
+                          Belum ada server ditemukan. Pastikan server di laptop aktif pada Wi-Fi yang sama, atau tempel tautan undangan di bawah.
+                        </div>
+                      ) : (
+                        <div className="saved-colonies-list">
+                          {lanServers.map((srv) => {
+                            const selected = serverUrl.replace(/\/+$/, "") === srv.lanUrl.replace(/\/+$/, "");
+                            return (
+                              <button
+                                key={srv.lanUrl}
+                                type="button"
+                                className={`lan-discovery-row ${selected ? "is-selected" : ""}`}
+                                onClick={() => {
+                                  setServerUrl(srv.lanUrl);
+                                  setServerUrlTouched(true);
+                                  setErrorMsg("");
+                                }}
+                              >
+                                <div className="colony-switcher-item-main">
+                                  <span className="colony-switcher-item-name">{srv.hostname}</span>
+                                  <span className="colony-switcher-item-sub">
+                                    {formatServerHostLabel(srv.lanUrl)}
+                                  </span>
+                                </div>
+                                <span className={`colony-role-badge ${selected ? "owner" : ""}`}>
+                                  {selected ? "Dipilih" : "Pilih"}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
-                  {preview && (
-                    <div style={{ fontSize: 12, color: "var(--sb-accent-sage)", marginTop: 2 }}>
-                      {preview.name} ({preview.onlineCount}/{preview.maxUsers} sedang online)
-                    </div>
-                  )}
-                </div>
+
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="invite-code-input">
+                      Tautan atau kode undangan
+                    </label>
+                    <input
+                      id="invite-code-input"
+                      className="input-field"
+                      type="text"
+                      value={inviteRawInput}
+                      onChange={(e) => handleSmartInviteChange(e.target.value)}
+                      placeholder="Masukan kode undangan(mis. K7M9QP)"
+                      required
+                    />
+                    {serverUrlTouched && (
+                      <div style={{ fontSize: 12, color: "var(--sb-text-muted)", marginTop: 2 }}>
+                        Terhubung ke: <span className="mono-code">{formatServerHostLabel(serverUrl)}</span>
+                      </div>
+                    )}
+                    {preview && (
+                      <div style={{ fontSize: 12, color: "var(--sb-accent-sage)", marginTop: 2 }}>
+                        {preview.name} ({preview.onlineCount}/{preview.maxUsers} sedang online)
+                      </div>
+                    )}
+                  </div>
+                </>
               ) : (
                 <div className="field-group">
                   <label className="field-label" htmlFor="colony-name-input">
