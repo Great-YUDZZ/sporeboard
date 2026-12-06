@@ -150,11 +150,30 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build:web
-      - name: Initialize & Build Android APK
+      - name: Initialize Android Project
         working-directory: apps/desktop
         run: |
           set -o pipefail
           npx --yes @tauri-apps/cli@2 android init --ci 2>&1 | tee /tmp/android-build.log
+
+      # android init membuat proyek template dengan ikon bawaan Tauri; regenerasi semua
+      # ikon launcher dari logo resmi lalu salin ke res/ proyek yang baru dibuat.
+      - name: Generate Launcher Icons from Brand Logo
+        working-directory: apps/desktop
+        run: |
+          set -o pipefail
+          npx --yes @tauri-apps/cli@2 icon src-tauri/icons/app-icon.png 2>&1 | tee -a /tmp/android-build.log
+          RES="src-tauri/gen/android/app/src/main/res"
+          if [ -d "$RES" ]; then
+            cp -r src-tauri/icons/android/mipmap-* src-tauri/icons/android/values "$RES"/
+          else
+            echo "::warning::gen/android tidak ditemukan; ikon hanya distage di src-tauri/icons/android."
+          fi
+
+      - name: Build Android APK
+        working-directory: apps/desktop
+        run: |
+          set -o pipefail
           npx --yes @tauri-apps/cli@2 android build --apk --target aarch64 2>&1 | tee -a /tmp/android-build.log
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -15,8 +15,10 @@ import {
 } from "@sporeboard/board";
 import { apiClient, ApiError, type ColonyPreviewDTO } from "../lib/api.js";
 import type { LocalServerStatus } from "../lib/desktopBridge.js";
+import { isLocalDeviceUi } from "../lib/desktopBridge.js";
 import { formatServerHostLabel, parseInviteInput } from "../lib/inviteParser.js";
-import { defaultServerUrl, type StoredSession } from "../lib/storage.js";
+import { seedDefaultBoard } from "../lib/localBoards.js";
+import { createLocalColonySession, defaultServerUrl, type StoredSession } from "../lib/storage.js";
 import { SporeboardLogo } from "../components/SporeboardLogo.js";
 import { JoinCanvasShowcase } from "../components/JoinCanvasShowcase.js";
 
@@ -59,6 +61,12 @@ export function JoinColonyScreen({
     return q ? q.toUpperCase().slice(0, INVITE_CODE_LENGTH) : "";
   })();
 
+  // Koloni lokal di perangkat hanya ditawarkan di APK mobile (dan flag QA di browser).
+  const localDeviceMode = isLocalDeviceUi();
+  const canCreateLocal = localDeviceMode;
+  // Server lokal hanya mungkin ada di aplikasi desktop yang menjalankan sidecar.
+  const localServerAvailable = localServerStatus.supported && !canCreateLocal;
+
   const [mode, setMode] = useState<"join" | "create">(initialCode ? "join" : "join");
   const [serverUrl, setServerUrl] = useState(defaultServerUrl);
   const [serverUrlTouched, setServerUrlTouched] = useState(false);
@@ -86,13 +94,13 @@ export function JoinColonyScreen({
   useEffect(() => {
     if (
       !serverUrlTouched &&
-      localServerStatus.supported &&
+      localServerAvailable &&
       localServerStatus.status === "running" &&
       localServerStatus.localUrl
     ) {
       setServerUrl(localServerStatus.localUrl);
     }
-  }, [localServerStatus, serverUrlTouched]);
+  }, [localServerAvailable, localServerStatus, serverUrlTouched]);
 
   // Periksa pratinjau koloni dan warna terpakai saat kode 6 karakter terisi lengkap.
   useEffect(() => {
@@ -151,13 +159,13 @@ export function JoinColonyScreen({
       return;
     }
     const isUsingLocalSidecar =
-      localServerStatus.supported &&
+      localServerAvailable &&
       localServerStatus.status === "running" &&
       localServerStatus.localUrl === serverUrl;
 
     if (
       mode === "create" &&
-      localServerStatus.supported &&
+      localServerAvailable &&
       !serverUrlTouched &&
       localServerStatus.status === "starting"
     ) {
@@ -168,6 +176,18 @@ export function JoinColonyScreen({
     setSubmitting(true);
     try {
       if (mode === "create") {
+        if (canCreateLocal) {
+          // Koloni di perangkat: tidak ada permintaan jaringan sama sekali.
+          const localSession = createLocalColonySession({
+            colonyName: colonyName.trim() || `${ROOM_TERM} Baru`,
+            username: cleanName,
+            color,
+          });
+          const firstBoard = seedDefaultBoard(localSession.colonyId, localSession.userId);
+          onNotify(`${ROOM_TERM} "${localSession.colonyName}" dibuat di perangkat ini.`);
+          onAuthenticated(localSession, firstBoard.id);
+          return;
+        }
         const res = await apiClient.createColony(serverUrl, {
           name: colonyName.trim() || `${ROOM_TERM} Baru`,
           username: cleanName,
@@ -226,7 +246,7 @@ export function JoinColonyScreen({
   const usedColorSet = new Set(preview?.usedColors ?? []);
   const waitingSidecarForCreate =
     mode === "create" &&
-    localServerStatus.supported &&
+    localServerAvailable &&
     !serverUrlTouched &&
     localServerStatus.status === "starting";
 
@@ -273,9 +293,14 @@ export function JoinColonyScreen({
                         >
                           <div className="colony-switcher-item-main">
                             <span className="colony-switcher-item-name">{item.colonyName}</span>
-                            <span className="colony-switcher-item-sub">
-                              {item.username} · {item.isLocalSidecar ? "Lokal" : formatServerHostLabel(item.serverUrl)}
-                            </span>
+                          <span className="colony-switcher-item-sub">
+                            {item.username} ·{" "}
+                            {item.isLocalDevice
+                              ? "Perangkat"
+                              : item.isLocalSidecar
+                                ? "Lokal"
+                                : formatServerHostLabel(item.serverUrl)}
+                          </span>
                           </div>
                           <span className={`colony-role-badge ${item.role === "owner" ? "owner" : ""}`}>
                             {item.role === "owner" ? "Pemilik" : "Anggota"}
@@ -336,13 +361,19 @@ export function JoinColonyScreen({
             )}
 
             <h1 className="join-heading">
-              {mode === "join" ? `Masuk ke ${ROOM_TERM.toLowerCase()}` : `Buat ${ROOM_TERM.toLowerCase()} baru`}
+              {mode === "join"
+                ? `Masuk ke ${ROOM_TERM.toLowerCase()}`
+                : canCreateLocal
+                  ? `Buat ${ROOM_TERM.toLowerCase()} di perangkat`
+                  : `Buat ${ROOM_TERM.toLowerCase()} baru`}
             </h1>
             <p className="join-subtitle">
-              Ruang papan bersama yang langsung berjalan otomatis di perangkatmu, mendukung kerja offline serta kolaborasi bersama AI agent.
+              {canCreateLocal && mode === "create"
+                ? "Koloni ini disimpan hanya di perangkat ini. Tidak perlu server dan tidak bisa dibagikan ke pengguna lain."
+                : "Ruang papan bersama yang langsung berjalan otomatis di perangkatmu, mendukung kerja offline serta kolaborasi bersama AI agent."}
             </p>
 
-            {localServerStatus.supported && (
+            {localServerAvailable && (
               <div className="server-pill" aria-live="polite">
                 <div className="server-pill-left">
                   <span
@@ -408,7 +439,7 @@ export function JoinColonyScreen({
                   setMode("create");
                   setErrorMsg("");
                   if (
-                    localServerStatus.supported &&
+                    localServerAvailable &&
                     localServerStatus.status === "running" &&
                     localServerStatus.localUrl &&
                     !serverUrlTouched
@@ -417,7 +448,7 @@ export function JoinColonyScreen({
                   }
                 }}
               >
-                Buat {ROOM_TERM.toLowerCase()}
+                {canCreateLocal ? "Buat di perangkat" : `Buat ${ROOM_TERM.toLowerCase()}`}
               </button>
             </div>
 
@@ -493,58 +524,61 @@ export function JoinColonyScreen({
                 />
               </div>
 
-              <div style={{ marginBottom: 14 }}>
-                <button
-                  type="button"
-                  className="btn-link-subtle"
-                  aria-expanded={showAdvanced}
-                  onClick={() => setShowAdvanced((v) => !v)}
-                >
-                  {showAdvanced ? "Sembunyikan pengaturan server" : "Pengaturan server (Lanjutan)"}
-                </button>
-                <AnimatePresence initial={false}>
-                  {showAdvanced && (
-                    <motion.div
-                      initial={reduceMotion ? false : { opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
-                      transition={{ duration: 0.16 }}
-                      style={{ overflow: "hidden" }}
-                    >
-                      <div className="field-group" style={{ marginTop: 10, marginBottom: 4 }}>
-                        <label className="field-label" htmlFor="server-url-input">
-                          Alamat server
-                        </label>
-                        <input
-                          id="server-url-input"
-                          className="input-field mono-code"
-                          type="url"
-                          value={serverUrl}
-                          onChange={(e) => {
-                            setServerUrl(e.target.value);
-                            setServerUrlTouched(true);
-                          }}
-                          placeholder="http://127.0.0.1:8080"
-                          required
-                        />
-                        {serverUrlTouched && localServerStatus.localUrl && (
-                          <button
-                            type="button"
-                            className="btn-link-subtle"
-                            style={{ alignSelf: "flex-start" }}
-                            onClick={() => {
-                              setServerUrl(localServerStatus.localUrl!);
-                              setServerUrlTouched(false);
+              {/* Mode buat di perangkat tidak butuh server, tetapi mode gabung tetap memerlukannya. */}
+              {!(canCreateLocal && mode === "create") && (
+                <div style={{ marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className="btn-link-subtle"
+                    aria-expanded={showAdvanced}
+                    onClick={() => setShowAdvanced((v) => !v)}
+                  >
+                    {showAdvanced ? "Sembunyikan pengaturan server" : "Pengaturan server (Lanjutan)"}
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {showAdvanced && (
+                      <motion.div
+                        initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
+                        transition={{ duration: 0.16 }}
+                        style={{ overflow: "hidden" }}
+                      >
+                        <div className="field-group" style={{ marginTop: 10, marginBottom: 4 }}>
+                          <label className="field-label" htmlFor="server-url-input">
+                            Alamat server
+                          </label>
+                          <input
+                            id="server-url-input"
+                            className="input-field mono-code"
+                            type="url"
+                            value={serverUrl}
+                            onChange={(e) => {
+                              setServerUrl(e.target.value);
+                              setServerUrlTouched(true);
                             }}
-                          >
-                            Gunakan server lokal otomatis
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                            placeholder="http://127.0.0.1:8080"
+                            required
+                          />
+                          {serverUrlTouched && localServerStatus.localUrl && (
+                            <button
+                              type="button"
+                              className="btn-link-subtle"
+                              style={{ alignSelf: "flex-start" }}
+                              onClick={() => {
+                                setServerUrl(localServerStatus.localUrl!);
+                                setServerUrlTouched(false);
+                              }}
+                            >
+                              Gunakan server lokal otomatis
+                            </button>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
 
               {errorMsg && (
                 <div
@@ -574,7 +608,9 @@ export function JoinColonyScreen({
                     ? "Menyambungkan..."
                     : mode === "join"
                       ? `Masuk ke ${ROOM_TERM.toLowerCase()}`
-                      : `Buat ${ROOM_TERM.toLowerCase()} sekarang`}
+                      : canCreateLocal
+                        ? `Buat ${ROOM_TERM.toLowerCase()} di perangkat`
+                        : `Buat ${ROOM_TERM.toLowerCase()} sekarang`}
               </button>
             </form>
           </div>

@@ -79,9 +79,30 @@ declare global {
   }
 }
 
-export function isTauriDesktop(): boolean {
+export function isTauriHost(): boolean {
   if (typeof window === "undefined") return false;
   return typeof window.__TAURI_INTERNALS__?.invoke === "function";
+}
+
+// APK Android juga memiliki bridge Tauri, tetapi tidak menjalankan sidecar server.
+// Pemisahan ini menjaga jalur pembaruan aplikasi tetap memakai isTauriDesktop().
+export function isMobileApp(): boolean {
+  if (!isTauriHost()) return false;
+  if (typeof navigator === "undefined") return false;
+  return /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+// Bentuk isTauriDesktop sebelumnya (hanya cek keberadaan bridge Tauri).
+export function isTauriDesktop(): boolean {
+  return isTauriHost();
+}
+
+// Koloni lokal di perangkat hanya ditawarkan pada APK mobile. Flag ?localDevice=1
+// dipakai untuk menguji alur yang sama di browser desktop.
+export function isLocalDeviceUi(): boolean {
+  if (isMobileApp()) return true;
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("localDevice") === "1";
 }
 
 async function invokeDesktop<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

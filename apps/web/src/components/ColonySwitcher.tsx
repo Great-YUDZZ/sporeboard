@@ -13,6 +13,7 @@ export interface ColonySwitcherProps {
 }
 
 function colonyOriginLabel(item: StoredSession): string {
+  if (item.isLocalDevice) return "Perangkat";
   if (item.isLocalSidecar) return "Lokal";
   return formatServerHostLabel(item.serverUrl);
 }

@@ -1,9 +1,11 @@
 import type { ThemeMode } from "@sporeboard/board";
-import { isTauriDesktop } from "./desktopBridge.js";
+import { isMobileApp, isTauriDesktop } from "./desktopBridge.js";
 
 export interface StoredSession {
   serverUrl: string;
   isLocalSidecar?: boolean;
+  // Koloni yang hanya hidup di perangkat ini (Android tanpa server): tidak ada API server.
+  isLocalDevice?: boolean;
   token: string;
   userId: string;
   role: "owner" | "member";
@@ -26,9 +28,12 @@ const REDUCE_MOTION_KEY = "sporeboard.reduceMotion.v1";
 
 function normalizeStoredSession(raw: Partial<StoredSession> | null | undefined): StoredSession | null {
   if (!raw || !raw.token || !raw.colonyId || !raw.userId) return null;
+  const isLocalDevice = Boolean(raw.isLocalDevice);
   return {
-    serverUrl: raw.serverUrl || defaultServerUrl(),
+    // Sesi perangkat tidak punya server, jadi jangan diisi alamat bawaan platform.
+    serverUrl: isLocalDevice ? "" : raw.serverUrl || defaultServerUrl(),
     isLocalSidecar: Boolean(raw.isLocalSidecar),
+    isLocalDevice,
     token: raw.token,
     userId: raw.userId,
     role: raw.role === "owner" ? "owner" : "member",
@@ -213,6 +218,8 @@ export function saveReduceMotion(val: boolean): void {
 
 export function defaultServerUrl(): string {
   if (typeof window === "undefined") return "http://127.0.0.1:8080";
+  // Aplikasi mobile tidak memiliki sidecar server, jadi jangan tawarkan alamat loopback.
+  if (isMobileApp()) return window.location.origin;
   const origin = window.location.origin;
   const isTauriOrigin =
     isTauriDesktop() ||
@@ -224,4 +231,33 @@ export function defaultServerUrl(): string {
   }
   // Saat diakses dari browser web atau dev Vite (port 5173), gunakan origin yang sama.
   return origin;
+}
+
+function randomId(prefix: string): string {
+  const uuid =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}_${uuid}`;
+}
+
+// Membuat sesi koloni yang hanya tersimpan di perangkat ini. Tidak ada permintaan
+// jaringan: identitas pemilik dan koloni dibangkitkan lokal dan tidak dapat dibagikan.
+export function createLocalColonySession(opts: {
+  colonyName: string;
+  username: string;
+  color: string;
+}): StoredSession {
+  return {
+    serverUrl: "",
+    isLocalDevice: true,
+    token: "local",
+    userId: randomId("usr_local"),
+    role: "owner",
+    username: opts.username,
+    color: opts.color,
+    colonyId: randomId("col_local"),
+    colonyName: opts.colonyName,
+    lastAccessedAt: Date.now(),
+  };
 }

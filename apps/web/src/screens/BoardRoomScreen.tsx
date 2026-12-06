@@ -15,6 +15,7 @@ import {
   imageItemKind,
   ItemKindRegistry,
   kanbanItemKind,
+  LocalBoardStore,
   noteItemKind,
   populateBenchmarkBoard,
   progressItemKind,
@@ -32,6 +33,8 @@ import {
 import type { AgentMessage } from "@sporeboard/shared";
 import { apiClient, type BoardDTO } from "../lib/api.js";
 import type { StoredSession } from "../lib/storage.js";
+import { renameLocalBoard } from "../lib/localBoards.js";
+import { getLocalFileUrl, loadLocalFileUrls, putLocalFile } from "../lib/localMedia.js";
 import { EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
 
 export interface BoardRoomScreenProps {
@@ -79,8 +82,13 @@ export function BoardRoomScreen({
 }: BoardRoomScreenProps) {
   const registry = useMemo(() => buildBoardRegistry(), []);
   const boardDoc = useMemo(() => new SporeBoardDoc(board.id), [board.id]);
+  // Koloni di perangkat tidak punya server: kanvas hanya memakai IndexedDB.
+  const localMode = Boolean(session.isLocalDevice);
   const [provider, setProvider] = useState<BoardSyncProvider | null>(null);
-  const [syncStatus, setSyncStatus] = useState<BoardSyncStatus>(benchmarkMode ? "connected" : "connecting");
+  const [localFileUrls, setLocalFileUrls] = useState<Record<string, string>>({});
+  const [syncStatus, setSyncStatus] = useState<BoardSyncStatus>(
+    benchmarkMode || localMode ? "connected" : "connecting",
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cursorPopoverOpen, setCursorPopoverOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -120,7 +128,15 @@ export function BoardRoomScreen({
     }
     setSavingTitle(true);
     try {
-      const updated = await apiClient.renameBoard(session.serverUrl, session.token, board.id, trimmed);
+      const updated = localMode
+        ? renameLocalBoard(session.colonyId, board.id, trimmed)
+        : await apiClient.renameBoard(session.serverUrl, session.token, board.id, trimmed);
+      if (!updated) {
+        setDraftTitle(board.title);
+        setEditingTitle(false);
+        onNotify("Gagal mengubah nama kanvas.");
+        return;
+      }
       onRenameBoard?.(updated);
       setEditingTitle(false);
       onNotify(`Nama kanvas diubah menjadi "${updated.title}".`);
@@ -153,7 +169,7 @@ export function BoardRoomScreen({
   }, [cursorPopoverOpen]);
 
   const loadAgentMessages = useCallback(async () => {
-    if (benchmarkMode) return;
+    if (benchmarkMode || localMode) return;
     setLoadingMessages(true);
     try {
       const res = await apiClient.listAgentMessages(session.serverUrl, session.token, board.id);
@@ -163,7 +179,7 @@ export function BoardRoomScreen({
     } finally {
       setLoadingMessages(false);
     }
-  }, [benchmarkMode, session.serverUrl, session.token, board.id]);
+  }, [benchmarkMode, localMode, session.serverUrl, session.token, board.id]);
 
   useEffect(() => {
     if (drawerOpen && drawerTab === "agents") {
@@ -172,7 +188,7 @@ export function BoardRoomScreen({
   }, [drawerOpen, drawerTab, loadAgentMessages]);
 
   useEffect(() => {
-    if (benchmarkMode) return;
+    if (benchmarkMode || localMode) return;
     void apiClient
       .getColony(session.serverUrl, session.token, session.colonyId)
       .then((col) => {
@@ -188,7 +204,7 @@ export function BoardRoomScreen({
         setMemberColorsById(nextColors);
       })
       .catch(() => {});
-  }, [benchmarkMode, session.serverUrl, session.token, session.colonyId, session.userId, session.username, session.color]);
+  }, [benchmarkMode, localMode, session.serverUrl, session.token, session.colonyId, session.userId, session.username, session.color]);
 
   const author = useMemo(
     () => ({
@@ -200,6 +216,38 @@ export function BoardRoomScreen({
     [session.userId, session.username, session.color],
   );
 
+  // Muat object URL berkas lokal untuk semua item media yang sudah punya hash.
+  // Object URL dibuat dari Blob di IndexedDB, jadi tidak ada permintaan jaringan.
+  useEffect(() => {
+    if (!localMode) return;
+    let cancelled = false;
+    const collectHashes = () => {
+      const hashes: string[] = [];
+      for (const item of boardDoc.listItems()) {
+        const type = String(item.rawMap.get("type") ?? "");
+        if (type !== "image" && type !== "video" && type !== "file") continue;
+        const hash = String(item.rawMap.get("fileHash") ?? "");
+        if (hash) hashes.push(hash);
+      }
+      return hashes;
+    };
+    const sync = async () => {
+      const urls = await loadLocalFileUrls(collectHashes());
+      if (!cancelled) {
+        setLocalFileUrls((prev) => ({ ...prev, ...urls }));
+      }
+    };
+    void sync();
+    const observer = () => {
+      void sync();
+    };
+    boardDoc.items.observeDeep(observer);
+    return () => {
+      cancelled = true;
+      boardDoc.items.unobserveDeep(observer);
+    };
+  }, [localMode, boardDoc]);
+
   useEffect(() => {
     if (benchmarkMode) {
       const stats = populateBenchmarkBoard(boardDoc.doc, 300, 150);
@@ -209,6 +257,19 @@ export function BoardRoomScreen({
       return () => {};
     }
 
+    if (localMode) {
+      // Mode perangkat: hanya IndexedDB, tanpa WebSocket maupun permintaan server.
+      const store = new LocalBoardStore({
+        boardId: board.id,
+        doc: boardDoc.doc,
+        onStatusChange: setSyncStatus,
+      });
+      return () => {
+        store.destroy();
+      };
+    }
+
+    // Antrean inbox native hanya relevan untuk papan yang disinkronkan lewat server.
     void applyNativeInboxUpdates(board.id, boardDoc.doc);
 
     const syncProvider = new BoardSyncProvider({
@@ -236,7 +297,7 @@ export function BoardRoomScreen({
     return () => {
       syncProvider.destroy();
     };
-  }, [benchmarkMode, board.id, boardDoc, session.serverUrl, session.token, onBack, onRevoked, onNotify]);
+  }, [benchmarkMode, localMode, board.id, boardDoc, session.serverUrl, session.token, onBack, onRevoked, onNotify]);
 
   const { remotePeers, editingPeersByItem, updateCursor, setEditingItem } = usePresence(
     provider?.awareness ?? null,
@@ -272,15 +333,18 @@ export function BoardRoomScreen({
       boardDoc.insertItemMap(id, map);
 
       try {
-        const result = await uploadFileInChunks({
-          serverUrl: session.serverUrl,
-          token: session.token,
-          boardId: board.id,
-          file,
-          onProgress: (p) => {
-            boardDoc.updateItemField(id, "uploadProgress", p.percent);
-          },
-        });
+        // Mode perangkat menyimpan Blob di IndexedDB; mode server mengunggah ke /api.
+        const result = localMode
+          ? await putLocalFile(file)
+          : await uploadFileInChunks({
+              serverUrl: session.serverUrl,
+              token: session.token,
+              boardId: board.id,
+              file,
+              onProgress: (p) => {
+                boardDoc.updateItemField(id, "uploadProgress", p.percent);
+              },
+            });
         boardDoc.transactLocal(() => {
           const target = boardDoc.items.get(id);
           if (!target) return;
@@ -291,21 +355,30 @@ export function BoardRoomScreen({
           target.set("uploadStatus", "ready");
           target.set("uploadProgress", 100);
         });
-        onNotify(`"${result.name}" selesai diunggah.`);
+        if (localMode) {
+          // Daftarkan object URL baru agar pratinjau langsung tampil tanpa menunggu observer.
+          const url = await getLocalFileUrl(result.sha256);
+          if (url) setLocalFileUrls((prev) => ({ ...prev, [result.sha256]: url }));
+          onNotify(`"${result.name}" disimpan di perangkat.`);
+        } else {
+          onNotify(`"${result.name}" selesai diunggah.`);
+        }
       } catch (err) {
         boardDoc.updateItemField(id, "uploadStatus", "unavailable");
         onNotify(err instanceof Error ? err.message : "Unggahan gagal atau perangkat offline.");
       }
     },
-    [registry, author, boardDoc, session.serverUrl, session.token, board.id, onNotify],
+    [registry, author, boardDoc, localMode, session.serverUrl, session.token, board.id, onNotify],
   );
 
   const resolveFileUrl = useCallback(
     (hash: string) => {
+      // Berkas lokal dilayani dari object URL, bukan endpoint /api/files.
+      if (localMode) return localFileUrls[hash] ?? "";
       const base = session.serverUrl.replace(/\/+$/, "");
       return `${base}/api/files/${encodeURIComponent(hash)}?token=${encodeURIComponent(session.token)}`;
     },
-    [session.serverUrl, session.token],
+    [localMode, localFileUrls, session.serverUrl, session.token],
   );
 
   const handleFocusHandled = useCallback(() => {
@@ -361,22 +434,26 @@ export function BoardRoomScreen({
     () => (
       <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: 5 }}>
         <div style={{ pointerEvents: "auto" }}>
-          <EmptyStateBox
-            title="Papan masih kosong"
-            description="Tambahkan catatan pertama atau unggah media untuk mulai berkolaborasi."
-            actionLabel="Buat catatan pertama"
-            onAction={handleCreateFirstNote}
-          />
+            <EmptyStateBox
+              title="Papan masih kosong"
+              description={
+                localMode
+                  ? "Tambahkan catatan pertama atau simpan media ke perangkat ini untuk mulai menyusun papan."
+                  : "Tambahkan catatan pertama atau unggah media untuk mulai berkolaborasi."
+              }
+              actionLabel="Buat catatan pertama"
+              onAction={handleCreateFirstNote}
+            />
+          </div>
         </div>
-      </div>
-    ),
-    [handleCreateFirstNote],
-  );
+      ),
+      [handleCreateFirstNote, localMode],
+    );
 
   const statusText: Record<BoardSyncStatus, string> = {
     connecting: "Menyambungkan...",
     syncing: "Menyinkronkan...",
-    connected: "Tersambung",
+    connected: localMode ? "Lokal - tersimpan di perangkat" : "Tersambung",
     offline: "Offline - tersimpan lokal",
     tombstoned: "Papan dihapus permanen",
     revoked: "Akses dicabut",
@@ -551,7 +628,7 @@ export function BoardRoomScreen({
           </div>
         </header>
 
-        {syncStatus === "offline" && (
+        {syncStatus === "offline" && !localMode && (
           <div style={{ position: "absolute", top: 68, left: 16, right: 16, zIndex: 24, maxWidth: 640 }}>
             <OfflineBanner onRetry={() => provider?.resyncNow()} />
           </div>
@@ -573,7 +650,7 @@ export function BoardRoomScreen({
           onOpenComments={handleOpenComments}
           onTriggerUpload={handleTriggerUpload}
           onOpenLightbox={handleOpenLightbox}
-          onKanbanHumanAction={handleKanbanHumanAction}
+          onKanbanHumanAction={localMode ? undefined : handleKanbanHumanAction}
           resolveFileUrl={resolveFileUrl}
           renderOverlay={renderCursorOverlay}
           emptyState={emptyStateNode}
@@ -592,14 +669,16 @@ export function BoardRoomScreen({
               >
                 Diskusi
               </button>
-              <button
-                type="button"
-                className={drawerTab === "agents" ? "btn-primary" : "btn-secondary"}
-                style={{ minHeight: 32, padding: "0 10px" }}
-                onClick={() => setDrawerTab("agents")}
-              >
-                Agent
-              </button>
+              {!localMode && (
+                <button
+                  type="button"
+                  className={drawerTab === "agents" ? "btn-primary" : "btn-secondary"}
+                  style={{ minHeight: 32, padding: "0 10px" }}
+                  onClick={() => setDrawerTab("agents")}
+                >
+                  Agent
+                </button>
+              )}
               <button
                 type="button"
                 className={drawerTab === "deleted" ? "btn-primary" : "btn-secondary"}

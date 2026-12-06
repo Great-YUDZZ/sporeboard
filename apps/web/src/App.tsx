@@ -9,6 +9,7 @@ import {
 import { apiClient, ApiError, type BoardDTO } from "./lib/api.js";
 import {
   getLocalServerStatus,
+  isMobileApp,
   isTauriDesktop,
   listenDesktopEvent,
   restartLocalServer,
@@ -38,6 +39,7 @@ import {
   type StoredColonyStore,
   type StoredSession,
 } from "./lib/storage.js";
+import { clearLocalColonyBoards, loadLocalBoards } from "./lib/localBoards.js";
 import { AppErrorBoundary, ToastStack, type ToastMessage } from "./components/BoundaryStates.js";
 import { UpdateBanner } from "./components/UpdateBanner.js";
 import { JoinColonyScreen } from "./screens/JoinColonyScreen.js";
@@ -59,8 +61,9 @@ export function App() {
   const sessionRef = useRef<StoredSession | null>(session);
   sessionRef.current = session;
   const [localServerStatus, setLocalServerStatus] = useState<LocalServerStatus>(() => ({
-    supported: isTauriDesktop(),
-    status: isTauriDesktop() ? "starting" : "unsupported",
+    // Aplikasi mobile tidak menjalankan sidecar server, jadi status server selalu tidak didukung.
+    supported: isTauriDesktop() && !isMobileApp(),
+    status: isTauriDesktop() && !isMobileApp() ? "starting" : "unsupported",
   }));
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
@@ -84,7 +87,7 @@ export function App() {
 
   // Pantau status sidecar server lokal saat berjalan di aplikasi Desktop Tauri.
   useEffect(() => {
-    if (!isTauriDesktop()) return;
+    if (!isTauriDesktop() || isMobileApp()) return;
     let active = true;
     let timerId: number | undefined;
     let unlisten: (() => void) | undefined;
@@ -249,7 +252,8 @@ export function App() {
   // Saat sesi aktif berubah atau dibuka ulang, verifikasi diam-diam tanpa meminta ulang kode undangan.
   useEffect(() => {
     const active = sessionRef.current;
-    if (!active) return;
+    // Koloni di perangkat tidak punya server untuk diverifikasi.
+    if (!active || active.isLocalDevice) return;
     let cancelled = false;
     void apiClient
       .joinColony(
@@ -334,6 +338,16 @@ export function App() {
     async (target: StoredSession) => {
       clearPendingColorSync();
       const isCurrentActive = target.colonyId === sessionRef.current?.colonyId;
+      // Koloni di perangkat tidak punya server: hapus data lokalnya lalu keluarkan.
+      if (target.isLocalDevice) {
+        if (isCurrentActive) {
+          setActiveBoard(null);
+        }
+        clearLocalColonyBoards(target.colonyId);
+        setColonyStore((prev) => removeSavedSession(prev, target.colonyId));
+        notify(`Koloni "${target.colonyName}" dihapus dari perangkat ini.`);
+        return;
+      }
       if (target.role === "owner") {
         if (isCurrentActive) {
           setActiveBoard(null);
@@ -395,6 +409,9 @@ export function App() {
       const updated: StoredSession = { ...current, color: safeColor };
       setColonyStore((prev) => upsertSavedSession(prev, updated, prev.activeColonyId === updated.colonyId));
 
+      // Koloni di perangkat tidak punya profil di server untuk diperbarui.
+      if (current.isLocalDevice) return;
+
       clearPendingColorSync();
       colorSyncTimerRef.current = window.setTimeout(() => {
         colorSyncTimerRef.current = null;
@@ -417,6 +434,15 @@ export function App() {
       setAddingColony(false);
       setActiveBoard(null);
       setColonyStore((prev) => upsertSavedSession(prev, newSession, true));
+      if (newSession.isLocalDevice) {
+        // Papan lokal dibaca dari penyimpanan perangkat, bukan dari API server.
+        const local = loadLocalBoards(newSession.colonyId);
+        const target = initialBoardId
+          ? local.active.find((b) => b.id === initialBoardId)
+          : local.active[0];
+        if (target) setActiveBoard(target);
+        return;
+      }
       if (initialBoardId) {
         try {
           const list = await apiClient.listBoards(newSession.serverUrl, newSession.token, newSession.colonyId);

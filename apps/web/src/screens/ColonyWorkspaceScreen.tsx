@@ -35,6 +35,15 @@ import {
   type TunnelProgressEvent,
 } from "../lib/desktopBridge.js";
 import type { StoredSession } from "../lib/storage.js";
+import { clearAllLocalFiles } from "../lib/localMedia.js";
+import {
+  createLocalBoard,
+  deleteLocalBoard,
+  loadLocalBoards,
+  renameLocalBoard,
+  restoreLocalBoard,
+  trashLocalBoard,
+} from "../lib/localBoards.js";
 import { BoardSkeletonGrid, EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
 
 type WorkspaceTab = "boards" | "trash" | "members" | "agents" | "settings";
@@ -132,11 +141,43 @@ export function ColonyWorkspaceScreen({
   const [tunnelErr, setTunnelErr] = useState("");
 
   const isOwner = session.role === "owner";
-  const showDesktopShare = Boolean(isOwner && localServerStatus.supported && session.isLocalSidecar);
+  // Koloni di perangkat tidak punya server: tidak ada anggota, agen, atau kode undangan.
+  const isLocalDevice = Boolean(session.isLocalDevice);
+  const showDesktopShare = Boolean(
+    !isLocalDevice && isOwner && localServerStatus.supported && session.isLocalSidecar,
+  );
 
   const refreshData = useCallback(async () => {
     setLoading(true);
     setOfflineErr("");
+    if (isLocalDevice) {
+      // Mode perangkat: seluruh data dibaca dari penyimpanan lokal, tanpa API server.
+      const brdRes = loadLocalBoards(session.colonyId);
+      setColony({
+        id: session.colonyId,
+        name: session.colonyName,
+        ownerUserId: session.userId,
+        inviteCode: "",
+        inviteUrl: "",
+        mcpEnabled: false,
+        createdAt: Date.now(),
+        members: [
+          {
+            userId: session.userId,
+            role: "owner",
+            username: session.username,
+            color: session.color,
+            online: true,
+            createdAt: Date.now(),
+          },
+        ],
+      });
+      setActiveBoards(brdRes.active);
+      setTrashedBoards(brdRes.trashed);
+      setAgents([]);
+      setLoading(false);
+      return;
+    }
     try {
       const [colRes, brdRes] = await Promise.all([
         apiClient.getColony(session.serverUrl, session.token, session.colonyId),
@@ -161,7 +202,16 @@ export function ColonyWorkspaceScreen({
     } finally {
       setLoading(false);
     }
-  }, [session.serverUrl, session.token, session.colonyId]);
+  }, [
+    isLocalDevice,
+    session.colonyId,
+    session.colonyName,
+    session.userId,
+    session.username,
+    session.color,
+    session.serverUrl,
+    session.token,
+  ]);
 
   useEffect(() => {
     void refreshData();
@@ -245,7 +295,9 @@ export function ColonyWorkspaceScreen({
     const title = newBoardTitle.trim() || "Papan Baru";
     setCreatingBoard(true);
     try {
-      const created = await apiClient.createBoard(session.serverUrl, session.token, session.colonyId, title);
+      const created = isLocalDevice
+        ? createLocalBoard(session.colonyId, session.userId, title)
+        : await apiClient.createBoard(session.serverUrl, session.token, session.colonyId, title);
       setNewBoardTitle("");
       setActiveBoards((prev) => [created, ...prev]);
       onNotify(`Papan "${created.title}" dibuat.`);
@@ -279,7 +331,13 @@ export function ColonyWorkspaceScreen({
     }
     setRenamingBoardId(board.id);
     try {
-      const updated = await apiClient.renameBoard(session.serverUrl, session.token, board.id, trimmed);
+      const updated = isLocalDevice
+        ? renameLocalBoard(session.colonyId, board.id, trimmed)
+        : await apiClient.renameBoard(session.serverUrl, session.token, board.id, trimmed);
+      if (!updated) {
+        onNotify("Gagal mengubah nama kanvas.");
+        return;
+      }
       setActiveBoards((prev) => prev.map((b) => (b.id === board.id ? updated : b)));
       setEditingBoardId(null);
       setEditingBoardTitle("");
@@ -293,7 +351,11 @@ export function ColonyWorkspaceScreen({
 
   const handleTrashBoard = async (board: BoardDTO) => {
     try {
-      await apiClient.trashBoard(session.serverUrl, session.token, board.id);
+      if (isLocalDevice) {
+        trashLocalBoard(session.colonyId, board.id, session.userId);
+      } else {
+        await apiClient.trashBoard(session.serverUrl, session.token, board.id);
+      }
       onNotify(`"${board.title}" dipindahkan ke Sampah.`);
       await refreshData();
     } catch (err) {
@@ -303,7 +365,11 @@ export function ColonyWorkspaceScreen({
 
   const handleRestoreBoard = async (board: BoardDTO) => {
     try {
-      await apiClient.restoreBoard(session.serverUrl, session.token, board.id);
+      if (isLocalDevice) {
+        restoreLocalBoard(session.colonyId, board.id);
+      } else {
+        await apiClient.restoreBoard(session.serverUrl, session.token, board.id);
+      }
       onNotify(`"${board.title}" dipulihkan.`);
       await refreshData();
     } catch (err) {
@@ -315,7 +381,11 @@ export function ColonyWorkspaceScreen({
     e.preventDefault();
     if (!deleteTarget) return;
     try {
-      await apiClient.deleteBoardPermanent(session.serverUrl, session.token, deleteTarget.id, confirmTitle);
+      if (isLocalDevice) {
+        deleteLocalBoard(session.colonyId, deleteTarget.id);
+      } else {
+        await apiClient.deleteBoardPermanent(session.serverUrl, session.token, deleteTarget.id, confirmTitle);
+      }
       await clearLocalBoardCache(deleteTarget.id);
       onNotify(`"${deleteTarget.title}" dihapus permanen.`);
       setDeleteTarget(null);
@@ -478,14 +548,18 @@ export function ColonyWorkspaceScreen({
               <span>Sampah</span>
               <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{trashedBoards.length}</span>
             </button>
-            <button type="button" className={`sidebar-nav-btn ${tab === "members" ? "is-active" : ""}`} onClick={() => setTab("members")}>
-              <span>Anggota</span>
-              <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{colony?.members?.length ?? 0}</span>
-            </button>
-            <button type="button" className={`sidebar-nav-btn ${tab === "agents" ? "is-active" : ""}`} onClick={() => setTab("agents")}>
-              <span>AI Agent</span>
-              <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{agents.length}</span>
-            </button>
+            {!isLocalDevice && (
+              <button type="button" className={`sidebar-nav-btn ${tab === "members" ? "is-active" : ""}`} onClick={() => setTab("members")}>
+                <span>Anggota</span>
+                <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{colony?.members?.length ?? 0}</span>
+              </button>
+            )}
+            {!isLocalDevice && (
+              <button type="button" className={`sidebar-nav-btn ${tab === "agents" ? "is-active" : ""}`} onClick={() => setTab("agents")}>
+                <span>AI Agent</span>
+                <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>{agents.length}</span>
+              </button>
+            )}
             <button type="button" className={`sidebar-nav-btn ${tab === "settings" ? "is-active" : ""}`} onClick={() => setTab("settings")}>
               <span>Pengaturan</span>
             </button>
@@ -493,7 +567,7 @@ export function ColonyWorkspaceScreen({
         </div>
 
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 8 }}>
-          {colony && (
+          {colony && !isLocalDevice && (
             <button
               type="button"
               className="btn-secondary"
@@ -1100,6 +1174,10 @@ export function ColonyWorkspaceScreen({
                 onClick={async () => {
                   for (const b of [...activeBoards, ...trashedBoards]) {
                     await clearLocalBoardCache(b.id);
+                  }
+                  // Pada koloni perangkat, berkas media juga ikut dihapus dari penyimpanan lokal.
+                  if (isLocalDevice) {
+                    await clearAllLocalFiles();
                   }
                   const est = await estimateLocalCacheBytes();
                   setCacheUsage(est.usageBytes);
