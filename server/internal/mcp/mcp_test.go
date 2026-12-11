@@ -353,3 +353,199 @@ func TestKanbanAtomicClaimRaceHumanOnlyDoneAndAutoRelease(t *testing.T) {
 		t.Fatalf("human mark done failed: %v %+v", err, doneTask)
 	}
 }
+
+func TestMCPSpatialLayoutFourSidedEdgesAndAwarenessGuards(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	conn, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer conn.Close()
+
+	cfg := config.ServerConfig{PublicURL: "http://localhost:8080", DataDir: t.TempDir(), AccessMode: config.AccessModeLocal}
+	app, err := api.NewApp(cfg, conn)
+	if err != nil {
+		t.Fatalf("NewApp: %v", err)
+	}
+	defer app.Close(context.Background())
+
+	ts := httptest.NewServer(app.Handler())
+	defer ts.Close()
+
+	_, colRes := postJSON(t, http.MethodPost, ts.URL+"/api/colonies", "", map[string]string{
+		"name":     "Koloni Layout",
+		"username": "Yuda",
+		"color":    "#26684E",
+	})
+	tokenYuda := colRes["token"].(string)
+	colonyID := colRes["colony"].(map[string]any)["id"].(string)
+	boardID := colRes["defaultBoardId"].(string)
+
+	_, agRes := postJSON(t, http.MethodPost, ts.URL+"/api/colonies/"+colonyID+"/agents", tokenYuda, map[string]string{
+		"agentName": "Agent-Layout",
+		"color":     "#1D4ED8",
+		"scope":     "write",
+	})
+	tokenAgent := agRes["token"].(string)
+
+	resp, _ := postJSON(t, http.MethodPatch, ts.URL+"/api/colonies/"+colonyID+"/mcp", tokenYuda, map[string]bool{
+		"mcpEnabled": true,
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("enable MCP status %d", resp.StatusCode)
+	}
+
+	sess := connectMCPClient(t, ctx, ts.URL+"/mcp", tokenAgent)
+
+	// 1. Buat kartu pusat di (500, 400).
+	rootOut, isErr := callToolJSON(t, ctx, sess, "create_note", map[string]any{
+		"board_id": boardID,
+		"title":    "Root",
+		"content":  "Pusat diagram",
+		"x":        500,
+		"y":        400,
+	})
+	if isErr {
+		t.Fatalf("create_note root failed")
+	}
+	rootID := rootOut["itemId"].(string)
+	if rootOut["adjusted"] != false {
+		t.Fatalf("expected adjusted=false on empty board, got %v", rootOut["adjusted"])
+	}
+
+	// 2. Buat kartu tepat di koordinat yang sama -> harus auto-nudge (adjusted=true).
+	nudgedOut, isErr := callToolJSON(t, ctx, sess, "create_note", map[string]any{
+		"board_id": boardID,
+		"title":    "Nudged",
+		"content":  "Seharusnya digeser",
+		"x":        500,
+		"y":        400,
+	})
+	if isErr {
+		t.Fatalf("create_note nudged failed")
+	}
+	nudgedID := nudgedOut["itemId"].(string)
+	if nudgedOut["adjusted"] != true {
+		t.Fatalf("expected adjusted=true on colliding coords, got %v", nudgedOut["adjusted"])
+	}
+	if nudgedOut["x"].(float64) == 500 && nudgedOut["y"].(float64) == 400 {
+		t.Fatalf("expected nudged item to move away from (500, 400)")
+	}
+
+	// 3. Buat kartu di bawah root menggunakan direction="bottom", lalu sambungkan auto -> harus bottom -> top.
+	belowOut, isErr := callToolJSON(t, ctx, sess, "create_note", map[string]any{
+		"board_id":     boardID,
+		"title":        "Below",
+		"content":      "Di bawah root",
+		"near_item_id": rootID,
+		"direction":    "bottom",
+	})
+	if isErr {
+		t.Fatalf("create_note below failed")
+	}
+	belowID := belowOut["itemId"].(string)
+	if belowOut["y"].(float64) <= rootOut["y"].(float64) {
+		t.Fatalf("expected below card Y > root Y, got %.0f vs %.0f", belowOut["y"].(float64), rootOut["y"].(float64))
+	}
+
+	edgeAuto, isErr := callToolJSON(t, ctx, sess, "connect_items", map[string]any{
+		"board_id": boardID,
+		"from_id":  rootID,
+		"to_id":    belowID,
+		"label":    "turun",
+	})
+	if isErr {
+		t.Fatalf("connect_items auto failed")
+	}
+	if edgeAuto["sourceHandle"] != "bottom" || edgeAuto["targetHandle"] != "top" {
+		t.Fatalf("expected auto bottom->top handle, got %v -> %v", edgeAuto["sourceHandle"], edgeAuto["targetHandle"])
+	}
+	edgeID := edgeAuto["edgeId"].(string)
+
+	// 4. Ubah sisi panah secara eksplisit lewat update_edge (left -> left).
+	updEdge, isErr := callToolJSON(t, ctx, sess, "update_edge", map[string]any{
+		"board_id":    boardID,
+		"edge_id":     edgeID,
+		"source_side": "left",
+		"target_side": "left",
+		"label":       "jalur kiri",
+	})
+	if isErr {
+		t.Fatalf("update_edge failed")
+	}
+	if updEdge["sourceHandle"] != "left" || updEdge["targetHandle"] != "left" || updEdge["label"] != "jalur kiri" {
+		t.Fatalf("unexpected update_edge output: %v", updEdge)
+	}
+
+	// 5. Pastikan read_board mengembalikan width, height, bounds, sourceHandle, dan targetHandle.
+	boardOut, isErr := callToolJSON(t, ctx, sess, "read_board", map[string]any{
+		"board_id": boardID,
+	})
+	if isErr {
+		t.Fatalf("read_board failed")
+	}
+	if boardOut["bounds"] == nil {
+		t.Fatalf("expected bounds in read_board output")
+	}
+	itemsList := boardOut["items"].([]any)
+	firstItem := itemsList[0].(map[string]any)
+	if firstItem["width"] == nil || firstItem["height"] == nil {
+		t.Fatalf("expected width and height in read_board items, got %v", firstItem)
+	}
+	edgesList := boardOut["edges"].([]any)
+	firstEdge := edgesList[0].(map[string]any)
+	if firstEdge["sourceHandle"] != "left" || firstEdge["targetHandle"] != "left" {
+		t.Fatalf("expected sourceHandle/targetHandle in read_board edges, got %v", firstEdge)
+	}
+
+	// 6. Simulasikan manusia sedang mengedit nudgedID -> move_item wajib ditolak, arrange_items wajib melewatinya.
+	humanAw := ygo.NewAwareness(7777)
+	_ = humanAw.SetLocalStateJSON(boardsync.PresenceState{
+		User:          boardsync.PresenceUser{UserID: "usr_human", Name: "Yuda", Color: "#26684E", IsAgent: false},
+		EditingItemID: &nudgedID,
+	})
+	wire := append([]byte{1}, humanAw.Encode([]uint64{7777})...)
+	_ = app.Hub.Awareness().Publish(ctx, boardID, wire)
+
+	_, isErr = callToolJSON(t, ctx, sess, "move_item", map[string]any{
+		"board_id": boardID,
+		"item_id":  nudgedID,
+		"x":        1200,
+		"y":        100,
+	})
+	if !isErr {
+		t.Fatalf("expected move_item to reject item actively being edited by human")
+	}
+
+	// 7. arrange_items dalam pola flow horizontal untuk semua item -> nudgedID dilewati, panah root->below dirapikan jadi right->left.
+	arrOut, isErr := callToolJSON(t, ctx, sess, "arrange_items", map[string]any{
+		"board_id":  boardID,
+		"item_ids":  []string{rootID, belowID, nudgedID},
+		"layout":    "flow",
+		"direction": "horizontal",
+	})
+	if isErr {
+		t.Fatalf("arrange_items failed")
+	}
+	skipped := arrOut["skippedEditingIds"].([]any)
+	if len(skipped) != 1 || skipped[0].(string) != nudgedID {
+		t.Fatalf("expected skippedEditingIds=[%s], got %v", nudgedID, skipped)
+	}
+	if int(arrOut["updatedEdges"].(float64)) < 1 {
+		t.Fatalf("expected at least 1 recomputed edge after arrange_items, got %v", arrOut["updatedEdges"])
+	}
+
+	// Cek bahwa panah root -> below kini dirapikan menjadi right -> left sesuai flow horizontal.
+	boardAfter, isErr := callToolJSON(t, ctx, sess, "read_board", map[string]any{
+		"board_id": boardID,
+	})
+	if isErr {
+		t.Fatalf("read_board after arrange failed")
+	}
+	edgeAfter := boardAfter["edges"].([]any)[0].(map[string]any)
+	if edgeAfter["sourceHandle"] != "right" || edgeAfter["targetHandle"] != "left" {
+		t.Fatalf("expected edge recomputed to right->left after horizontal flow, got %v -> %v", edgeAfter["sourceHandle"], edgeAfter["targetHandle"])
+	}
+}
