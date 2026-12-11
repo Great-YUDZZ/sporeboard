@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import * as Y from "yjs";
 import type { ProgressStatus } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { CollaborativeNoteEditor } from "../editor/CollaborativeNoteEditor.js";
@@ -39,6 +40,7 @@ const STATUS_META: Record<ProgressStatus, { label: string; dotColor: string; bg:
 function ProgressNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
+  const bodyScrollRef = useHoverScrollRef();
   const {
     boardDoc,
     awareness,
@@ -176,7 +178,7 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body">
+      <div ref={bodyScrollRef} className="sb-node-body">
         <CollaborativeNoteEditor
           yText={yText}
           awareness={awareness}

@@ -36,8 +36,11 @@ export function CollaborativeCodeEditor({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const languageCompartmentRef = useRef(new Compartment());
+  const editableCompartmentRef = useRef(new Compartment());
   const languageRef = useRef(language);
   languageRef.current = language;
+  const interactiveRef = useRef(interactive);
+  interactiveRef.current = interactive;
   const focusCbRef = useRef(onFocusChange);
   focusCbRef.current = onFocusChange;
 
@@ -70,6 +73,9 @@ export function CollaborativeCodeEditor({
         languageCompartmentRef.current.of(codeLanguageExtension(languageRef.current)),
         EditorView.contentAttributes.of({ "aria-label": "Editor kode", spellcheck: "false" }),
         EditorState.readOnly.of(readOnly),
+        editableCompartmentRef.current.of(
+          EditorView.editable.of(interactiveRef.current && !readOnly),
+        ),
         focusListeners,
         yCollab(yText, awareness ?? null, {
           undoManager: undoManager ?? false,
@@ -95,11 +101,20 @@ export function CollaborativeCodeEditor({
     });
   }, [language]);
 
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: editableCompartmentRef.current.reconfigure(
+        EditorView.editable.of(interactive && !readOnly),
+      ),
+    });
+  }, [interactive, readOnly]);
+
   return (
     <div
       ref={hostRef}
-      className={interactive ? "sb-code-host nodrag nopan nowheel" : "sb-code-host"}
-      style={interactive ? undefined : { pointerEvents: "none" }}
+      className={interactive ? "sb-code-host is-interactive nodrag nopan" : "sb-code-host"}
       onPointerDown={interactive ? (e) => e.stopPropagation() : undefined}
     />
   );

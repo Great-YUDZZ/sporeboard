@@ -3,6 +3,7 @@ import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
@@ -11,6 +12,7 @@ import { generateClientId } from "../yjs/doc.js";
 function TodoNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
+  const bodyScrollRef = useHoverScrollRef();
   const {
     boardDoc,
     readOnly,
@@ -140,7 +142,8 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
       </div>
 
       <div
-        className={isEditing ? "sb-node-body nodrag nowheel" : "sb-node-body"}
+        ref={bodyScrollRef}
+        className={isEditing ? "sb-node-body nodrag" : "sb-node-body"}
         onPointerDown={isEditing ? (e) => e.stopPropagation() : undefined}
       >
         <div style={{ width: "100%", height: 4, borderRadius: 999, background: "var(--sb-bg-inset)", overflow: "hidden" }}>

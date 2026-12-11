@@ -3,6 +3,7 @@ import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import * as Y from "yjs";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { CollaborativeCodeEditor } from "../editor/CollaborativeCodeEditor.js";
 import {
@@ -17,6 +18,7 @@ import { getVoterIds } from "../yjs/doc.js";
 function CodeNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
+  const bodyScrollRef = useHoverScrollRef();
   const {
     boardDoc,
     awareness,
@@ -157,7 +159,7 @@ function CodeNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body">
+      <div ref={bodyScrollRef} className="sb-node-body">
         <CollaborativeCodeEditor
           yText={yText}
           language={language}

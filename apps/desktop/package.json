@@ -1,13 +1,13 @@
 {
   "name": "@sporeboard/desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
     "tauri": "npx --yes @tauri-apps/cli@2",
     "build:web": "npm run build --workspace=@sporeboard/web",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
-    "tauri:android:build": "tauri android build --apk"
+    "tauri:dev": "npx --yes @tauri-apps/cli@2 dev",
+    "tauri:build": "npx --yes @tauri-apps/cli@2 build",
+    "tauri:android:build": "npx --yes @tauri-apps/cli@2 android build --apk"
   }
 }

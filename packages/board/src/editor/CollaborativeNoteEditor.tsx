@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
 import { defaultKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
@@ -29,6 +29,10 @@ export function CollaborativeNoteEditor({
   onFocusChange,
 }: CollaborativeNoteEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const editableCompartmentRef = useRef(new Compartment());
+  const interactiveRef = useRef(interactive);
+  interactiveRef.current = interactive;
   const focusCbRef = useRef(onFocusChange);
   focusCbRef.current = onFocusChange;
 
@@ -53,6 +57,9 @@ export function CollaborativeNoteEditor({
       EditorView.lineWrapping,
       cmPlaceholder(placeholderText),
       EditorState.readOnly.of(readOnly),
+      editableCompartmentRef.current.of(
+        EditorView.editable.of(interactiveRef.current && !readOnly),
+      ),
       focusListeners,
       yCollab(yText, awareness ?? null, {
         undoManager: undoManager ?? false,
@@ -68,18 +75,29 @@ export function CollaborativeNoteEditor({
       state,
       parent,
     });
+    viewRef.current = view;
 
     return () => {
       focusCbRef.current?.(false);
       view.destroy();
+      viewRef.current = null;
     };
   }, [yText, awareness, undoManager, placeholderText, readOnly]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: editableCompartmentRef.current.reconfigure(
+        EditorView.editable.of(interactive && !readOnly),
+      ),
+    });
+  }, [interactive, readOnly]);
 
   return (
     <div
       ref={hostRef}
-      className={interactive ? "sb-cm-host nodrag nopan nowheel" : "sb-cm-host"}
-      style={interactive ? undefined : { pointerEvents: "none" }}
+      className={interactive ? "sb-cm-host is-interactive nodrag nopan" : "sb-cm-host"}
       onPointerDown={interactive ? (e) => e.stopPropagation() : undefined}
     />
   );

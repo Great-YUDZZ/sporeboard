@@ -3,6 +3,7 @@ import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ItemType } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import {
   detectPreviewKind,
@@ -31,6 +32,7 @@ function fitAspectSize(naturalW: number, naturalH: number, maxW = 440, maxH = 38
 function MediaNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
+  const bodyScrollRef = useHoverScrollRef();
   const {
     boardDoc,
     author,
@@ -335,7 +337,11 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body nowheel" style={{ padding: previewKind === "pdf" ? 0 : undefined }}>
+      <div
+        ref={bodyScrollRef}
+        className={previewKind === "pdf" ? "sb-node-body nowheel" : "sb-node-body"}
+        style={{ padding: previewKind === "pdf" ? 0 : undefined }}
+      >
         {!isReady ? (
           <div style={{ textAlign: "center", width: "100%", padding: 8 }}>
             <div style={{ fontSize: 12, color: "var(--sb-text-muted)", marginBottom: 6 }}>
@@ -366,12 +372,12 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
             </div>
           ) : docPreview?.kind === "docx" ? (
             <div
-              className="sb-doc-preview nodrag nowheel"
+              className="sb-doc-preview nodrag"
               onPointerDown={(e) => e.stopPropagation()}
               dangerouslySetInnerHTML={{ __html: docPreview.html ?? "" }}
             />
           ) : docPreview?.kind === "xlsx" || docPreview?.kind === "csv" ? (
-            <div className="sb-sheet-container nodrag nowheel" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="sb-sheet-container nodrag" onPointerDown={(e) => e.stopPropagation()}>
               {docPreview.sheets && docPreview.sheets.length > 1 && (
                 <div className="sb-sheet-tabs">
                   {docPreview.sheets.map((s, idx) => (
@@ -411,7 +417,7 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
             </div>
           ) : docPreview?.kind === "text" ? (
             <pre
-              className="sb-doc-text-preview nodrag nowheel"
+              className="sb-doc-text-preview nodrag"
               onPointerDown={(e) => e.stopPropagation()}
             >
               {docPreview.text}

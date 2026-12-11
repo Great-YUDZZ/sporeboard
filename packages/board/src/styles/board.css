@@ -379,6 +379,23 @@ a:focus-visible {
   outline: none;
 }
 
+/* Mode baca (belum double klik): biarkan .cm-scroller tetap menangkap wheel/touch scroll,
+   sementara .cm-content & gutter tidak mencuri klik, seleksi teks, maupun drag kartu. */
+.sb-cm-host:not(.is-interactive) .cm-content,
+.sb-code-host:not(.is-interactive) .cm-content,
+.sb-code-host:not(.is-interactive) .cm-gutters {
+  pointer-events: none;
+  user-select: none;
+}
+
+.sb-cm-host:not(.is-interactive) .cm-editor,
+.sb-cm-host:not(.is-interactive) .cm-scroller,
+.sb-code-host:not(.is-interactive) .cm-editor,
+.sb-code-host:not(.is-interactive) .cm-scroller {
+  cursor: inherit;
+  user-select: none;
+}
+
 /* Item kode dengan syntax highlighting */
 .sb-code-node .sb-node-body {
   padding: 0;
@@ -418,7 +435,8 @@ a:focus-visible {
   position: relative;
   flex: 1;
   width: 100%;
-  min-height: 120px;
+  height: 100%;
+  min-height: 0;
   background: var(--sb-bg-inset);
   overflow: hidden;
 }
@@ -880,6 +898,18 @@ html.sb-hw-cursor [contenteditable="true"],
 html.sb-hw-cursor .cm-content,
 html.sb-hw-cursor .cm-editor * {
   cursor: var(--sb-cursor-text, text) !important;
+}
+
+html.sb-hw-cursor .sb-node-card:not(.is-editing) .cm-content,
+html.sb-hw-cursor .sb-node-card:not(.is-editing) .cm-editor,
+html.sb-hw-cursor .sb-node-card:not(.is-editing) .cm-editor * {
+  cursor: var(--sb-cursor-grab, grab) !important;
+}
+
+html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-content,
+html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor,
+html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
+  cursor: var(--sb-cursor-grabbing, grabbing) !important;
 }
 
 .sb-cursors-layer {

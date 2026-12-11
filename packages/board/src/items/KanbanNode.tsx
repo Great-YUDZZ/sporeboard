@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import * as Y from "yjs";
 import type { TaskStatus } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { generateClientId } from "../yjs/doc.js";
@@ -20,6 +21,7 @@ const COLUMN_ORDER: TaskStatus[] = ["todo", "doing", "review", "done"];
 function KanbanNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
+  const bodyScrollRef = useHoverScrollRef();
   const {
     boardDoc,
     author,
@@ -231,7 +233,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body nowheel">
+      <div ref={bodyScrollRef} className="sb-node-body">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, flex: 1, minHeight: 140 }}>
           {COLUMNS.map((col) => {
             const colTasks = tasks.filter((t) => t.status === col.status);
