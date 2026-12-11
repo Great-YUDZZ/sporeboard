@@ -4,6 +4,30 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.1.2] - 2026-12-11
+
+Rilis peningkatan besar pada MCP Server untuk tata letak kanvas AI agent, panah hifa 4 sisi, jaminan anti-tumpuk berbasis bounding box asli, serta Skill Sporeboard MCP.
+
+### Fitur Baru & Peningkatan
+- **MCP Spatial Layout & Anti-Tumpuk AABB (`server/internal/mcp/layout.go`)**:
+  - Deteksi tabrakan kini memakai posisi dan ukuran aktual (`width` dan `height`) tiap kartu ditambah jarak napas (`48px`), menggantikan jarak grid tetap sebelumnya.
+  - `create_note` mendukung parameter `direction` (`right`, `bottom`, `left`, `top`, `auto`) terhadap `near_item_id`, koordinat eksplisit `x`/`y` dengan auto-nudge otomatis (`adjusted: true` bila bertabrakan), serta ukuran `width`/`height` opsional.
+  - `read_board` kini menyertakan `width`, `height`, ringkasan `bounds` area kanvas terpakai, serta `sourceHandle` dan `targetHandle` pada setiap panah.
+- **Panah Hifa 4 Sisi untuk AI Agent (`connect_items` & `update_edge`)**:
+  - `connect_items` mendukung `source_side` dan `target_side` (`top`, `right`, `bottom`, `left`, atau `auto` berdasarkan posisi pusat kedua kartu), menyimpan `sourceHandle`/`targetHandle` ke Y.Doc, dan mencegah duplikasi panah identik.
+  - Tool baru `update_edge` memungkinkan agent memperbarui sisi pangkal/ujung maupun label pada panah yang sudah ada.
+- **Tool Tata Letak & Rapikan Kolektif (`move_item` & `arrange_items`)**:
+  - `move_item` untuk menggeser atau mengubah ukuran satu kartu dengan jaminan anti-tumpuk, auto-rapikan panah terkait, serta proteksi Awareness (ditolak bila sedang aktif diedit manusia).
+  - `arrange_items` untuk menata sekumpulan item secara rapi dalam pola `row`, `column`, `grid`, atau `flow`/`tree` (horizontal maupun vertikal), menghindari tabrakan dengan item lain di luar grup, melewati item yang sedang diedit manusia (`skippedEditingIds`), dan merapikan ulang 4 sisi panah terkait.
+- **MCP Server Instructions & Skill (`skills/sporeboard-mcp/SKILL.md`)**:
+  - Menambahkan `mcp.ServerOptions.Instructions` di server MCP dan berkas Skill standar `skills/sporeboard-mcp/SKILL.md` sebagai panduan pola diagram dan tata letak kanvas untuk AI agent.
+
+### Perbaikan & Stabilitas
+- Penambahan unit test menyeluruh di `server/internal/mcp/layout_test.go` dan `server/internal/mcp/mcp_test.go`.
+- Nomor versi diselaraskan ke `1.1.2` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml` dan `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.1.1] - 2026-12-11
 
 Rilis perbaikan dan penyempurnaan pengalaman kanvas, pengeditan dokumen langsung, penemuan server LAN otomatis, serta stabilitas aplikasi Desktop Linux dan Android.
