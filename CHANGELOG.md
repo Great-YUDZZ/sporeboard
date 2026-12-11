@@ -4,6 +4,26 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.1.1] - 2026-12-11
+
+Rilis perbaikan dan penyempurnaan pengalaman kanvas, pengeditan dokumen langsung, penemuan server LAN otomatis, serta stabilitas aplikasi Desktop Linux dan Android.
+
+### Fitur Baru & Peningkatan
+- **Scroll Langsung Saat Hover di Semua Item Kanvas (`useHoverScrollRef`)**:
+  - Catatan (`NoteNode`), Progres/Hambatan (`ProgressNode`), Kode (`CodeNode`), Daftar Kerja (`TodoNode`), Kanban (`KanbanNode`), dan Pratinjau Dokumen (`MediaNode`) kini bisa langsung di-scroll saat kursor berada di atas kartu tanpa harus double klik terlebih dahulu.
+  - Editor CodeMirror memakai `Compartment` `EditorView.editable` serta isolasi pointer pada `.cm-content`/`.cm-gutters` saat mode baca sehingga drag kartu, seret scrollbar, double klik untuk edit, dan custom hardware cursor tetap mulus.
+  - Item pendek tanpa overflow atau gestur `Ctrl/Cmd + Wheel` (pinch zoom) tetap meneruskan scroll ke zoom kanvas.
+- **Editor Dokumen Fokus & Tool MCP File (`DocumentEditorModal`, `server/internal/mcp/files.go`)**:
+  - Menyunting berkas unggahan `.md`/teks, `.docx`, dan `.xlsx`/`.csv` langsung dari kartu kanvas dengan riwayat 10 versi, deteksi konflik `fileHash`, serta dukungan tool MCP `read_board_file` dan `update_board_file`.
+- **Discovery Server LAN Otomatis & Patch Android**:
+  - Responder UDP LAN (`SPOREBOARD_DISCOVER_V1`) dan scanner desktop/mobile untuk mempermudah bergabung ke koloni di jaringan lokal, disertai izin trafik HTTP LAN pada konfigurasi keamanan jaringan Android.
+
+### Perbaikan & Stabilitas
+- **Desktop Linux WebKitGTK**: Otomatis menyetel `WEBKIT_DISABLE_DMABUF_RENDERER=1` di `apps/desktop/src-tauri/src/main.rs`, mengikat Vite dev server ke `127.0.0.1:5173`, dan menyelaraskan script `tauri:dev`/`tauri:build` di `apps/desktop/package.json`.
+- Nomor versi diselaraskan ke `1.1.1` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml` dan `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.1.0] - 2026-12-05
 
 Rilis minor setelah 1.0.0 yang menambahkan item khusus menulis kode di kanvas kolaboratif, ikon launcher Android lengkap, dan penandatanganan APK rilis di pipeline CI.
