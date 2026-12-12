@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter } from "@codemirror/view";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, indentOnInput } from "@codemirror/language";
@@ -18,6 +18,7 @@ export interface CollaborativeCodeEditorProps {
   readOnly?: boolean;
   interactive?: boolean;
   onFocusChange?: (focused: boolean) => void;
+  onLocalContentChange?: () => void;
 }
 
 // Editor kode kolaboratif berbasis CodeMirror 6. Bahasa dipasang lewat
@@ -32,6 +33,7 @@ export function CollaborativeCodeEditor({
   readOnly = false,
   interactive = true,
   onFocusChange,
+  onLocalContentChange,
 }: CollaborativeCodeEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -43,6 +45,8 @@ export function CollaborativeCodeEditor({
   interactiveRef.current = interactive;
   const focusCbRef = useRef(onFocusChange);
   focusCbRef.current = onFocusChange;
+  const contentChangeCbRef = useRef(onLocalContentChange);
+  contentChangeCbRef.current = onLocalContentChange;
 
   useEffect(() => {
     const parent = hostRef.current;
@@ -57,6 +61,16 @@ export function CollaborativeCodeEditor({
         focusCbRef.current?.(false);
         return false;
       },
+    });
+
+    const updateListener = EditorView.updateListener.of((update) => {
+      if (!update.docChanged) return;
+      const isLocalUserEdit = update.transactions.some(
+        (tr) => tr.docChanged && Boolean(tr.annotation(Transaction.userEvent)),
+      );
+      if (isLocalUserEdit) {
+        contentChangeCbRef.current?.();
+      }
     });
 
     const state = EditorState.create({
@@ -77,6 +91,7 @@ export function CollaborativeCodeEditor({
           EditorView.editable.of(interactiveRef.current && !readOnly),
         ),
         focusListeners,
+        updateListener,
         yCollab(yText, awareness ?? null, {
           undoManager: undoManager ?? false,
         }),

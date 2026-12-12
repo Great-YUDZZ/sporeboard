@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import * as Y from "yjs";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
+import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
@@ -60,6 +61,7 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
       entry.set("text", clean);
       entry.set("done", false);
       todosArray.push([entry]);
+      itemMap.set("updatedAt", Date.now());
     });
     setNewTaskText("");
   };
@@ -74,6 +76,7 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
     boardDoc.transactLocal(() => {
       todosArray.delete(fromIdx, 1);
       todosArray.insert(toIdx, [copy]);
+      itemMap.set("updatedAt", Date.now());
     });
   };
 
@@ -169,6 +172,7 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
                 onChange={(e) => {
                   boardDoc.transactLocal(() => {
                     row.raw.set("done", e.target.checked);
+                    itemMap.set("updatedAt", Date.now());
                   });
                 }}
               />
@@ -190,6 +194,7 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
                 onChange={(e) => {
                   boardDoc.transactLocal(() => {
                     row.raw.set("text", e.target.value);
+                    itemMap.set("updatedAt", Date.now());
                   });
                 }}
               />
@@ -213,6 +218,7 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
                     onClick={() => {
                       boardDoc.transactLocal(() => {
                         todosArray.delete(row.index, 1);
+                        itemMap.set("updatedAt", Date.now());
                       });
                     }}
                   >
@@ -259,7 +265,10 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
       </div>
 
       <div className="sb-node-footer">
-        <span>Daftar kerja</span>
+        <div className="sb-node-footer-meta">
+          <span className="sb-node-footer-author">Daftar kerja</span>
+          <ItemTimestampTag itemMap={itemMap} />
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <VotePill itemId={id} itemMap={itemMap} />
           <button type="button" className="sb-icon-btn nodrag" aria-label="Buka diskusi" onClick={() => onOpenComments(id)}>

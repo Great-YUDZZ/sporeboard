@@ -4,6 +4,21 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.2.0] - 2026-12-12
+
+Rilis penambahan format teks tebal/miring di catatan melalui pintasan papan ketik dan penanda waktu penambahan serta penyuntingan item di kanvas.
+
+### Fitur Baru & Peningkatan
+- **Bold & Italic Live Preview Markdown di Catatan (`packages/board/src/editor/noteMarkdown.ts`, `CollaborativeNoteEditor.tsx`)**:
+  - Mendukung pintasan `Ctrl/Cmd+B` (tebal `**...**`) dan `Ctrl/Cmd+I` (miring `*...*`) termasuk kombinasi `***...***` pada item **Catatan** (`NoteNode`) dan **Progres/Hambatan** (`ProgressNode`).
+  - Simbol Markdown disembunyikan otomatis saat dibaca dan tampil halus saat kursor menyentuhnya di mode edit, sambil tetap menyimpan teks Markdown murni di `Y.Text` agar kompatibel dengan kolaborasi realtime dan MCP AI agent.
+- **Tag Waktu & Tanggal Ditambahkan / Diedit (`packages/board/src/components/ItemTimestampTag.tsx`)**:
+  - Menampilkan stempel waktu ringkas di footer kartu ber-bingkai (`NoteNode`, `ProgressNode`, `CodeNode`, `TodoNode`, `KanbanNode`, dan `MediaNode` dokumen) serta tampilan melayang saat hover pada foto/video murni dan `ShapeNode`, lengkap dengan tooltip waktu **Ditambahkan** dan **Diedit**.
+  - Memperketat pembaruan `updatedAt` di [doc.ts](file:///var/www/papan-gabut/packages/board/src/yjs/doc.ts) dan `server/internal/mcp/server.go` agar hanya berubah saat isi/konten disunting (bukan saat menggeser posisi, mengubah ukuran, atau auto-size kartu) tanpa mengotori riwayat Undo lokal (`Ctrl/Cmd+Z`).
+- Nomor versi diselaraskan ke `1.2.0` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml` dan `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.1.3] - 2026-12-12
 
 Rilis perbaikan performa kanvas dan pemulihan akselerasi GPU WebKitGTK di Desktop Linux agar panning, zoom, dan interaksi kartu kembali mulus dan responsif.

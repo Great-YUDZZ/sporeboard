@@ -3,6 +3,7 @@ import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ShapeKind } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
@@ -37,6 +38,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
 
   return (
     <motion.div
+      className={selected ? "sb-shape-node is-selected" : "sb-shape-node"}
       style={{ position: "relative", width: "100%", height: "100%", minWidth: 160, minHeight: 100 }}
       {...entryMotion}
       onClick={() => {
@@ -201,6 +203,8 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
           </button>
         </div>
       )}
+
+      <ItemTimestampTag itemMap={itemMap} variant="floating" />
     </motion.div>
   );
 }

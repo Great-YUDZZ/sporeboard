@@ -5,6 +5,7 @@ import * as Y from "yjs";
 import type { ProgressStatus } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
+import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { CollaborativeNoteEditor } from "../editor/CollaborativeNoteEditor.js";
@@ -187,20 +188,20 @@ function ProgressNodeInner({ id, data, selected }: NodeProps) {
           interactive={isEditing}
           placeholderText="Catat detail ide, kemajuan, atau hambatan yang sedang dihadapi..."
           onFocusChange={(focused) => onSetEditingItem(focused ? id : null)}
+          onLocalContentChange={() => boardDoc.scheduleItemContentTouch(id)}
         />
       </div>
 
       <div className="sb-node-footer">
-        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+        <div className="sb-node-footer-meta">
           {isAgent && (
             <span className="sb-agent-ring-badge">
               <span className="sb-agent-ring-dot" aria-hidden="true" />
               agent
             </span>
           )}
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {ownerName}
-          </span>
+          <span className="sb-node-footer-author">{ownerName}</span>
+          <ItemTimestampTag itemMap={itemMap} />
           {typingPeers.length > 0 && (
             <span className="sb-typing-pill">{typingPeers[0].user.name} mengetik</span>
           )}

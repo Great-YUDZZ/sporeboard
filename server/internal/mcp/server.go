@@ -1627,7 +1627,6 @@ func (s *Service) moveBoardItem(ctx context.Context, opts moveItemOpts) (moveIte
 		ctx, opts.BoardID, itemID, targetW, targetH, prefX, prefY, opts.NearItemID, opts.Direction,
 	)
 
-	now := time.Now().UnixMilli()
 	updatedEdges := 0
 	_, err = s.hub.MutateBoard(ctx, opts.BoardID, func(d *ygo.Doc, txn *ygo.TransactionMut) error {
 		items := ygo.MapIn(txn, "items")
@@ -1639,7 +1638,6 @@ func (s *Service) moveBoardItem(ctx context.Context, opts moveItemOpts) (moveIte
 		target.Set(txn, "y", finalY)
 		target.Set(txn, "width", targetW)
 		target.Set(txn, "height", targetH)
-		target.Set(txn, "updatedAt", now)
 
 		if opts.RecomputeEdges {
 			boxes[itemID] = itemBox{
@@ -1766,7 +1764,6 @@ func (s *Service) arrangeBoardItems(ctx context.Context, opts arrangeItemsOpts) 
 		opts.StartY,
 	)
 
-	now := time.Now().UnixMilli()
 	arranged := make([]arrangedPos, 0, len(selected))
 	updatedEdges := 0
 
@@ -1783,7 +1780,6 @@ func (s *Service) arrangeBoardItems(ctx context.Context, opts arrangeItemsOpts) 
 			}
 			m.Set(txn, "x", pos[0])
 			m.Set(txn, "y", pos[1])
-			m.Set(txn, "updatedAt", now)
 
 			updatedBox := b
 			updatedBox.X = pos[0]

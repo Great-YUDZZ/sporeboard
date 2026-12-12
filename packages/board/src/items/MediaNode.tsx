@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import type { ItemType } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
+import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import {
   detectPreviewKind,
@@ -94,7 +95,6 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
             itemMap.set("width", res.idealSize.width);
             itemMap.set("height", res.idealSize.height);
             itemMap.set("autoSized", true);
-            itemMap.set("updatedAt", Date.now());
           });
         }
       })
@@ -120,7 +120,6 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
       itemMap.set("width", fitted.width);
       itemMap.set("height", fitted.height);
       itemMap.set("autoSized", true);
-      itemMap.set("updatedAt", Date.now());
     });
   };
 
@@ -246,6 +245,8 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
             </button>
           )}
         </div>
+
+        <ItemTimestampTag itemMap={itemMap} variant="floating" />
       </motion.div>
     );
   }
@@ -460,7 +461,10 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
       </div>
 
       <div className="sb-node-footer">
-        <span>{formatBytes(fileSize)}</span>
+        <div className="sb-node-footer-meta">
+          <span className="sb-node-footer-author">{formatBytes(fileSize)}</span>
+          <ItemTimestampTag itemMap={itemMap} />
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <button
             type="button"

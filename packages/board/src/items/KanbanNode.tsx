@@ -5,6 +5,7 @@ import * as Y from "yjs";
 import type { TaskStatus } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
+import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { generateClientId } from "../yjs/doc.js";
@@ -90,6 +91,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
           entry.set("claimedByName", "");
           entry.set("claimedAt", 0);
           tasksArray.push([entry]);
+          itemMap.set("updatedAt", Date.now());
         });
       }
       setTaskTitle("");
@@ -119,6 +121,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
           raw.set("claimedByName", author.name);
           raw.set("claimedAt", Date.now());
         }
+        itemMap.set("updatedAt", Date.now());
       });
     };
 
@@ -140,6 +143,7 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
       boardDoc.transactLocal(() => {
         if (index >= 0 && index < tasksArray.length) {
           tasksArray.delete(index, 1);
+          itemMap.set("updatedAt", Date.now());
         }
       });
     };
@@ -457,7 +461,12 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
       </div>
 
       <div className="sb-node-footer">
-        <span>Seret atau klik tombol kolom untuk memindahkan tugas (AI agent maksimal sampai Tinjau)</span>
+        <div className="sb-node-footer-meta">
+          <span className="sb-node-footer-author">
+            Seret atau klik tombol kolom untuk memindahkan tugas (AI agent maksimal sampai Tinjau)
+          </span>
+          <ItemTimestampTag itemMap={itemMap} />
+        </div>
         <button type="button" className="sb-icon-btn nodrag" aria-label="Diskusi Kanban" onClick={() => onOpenComments(id)}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M3 4.5a1.5 1.5 0 011.5-1.5h7A1.5 1.5 0 0113 4.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.2V11H4.5A1.5 1.5 0 013 9.5v-5z" strokeLinejoin="round" />

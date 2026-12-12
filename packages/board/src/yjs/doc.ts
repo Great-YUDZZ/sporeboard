@@ -81,6 +81,7 @@ export class SporeBoardDoc {
   readonly edges: Y.Map<Y.Map<unknown>>;
   readonly comments: Y.Map<Y.Map<unknown>>;
   readonly undoManager: Y.UndoManager;
+  private readonly contentTouchTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(boardId: string, existingDoc?: Y.Doc) {
     this.doc = existingDoc ?? new Y.Doc();
@@ -124,7 +125,6 @@ export class SporeBoardDoc {
     this.transactLocal(() => {
       item.set("x", Math.round(x));
       item.set("y", Math.round(y));
-      item.set("updatedAt", Date.now());
     });
   }
 
@@ -134,8 +134,28 @@ export class SporeBoardDoc {
     this.transactLocal(() => {
       item.set("width", Math.max(180, Math.round(width)));
       item.set("height", Math.max(100, Math.round(height)));
-      item.set("updatedAt", Date.now());
     });
+  }
+
+  // Memperbarui stempel waktu konten item tanpa mencemari riwayat Y.UndoManager lokal.
+  touchItemContentUpdatedAt(itemId: string, stamp = Date.now()): void {
+    const item = this.items.get(itemId);
+    if (!item) return;
+    this.doc.transact(() => {
+      item.set("updatedAt", stamp);
+      this.meta.set("updatedAt", stamp);
+    }, "content-timestamp");
+  }
+
+  // Debounce pembaruan updatedAt saat pengguna mengetik di Y.Text (catatan/progres/kode).
+  scheduleItemContentTouch(itemId: string, delayMs = 600): void {
+    const prev = this.contentTouchTimers.get(itemId);
+    if (prev) clearTimeout(prev);
+    const timer = setTimeout(() => {
+      this.contentTouchTimers.delete(itemId);
+      this.touchItemContentUpdatedAt(itemId);
+    }, delayMs);
+    this.contentTouchTimers.set(itemId, timer);
   }
 
   updateItemField(itemId: string, key: string, value: unknown): void {
@@ -518,6 +538,8 @@ export class SporeBoardDoc {
   }
 
   destroy(): void {
+    this.contentTouchTimers.forEach((timer) => clearTimeout(timer));
+    this.contentTouchTimers.clear();
     this.undoManager.destroy();
   }
 }

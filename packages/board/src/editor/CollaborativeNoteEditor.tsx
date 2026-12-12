@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react";
 import * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
 import { defaultKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { yCollab } from "y-codemirror.next";
+import { noteLivePreviewExtension, toggleInlineMarkdown } from "./noteMarkdown.js";
 
 export interface CollaborativeNoteEditorProps {
   yText: Y.Text;
@@ -15,10 +16,11 @@ export interface CollaborativeNoteEditorProps {
   readOnly?: boolean;
   interactive?: boolean;
   onFocusChange?: (focused: boolean) => void;
+  onLocalContentChange?: () => void;
 }
 
 // Editor ringan CodeMirror 6 terikat langsung ke Y.Text via y-codemirror.next
-// sehingga dua pengguna dapat mengetik bersamaan pada note yang sama tanpa konflik.
+// dengan Live Preview Markdown (bold/italic lewat shortcut Ctrl/Cmd+B dan Ctrl/Cmd+I).
 export function CollaborativeNoteEditor({
   yText,
   awareness = null,
@@ -27,6 +29,7 @@ export function CollaborativeNoteEditor({
   readOnly = false,
   interactive = true,
   onFocusChange,
+  onLocalContentChange,
 }: CollaborativeNoteEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -35,6 +38,8 @@ export function CollaborativeNoteEditor({
   interactiveRef.current = interactive;
   const focusCbRef = useRef(onFocusChange);
   focusCbRef.current = onFocusChange;
+  const contentChangeCbRef = useRef(onLocalContentChange);
+  contentChangeCbRef.current = onLocalContentChange;
 
   useEffect(() => {
     const parent = hostRef.current;
@@ -51,9 +56,40 @@ export function CollaborativeNoteEditor({
       },
     });
 
+    const formatKeymap = keymap.of([
+      {
+        key: "Mod-b",
+        preventDefault: true,
+        run: (view) => {
+          if (readOnly || !interactiveRef.current) return false;
+          return toggleInlineMarkdown(view, "**");
+        },
+      },
+      {
+        key: "Mod-i",
+        preventDefault: true,
+        run: (view) => {
+          if (readOnly || !interactiveRef.current) return false;
+          return toggleInlineMarkdown(view, "*");
+        },
+      },
+    ]);
+
+    const updateListener = EditorView.updateListener.of((update) => {
+      if (!update.docChanged) return;
+      const isLocalUserEdit = update.transactions.some(
+        (tr) => tr.docChanged && Boolean(tr.annotation(Transaction.userEvent)),
+      );
+      if (isLocalUserEdit) {
+        contentChangeCbRef.current?.();
+      }
+    });
+
     const extensions = [
+      formatKeymap,
       keymap.of(defaultKeymap),
       markdown(),
+      noteLivePreviewExtension,
       EditorView.lineWrapping,
       cmPlaceholder(placeholderText),
       EditorState.readOnly.of(readOnly),
@@ -61,6 +97,7 @@ export function CollaborativeNoteEditor({
         EditorView.editable.of(interactiveRef.current && !readOnly),
       ),
       focusListeners,
+      updateListener,
       yCollab(yText, awareness ?? null, {
         undoManager: undoManager ?? false,
       }),

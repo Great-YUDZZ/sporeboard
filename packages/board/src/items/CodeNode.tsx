@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import * as Y from "yjs";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
+import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { CollaborativeCodeEditor } from "../editor/CollaborativeCodeEditor.js";
 import {
@@ -168,14 +169,14 @@ function CodeNodeInner({ id, data, selected }: NodeProps) {
           readOnly={readOnly}
           interactive={isEditing}
           onFocusChange={(focused) => onSetEditingItem(focused ? id : null)}
+          onLocalContentChange={() => boardDoc.scheduleItemContentTouch(id)}
         />
       </div>
 
       <div className="sb-node-footer">
-        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {createdByName}
-          </span>
+        <div className="sb-node-footer-meta">
+          <span className="sb-node-footer-author">{createdByName}</span>
+          <ItemTimestampTag itemMap={itemMap} />
           {typingPeers.length > 0 && (
             <span className="sb-typing-pill">
               {typingPeers[0].user.name} sedang mengetik

@@ -275,6 +275,62 @@ a:focus-visible {
   color: var(--sb-text-muted);
 }
 
+.sb-node-footer-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sb-node-footer-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.sb-item-timestamp {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-inset);
+  color: var(--sb-text-muted);
+  font-size: 10.5px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.sb-item-timestamp.is-edited {
+  color: var(--sb-text-secondary);
+}
+
+.sb-item-timestamp.is-floating {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 10;
+  background: var(--sb-bg-surface);
+  box-shadow: var(--sb-shadow-card);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--sb-ease);
+}
+
+.sb-media-pure:hover .sb-item-timestamp.is-floating,
+.sb-media-pure.is-selected .sb-item-timestamp.is-floating,
+.sb-shape-node:hover .sb-item-timestamp.is-floating,
+.sb-shape-node.is-selected .sb-item-timestamp.is-floating {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .sb-agent-ring-badge {
   display: inline-flex;
   align-items: center;
@@ -357,6 +413,22 @@ a:focus-visible {
   min-height: 68px;
   font-size: 13px;
   color: var(--sb-text-secondary);
+}
+
+.sb-cm-host .sb-md-bold {
+  font-weight: 700;
+  color: var(--sb-text-primary);
+}
+
+.sb-cm-host .sb-md-italic {
+  font-style: italic;
+}
+
+.sb-cm-host .sb-md-marker {
+  color: var(--sb-text-muted);
+  font-weight: 400;
+  font-style: normal;
+  opacity: 0.65;
 }
 
 .sb-cm-host .cm-editor {
