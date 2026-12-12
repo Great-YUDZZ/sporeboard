@@ -4,6 +4,18 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.1.3] - 2026-12-12
+
+Rilis perbaikan performa kanvas dan pemulihan akselerasi GPU WebKitGTK di Desktop Linux agar panning, zoom, dan interaksi kartu kembali mulus dan responsif.
+
+### Perbaikan & Optimasi Performa
+- **Pulihkan GPU Compositing Desktop Linux (`apps/desktop/src-tauri/src/main.rs`)**: Menghapus pemaksaan `WEBKIT_DISABLE_DMABUF_RENDERER=1` sehingga WebKitGTK kembali menggunakan akselerasi GPU DMA-BUF alih-alih jatuh ke software/CPU compositing.
+- **Throttle Reflow Saat Pan/Drag (`packages/board/src/canvas/SporeCanvas.tsx`)**: Men-throttle pemanggilan `rf.screenToFlowPosition` di `handlePointerMove` (`80ms` gerak biasa, `150ms` saat menekan klik/panning) agar tidak memicu layout reflow di setiap frame geser, serta menurunkan ambang virtualisasi `onlyRenderVisibleElements` ke `> 24` node.
+- **Isolasi Layout Kartu (`packages/board/src/styles/board.css`)**: Menambahkan `contain: layout style` pada `.sb-node-card` untuk menekan biaya repaint saat pan dan zoom tanpa memotong 4 titik handle panah.
+- Nomor versi diselaraskan ke `1.1.3` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml` dan `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.1.2] - 2026-12-11
 
 Rilis peningkatan besar pada MCP Server untuk tata letak kanvas AI agent, panah hifa 4 sisi, jaminan anti-tumpuk berbasis bounding box asli, serta Skill Sporeboard MCP.

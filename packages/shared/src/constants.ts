@@ -4,7 +4,7 @@ export const ROOM_TERM = "Koloni" as const;
 export const APP_LICENSE = "AGPL-3.0" as const;
 export const GITHUB_REPO_SLUG = "Great-YUDZZ/sporeboard" as const;
 export const SOURCE_REPO_URL = `https://github.com/${GITHUB_REPO_SLUG}` as const;
-export const APP_RELEASE_VERSION = "1.1.2" as const;
+export const APP_RELEASE_VERSION = "1.1.3" as const;
 
 // ID paket Android sementara; wajib dikunci final sebelum APK pertama dibagikan.
 export const ANDROID_PACKAGE_ID = "id.sporeboard.app" as const;

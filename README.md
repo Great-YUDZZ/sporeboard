@@ -25,27 +25,27 @@ Lihat riwayat pembaruan lengkap di [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Unduh Sporeboard (`v1.1.2`)
+## Unduh Sporeboard (`v1.1.3`)
 
 Untuk pengguna laptop/PC biasa, cukup unduh dan pasang aplikasi desktop sesuai sistem operasi. Server lokal sudah dibundel dan otomatis menyala saat aplikasi dibuka tanpa perlu terminal.
 
 | Platform | Paket Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows (64-bit)** | [Sporeboard_1.1.2_x64-setup.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/Sporeboard_1.1.2_x64-setup.exe) / [Sporeboard_1.1.2_x64_en-US.msi](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/Sporeboard_1.1.2_x64_en-US.msi) | Installer desktop (server lokal otomatis aktif) |
-| **Linux (Ubuntu / Debian)** | [Sporeboard_1.1.2_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/Sporeboard_1.1.2_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
-| **Linux (Portable)** | [Sporeboard_1.1.2_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/Sporeboard_1.1.2_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
-| **Android** | [Sporeboard_1.1.2_android.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/Sporeboard_1.1.2_android.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
-| **VS Code & Antigravity IDE** | [sporeboard-ide-1.1.2.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/sporeboard-ide-1.1.2.vsix) | Ekstensi webview kanvas + generator config MCP |
+| **Windows (64-bit)** | [Sporeboard_1.1.3_x64-setup.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/Sporeboard_1.1.3_x64-setup.exe) / [Sporeboard_1.1.3_x64_en-US.msi](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/Sporeboard_1.1.3_x64_en-US.msi) | Installer desktop (server lokal otomatis aktif) |
+| **Linux (Ubuntu / Debian)** | [Sporeboard_1.1.3_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/Sporeboard_1.1.3_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
+| **Linux (Portable)** | [Sporeboard_1.1.3_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/Sporeboard_1.1.3_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
+| **Android** | [Sporeboard_1.1.3_android.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/Sporeboard_1.1.3_android.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
+| **VS Code & Antigravity IDE** | [sporeboard-ide-1.1.3.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/sporeboard-ide-1.1.3.vsix) | Ekstensi webview kanvas + generator config MCP |
 
-Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v1.1.2).
+Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v1.1.3).
 
 ### Server Mandiri (Opsional untuk VPS / Self-Host 24 Jam)
 
 Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini hanya untuk pengguna yang ingin menghosting Sporeboard di VPS, Raspberry Pi, atau server kantor lewat terminal (Web UI sudah tertanam di dalamnya):
 
-- **Linux x86_64**: [sporeboard-server-linux-amd64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/sporeboard-server-linux-amd64)
-- **Linux ARM64**: [sporeboard-server-linux-arm64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/sporeboard-server-linux-arm64)
-- **Windows x86_64**: [sporeboard-server-windows-amd64.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.2/sporeboard-server-windows-amd64.exe)
+- **Linux x86_64**: [sporeboard-server-linux-amd64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/sporeboard-server-linux-amd64)
+- **Linux ARM64**: [sporeboard-server-linux-arm64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/sporeboard-server-linux-arm64)
+- **Windows x86_64**: [sporeboard-server-windows-amd64.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.1.3/sporeboard-server-windows-amd64.exe)
 
 ---
 
@@ -67,7 +67,7 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 
 ### 1. Mulai Cepat di Desktop (Windows & Linux)
 
-1. Unduh dan pasang paket desktop (`Sporeboard_1.1.2_x64-setup.exe` / `.msi` untuk Windows, atau `.deb` / `.AppImage` untuk Linux).
+1. Unduh dan pasang paket desktop (`Sporeboard_1.1.3_x64-setup.exe` / `.msi` untuk Windows, atau `.deb` / `.AppImage` untuk Linux).
 2. Buka aplikasi **Sporeboard**. Server lokal Go akan menyala otomatis di port kosong tanpa perlu menjalankan terminal.
 3. Di layar awal:
    - Pilih **Buat koloni** untuk membuat ruang kerja baru milikmu, masukkan nama tampilan serta warna kursor, lalu klik masuk.
