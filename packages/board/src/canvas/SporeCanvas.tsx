@@ -122,6 +122,7 @@ function SporeCanvasInner({
   const hoveredTargetRef = useRef<HandleTargetRef | null>(null);
   const seenItemIdsRef = useRef<Set<string>>(new Set());
   const rfInstanceRef = useRef<ReactFlowInstance<Node<SporeNodeData>, Edge> | null>(null);
+  const lastCursorSampleRef = useRef<number>(0);
 
   hoveredTargetRef.current = hoveredTargetHandle;
 
@@ -578,10 +579,18 @@ function SporeCanvasInner({
   const handlePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (!onCursorMove && !pendingConnection) return;
-      const pt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
       if (pendingConnection) {
+        const pt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
         setPointerFlowPos(pt);
+        onCursorMove?.(pt);
+        return;
       }
+      // Throttle screenToFlowPosition agar tidak memicu layout reflow di setiap pixel pan/drag.
+      const now = performance.now();
+      const minGapMs = (e.buttons & 1) !== 0 ? 150 : 80;
+      if (now - lastCursorSampleRef.current < minGapMs) return;
+      lastCursorSampleRef.current = now;
+      const pt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
       onCursorMove?.(pt);
     },
     [rf, onCursorMove, pendingConnection],
@@ -735,7 +744,7 @@ function SporeCanvasInner({
           onInit={(inst) => {
             rfInstanceRef.current = inst;
           }}
-          onlyRenderVisibleElements={nodes.length > 50}
+          onlyRenderVisibleElements={nodes.length > 24}
           snapToGrid={snapToGrid}
           snapGrid={[16, 16]}
           minZoom={0.2}

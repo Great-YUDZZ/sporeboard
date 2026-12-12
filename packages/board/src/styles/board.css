@@ -195,6 +195,7 @@ a:focus-visible {
   border-radius: 12px;
   box-shadow: var(--sb-shadow-card);
   color: var(--sb-text-primary);
+  contain: layout style;
   transition: border-color 120ms var(--sb-ease), box-shadow 120ms var(--sb-ease);
 }
 
