@@ -157,13 +157,14 @@ jobs:
           npx --yes @tauri-apps/cli@2 android init --ci 2>&1 | tee /tmp/android-build.log
 
       # android init membuat proyek template dengan ikon bawaan Tauri; regenerasi semua
-      # ikon launcher dari logo resmi lalu salin ke res/ proyek yang baru dibuat,
-      # serta aktifkan izin trafik HTTP LAN (cleartext) di AndroidManifest & network_security_config.
+      # ikon launcher dari logo khusus Android (safe-zone 62% agar tidak terpotong mask adaptif),
+      # aktifkan izin trafik HTTP LAN (cleartext) di AndroidManifest & network_security_config,
+      # dan pasang WindowInsets listener di MainActivity agar WebView tidak tertutup kamera/status bar.
       - name: Generate Launcher Icons from Brand Logo
         working-directory: apps/desktop
         run: |
           set -o pipefail
-          npx --yes @tauri-apps/cli@2 icon src-tauri/icons/app-icon.png 2>&1 | tee -a /tmp/android-build.log
+          npx --yes @tauri-apps/cli@2 icon src-tauri/icons/app-icon-android.png 2>&1 | tee -a /tmp/android-build.log
           RES="src-tauri/gen/android/app/src/main/res"
           if [ -d "$RES" ]; then
             cp -r src-tauri/icons/android/mipmap-* src-tauri/icons/android/values "$RES"/
@@ -185,6 +186,42 @@ jobs:
           if 'android:networkSecurityConfig=' not in text:
               text = text.replace('<application', '<application\n        android:networkSecurityConfig="@xml/network_security_config"', 1)
           path.write_text(text, encoding="utf-8")
+          PY
+          fi
+          MAIN_ACT="$(find src-tauri/gen/android/app/src/main/java -name 'MainActivity.kt' | head -1)"
+          if [ -n "$MAIN_ACT" ] && [ -f "$MAIN_ACT" ]; then
+            python3 - "$MAIN_ACT" <<'PY'
+          import sys
+          import textwrap
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          text = path.read_text(encoding="utf-8")
+          if "setOnApplyWindowInsetsListener" not in text:
+              pkg_line = next((ln for ln in text.splitlines() if ln.startswith("package ")), "package id.sporeboard.app")
+              patched = textwrap.dedent(f"""\
+              {pkg_line}
+
+              import android.os.Bundle
+              import android.view.View
+              import androidx.core.view.ViewCompat
+              import androidx.core.view.WindowInsetsCompat
+
+              class MainActivity : TauriActivity() {{
+                override fun onCreate(savedInstanceState: Bundle?) {{
+                  super.onCreate(savedInstanceState)
+                  val content = findViewById<View>(android.R.id.content)
+                  ViewCompat.setOnApplyWindowInsetsListener(content) {{ view, windowInsets ->
+                    val insets = windowInsets.getInsets(
+                      WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                    )
+                    view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+                    WindowInsetsCompat.CONSUMED
+                  }}
+                }}
+              }}
+              """)
+              path.write_text(patched, encoding="utf-8")
           PY
           fi
 

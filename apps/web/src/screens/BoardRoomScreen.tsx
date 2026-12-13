@@ -489,8 +489,8 @@ export function BoardRoomScreen({
 
       <div style={{ flex: 1, position: "relative", minWidth: 0 }}>
         <header className="board-topbar">
-          <div className="board-topbar-pill">
-            <button type="button" className="btn-secondary" style={{ minHeight: 32, padding: "0 10px" }} onClick={onBack}>
+          <div className="board-topbar-pill board-topbar-left">
+            <button type="button" className="btn-secondary board-topbar-btn" onClick={onBack}>
               Kembali
             </button>
             {editingTitle ? (
@@ -499,7 +499,7 @@ export function BoardRoomScreen({
                   e.preventDefault();
                   void handleSaveTitle();
                 }}
-                style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 4, minWidth: 0 }}
               >
                 <input
                   type="text"
@@ -516,25 +516,23 @@ export function BoardRoomScreen({
                   autoFocus
                   disabled={savingTitle}
                   aria-label="Ganti nama kanvas"
-                  style={{ minHeight: 30, width: 170, padding: "2px 8px", fontSize: 13 }}
+                  style={{ minHeight: 30, width: 140, maxWidth: "42vw", padding: "2px 8px", fontSize: 13 }}
                 />
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className="btn-primary board-topbar-btn"
                   disabled={savingTitle}
-                  style={{ minHeight: 30, padding: "0 8px", fontSize: 12 }}
                 >
                   {savingTitle ? "..." : "Simpan"}
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="btn-secondary board-topbar-btn"
                   onClick={() => {
                     setDraftTitle(board.title);
                     setEditingTitle(false);
                   }}
                   disabled={savingTitle}
-                  style={{ minHeight: 30, padding: "0 8px", fontSize: 12 }}
                 >
                   Batal
                 </button>
@@ -542,6 +540,7 @@ export function BoardRoomScreen({
             ) : (
               <button
                 type="button"
+                className="board-title-btn"
                 onClick={() => {
                   if (!benchmarkMode) {
                     setDraftTitle(board.title);
@@ -550,30 +549,16 @@ export function BoardRoomScreen({
                 }}
                 title={benchmarkMode ? board.title : "Klik untuk ganti nama kanvas"}
                 style={{
-                  background: "transparent",
-                  border: "none",
-                  padding: "2px 6px",
-                  borderRadius: 6,
                   cursor: benchmarkMode ? "default" : "pointer",
-                  color: "inherit",
-                  font: "inherit",
-                  fontSize: 14,
-                  fontWeight: 700,
-                  maxWidth: 220,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
                 }}
               >
                 {board.title}
               </button>
             )}
             <span
+              className="board-status-badge"
+              title={statusText[syncStatus]}
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                fontSize: 12,
                 color: syncStatus === "connected" ? "var(--sb-accent-sage)" : "var(--sb-status-blocker)",
               }}
             >
@@ -583,18 +568,18 @@ export function BoardRoomScreen({
                   background: syncStatus === "connected" ? "var(--sb-accent-sage)" : "var(--sb-status-blocker)",
                 }}
               />
-              {statusText[syncStatus]}
+              <span className="board-status-label">{statusText[syncStatus]}</span>
             </span>
           </div>
 
-          <div className="board-topbar-pill">
-            <span style={{ fontSize: 12, color: "var(--sb-text-muted)" }}>
+          <div className="board-topbar-pill board-topbar-right">
+            <span className="board-online-count">
               {remotePeers.length + 1} online
             </span>
             <div className="cursor-popover-anchor" ref={cursorPopoverRef}>
               <button
                 type="button"
-                className="btn-secondary cursor-topbar-btn"
+                className="btn-secondary cursor-topbar-btn board-topbar-btn"
                 aria-expanded={cursorPopoverOpen}
                 aria-label="Ubah warna cursor"
                 onClick={() => setCursorPopoverOpen((v) => !v)}
@@ -602,7 +587,7 @@ export function BoardRoomScreen({
                 <span className="cursor-topbar-icon" aria-hidden="true">
                   <CursorArrowSvg color={session.color} size={15} />
                 </span>
-                <span>Cursor</span>
+                <span className="cursor-topbar-label">Cursor</span>
               </button>
 
               <AnimatePresence>
@@ -629,19 +614,17 @@ export function BoardRoomScreen({
             </div>
             <button
               type="button"
-              className="btn-secondary"
-              style={{ minHeight: 32, padding: "0 10px" }}
+              className="btn-secondary board-topbar-btn"
               onClick={onToggleTheme}
             >
               {theme === "light" ? "Gelap" : "Terang"}
             </button>
             <button
               type="button"
-              className="btn-secondary"
-              style={{ minHeight: 32, padding: "0 10px" }}
+              className="btn-secondary board-topbar-btn"
               onClick={() => setDrawerOpen((v) => !v)}
             >
-              {drawerOpen ? "Tutup panel" : "Panel"}
+              {drawerOpen ? "Tutup" : "Panel"}
             </button>
           </div>
         </header>

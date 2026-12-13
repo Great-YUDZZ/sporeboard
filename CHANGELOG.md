@@ -4,6 +4,22 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.2.1] - 2026-12-13
+
+Rilis perbaikan ketajaman teks di Desktop Windows/Linux serta penyempurnaan tata letak, safe-area kamera/status bar, dan ikon adaptif di Android.
+
+### Perbaikan & Penyempurnaan UI/UX
+- **Ketajaman Teks & Anti-Blur Kanvas Windows/Linux (`packages/board/src/styles/board.css`)**:
+  - Menghapus `will-change: transform` dan `backface-visibility: hidden` dari `.sb-canvas-shell .react-flow__viewport` serta melepas `-webkit-font-smoothing: antialiased` global agar WebView2 Windows dan WebKitGTK Linux merender teks secara tajam pada DPI native di tiap level zoom tanpa layer bitmap terkompresi.
+  - Menaikkan kontras isi catatan (`.sb-cm-host` / `.cm-editor`) ke `--sb-text-primary` serta mempertegas `--sb-text-secondary` dan `--sb-text-muted` untuk mode terang dan gelap.
+- **Tata Letak Mobile/Android, Safe-Area Kamera, & Ikon Adaptif (`apps/web`, `packages/board`, `.github/workflows/release.yml`)**:
+  - Menambahkan sumber ikon khusus Android `apps/desktop/src-tauri/icons/app-icon-android.png` (safe-zone 62% agar pas di dalam mask Adaptive Icon 66%).
+  - Memasang `ViewCompat.setOnApplyWindowInsetsListener` (`systemBars` + `displayCutout`) pada `MainActivity.kt` di pipeline build Android serta `viewport-fit=cover` + `env(safe-area-inset-*)` di CSS agar header dan kontrol tidak tertutup kamera depan maupun gesture bar bawah.
+  - Merapikan topbar kanvas mobile (`BoardRoomScreen.tsx` + `app.css`) agar seluruh tombol tampil utuh tanpa terpotong ke kanan, memperbaiki celah kosong besar di sidebar `ColonyWorkspaceScreen` mobile, memberi jarak pada angka tab `Papan` / `Sampah`, serta menyembunyikan `MiniMap` dan mengangkat tombol zoom di atas `FloatingDock` pada layar sempit.
+- Nomor versi diselaraskan ke `1.2.1` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml` dan `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.2.0] - 2026-12-12
 
 Rilis penambahan format teks tebal/miring di catatan melalui pintasan papan ketik dan penanda waktu penambahan serta penyuntingan item di kanvas.

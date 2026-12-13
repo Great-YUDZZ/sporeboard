@@ -9,8 +9,8 @@
   --sb-border-hairline: #E6E6E1;
   --sb-border-strong: #CFCFC8;
   --sb-text-primary: #171715;
-  --sb-text-secondary: #575752;
-  --sb-text-muted: #6E6E68;
+  --sb-text-secondary: #43433E;
+  --sb-text-muted: #5C5C56;
   --sb-action-primary-bg: #171715;
   --sb-action-primary-text: #FFFFFF;
   --sb-accent-sage: #26684E;
@@ -49,8 +49,8 @@
   --sb-border-hairline: #262826;
   --sb-border-strong: #3A3D3A;
   --sb-text-primary: #EFEFED;
-  --sb-text-secondary: #A1A19B;
-  --sb-text-muted: #82827C;
+  --sb-text-secondary: #B5B5AF;
+  --sb-text-muted: #94948E;
   --sb-action-primary-bg: #EFEFED;
   --sb-action-primary-text: #111211;
   --sb-accent-sage: #52B788;
@@ -96,7 +96,6 @@ body,
   font-size: 14px;
   line-height: 1.5;
   overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -159,11 +158,8 @@ a:focus-visible {
   overflow: hidden;
 }
 
-.sb-canvas-shell .react-flow__viewport {
-  will-change: transform;
-  backface-visibility: hidden;
-}
-
+/* Biarkan browser/WebView2 merasterisasi vektor teks pada DPI native tiap level zoom
+   (will-change: transform + backface-visibility memicu layer bitmap blur di Windows). */
 .sb-canvas-shell .react-flow__pane {
   background: var(--sb-bg-canvas);
   cursor: grab;
@@ -412,7 +408,7 @@ a:focus-visible {
   flex: 1;
   min-height: 68px;
   font-size: 13px;
-  color: var(--sb-text-secondary);
+  color: var(--sb-text-primary);
 }
 
 .sb-cm-host .sb-md-bold {
@@ -433,7 +429,7 @@ a:focus-visible {
 
 .sb-cm-host .cm-editor {
   background: transparent;
-  color: var(--sb-text-secondary);
+  color: var(--sb-text-primary);
   height: 100%;
   outline: none;
 }
@@ -1293,13 +1289,14 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   line-height: 1.4;
 }
 
-/* Target sentuh mobile >= 44px */
+/* Target sentuh mobile & tata letak bebas tumpuk di layar sempit */
 @media (max-width: 768px) {
   .sb-dock-btn {
-    min-width: 44px;
-    min-height: 44px;
-    height: 44px;
-    padding: 0 10px;
+    min-width: 40px;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 8px;
+    flex-shrink: 0;
   }
 
   .sb-dock-btn .sb-dock-label {
@@ -1312,7 +1309,25 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   }
 
   .sb-floating-dock {
-    bottom: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 20px);
+    padding: 5px;
+    gap: 3px;
+    scrollbar-width: none;
+  }
+
+  .sb-floating-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sb-canvas-shell .react-flow__controls {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 10px !important;
+    margin: 0 !important;
+  }
+
+  .sb-canvas-shell .react-flow__minimap {
+    display: none;
   }
 }
 
