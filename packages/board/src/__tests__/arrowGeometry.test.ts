@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildArrowRenderPath,
   buildSmoothPath,
+  chaikinSmooth,
   chordShapeFromPoints,
   findSnapTarget,
   pathLength,
@@ -37,7 +38,7 @@ describe("Geometri panah gambar tangan", () => {
     expect(simplifyPath(raw, 4)).toHaveLength(3);
   });
 
-  it("menyimpan bentuk relatif chord lalu memproyeksikannya ke chord baru", () => {
+  it("menyimpan bentuk relatif pangkal lalu memproyeksikannya ke chord baru", () => {
     const drawn = [
       { x: 0, y: 0 },
       { x: 50, y: -30 },
@@ -45,35 +46,40 @@ describe("Geometri panah gambar tangan", () => {
     ];
     const shape = chordShapeFromPoints(drawn);
     expect(shape.length).toBeGreaterThan(1);
-    // Titik terdalam ada di tengah chord dengan simpangan mendekati -0.3.
-    const deepestIndex = shape.reduce(
-      (bestIndex, p, index) => (Math.abs(p[1]) > Math.abs(shape[bestIndex][1]) ? index : bestIndex),
-      0,
-    );
-    const deepest = shape[deepestIndex];
-    expect(deepest[0]).toBeCloseTo(0.5, 1);
-    expect(deepest[1]).toBeGreaterThan(-0.31);
-    expect(deepest[1]).toBeLessThan(-0.27);
+    // Elemen terakhir adalah titik ujung asli sebagai acuan arah chord.
+    expect(shape[shape.length - 1]).toEqual([100, 0]);
 
-    // Chord baru dua kali lebih panjang: bentuk ikut berskala proporsional.
+    // Titik terdalam (selain ujung) ada di tengah dengan simpangan mendekati -30.
+    const interior = shape.slice(0, -1);
+    const deepest = interior.reduce((best, p) => (Math.abs(p[1]) > Math.abs(best[1]) ? p : best), interior[0]);
+    expect(deepest[0]).toBeGreaterThan(35);
+    expect(deepest[0]).toBeLessThan(65);
+    expect(deepest[1]).toBeGreaterThan(-31);
+    expect(deepest[1]).toBeLessThan(-27);
+
+    // Chord baru dua kali lebih panjang: skala seragam dibatasi 1.8, bukan 2.
     const projected = projectChordShape(shape, { x: 0, y: 0 }, { x: 200, y: 0 });
-    expect(projected[deepestIndex].x).toBeCloseTo(shape[deepestIndex][0] * 200, 5);
-    expect(projected[deepestIndex].y).toBeCloseTo(shape[deepestIndex][1] * 200, 5);
+    const projectedDeepest = projected.reduce(
+      (best, p) => (Math.abs(p.y) > Math.abs(best.y) ? p : best),
+      projected[0],
+    );
+    expect(projectedDeepest.x).toBeCloseTo(deepest[0] * 1.8, 3);
+    expect(projectedDeepest.y).toBeCloseTo(deepest[1] * 1.8, 3);
   });
 
   it("mempertahankan bentuk loop yang berbalik arah", () => {
     const drawn = [
       { x: 0, y: 0 },
       { x: 60, y: -10 },
-      { x: 40, y: 20 },
+      { x: -20, y: 20 },
       { x: 140, y: -8 },
       { x: 120, y: 0 },
     ];
     const shape = chordShapeFromPoints(drawn);
-    const us = shape.map(([u]) => u);
-    // Ada titik yang mundur (u menurun) dan titik yang melewati ujung (u > 1).
-    expect(us.some((u, i) => i > 0 && u < us[i - 1])).toBe(true);
-    expect(us.some((u) => u > 1)).toBe(true);
+    const xs = shape.map(([x]) => x);
+    // Ada titik yang mundur melewati pangkal dan titik yang melewati ujung.
+    expect(xs.some((x) => x < 0)).toBe(true);
+    expect(xs.some((x) => x > 120)).toBe(true);
   });
 
   it("menemukan kartu terdekat dalam radius snap", () => {
@@ -99,6 +105,31 @@ describe("Geometri panah gambar tangan", () => {
     const trimmed = trimPathBetweenRects(raw, startRect, endRect);
     expect(trimmed[0]).toEqual({ x: 120, y: 50 });
     expect(trimmed[trimmed.length - 1]).toEqual({ x: 250, y: 60 });
+  });
+
+  it("membulatkan sudut tajam dengan Chaikin tanpa menggeser ujung", () => {
+    const corner = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+    ];
+    const smoothed = chaikinSmooth(corner, 2);
+    expect(smoothed[0]).toEqual({ x: 0, y: 0 });
+    expect(smoothed[smoothed.length - 1]).toEqual({ x: 100, y: 100 });
+    expect(smoothed.length).toBeGreaterThan(corner.length);
+    // Sudut maksimal antar segmen jauh di bawah 90 derajat asli.
+    let maxTurn = 0;
+    for (let i = 1; i < smoothed.length - 1; i += 1) {
+      const a = smoothed[i - 1];
+      const b = smoothed[i];
+      const c = smoothed[i + 1];
+      const angle1 = Math.atan2(b.y - a.y, b.x - a.x);
+      const angle2 = Math.atan2(c.y - b.y, c.x - b.x);
+      let diff = Math.abs(angle2 - angle1);
+      if (diff > Math.PI) diff = 2 * Math.PI - diff;
+      maxTurn = Math.max(maxTurn, diff);
+    }
+    expect(maxTurn).toBeLessThan(Math.PI / 2);
   });
 
   it("menyebar titik merata mengikuti panjang lintasan", () => {
@@ -128,9 +159,9 @@ describe("Geometri panah gambar tangan", () => {
     ];
     const shape = chordShapeFromPoints(points);
     expect(shape.length).toBeGreaterThan(12);
-    const vs = shape.map(([, v]) => v);
-    expect(Math.max(...vs)).toBeGreaterThan(0.1);
-    expect(Math.min(...vs)).toBeLessThan(-0.1);
+    const ys = shape.map(([, y]) => y);
+    expect(Math.max(...ys)).toBeGreaterThan(10);
+    expect(Math.min(...ys)).toBeLessThan(-10);
   });
 
   it("menghitung panjang jalur dan titik tengah polilin", () => {

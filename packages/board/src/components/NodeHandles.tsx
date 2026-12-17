@@ -16,8 +16,14 @@ export interface NodeHandlesProps {
 // Empat titik sisi kartu sebagai penanda target snap dan tujuan saat memindahkan
 // ujung panah. Pembuatan panah kini lewat gesture gambar, bukan klik titik sisi.
 export function NodeHandles({ nodeId }: NodeHandlesProps) {
-  const { readOnly, connectMode, pendingConnection, hoveredTargetHandle, onHandleHover } =
-    useBoardContext();
+  const {
+    readOnly,
+    connectMode,
+    pendingConnection,
+    hoveredTargetHandle,
+    onHandleHover,
+    onStartArrowFromHandle,
+  } = useBoardContext();
 
   const lockedNodeId = pendingConnection?.fixedNodeId ?? null;
   const lockedHandleId = pendingConnection?.fixedHandle ?? null;
@@ -50,7 +56,21 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
             isConnectable={false}
             data-sb-node={nodeId}
             data-sb-handle={h.id}
+            role="button"
             aria-label={`${h.label} kartu`}
+            title={`${h.label}: tarik untuk membuat panah`}
+            onPointerDown={(e) => {
+              // Saat memindahkan ujung panah, biarkan alur reconnect yang menangani.
+              if (readOnly || pendingConnection || e.button !== 0) return;
+              e.stopPropagation();
+              e.preventDefault();
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // Pointer capture tidak wajib; gesture tetap jalan lewat event bubble.
+              }
+              onStartArrowFromHandle?.(nodeId, h.id, { x: e.clientX, y: e.clientY });
+            }}
             onPointerEnter={() => {
               if (pendingConnection && lockedNodeId !== nodeId && !readOnly) {
                 onHandleHover({ nodeId, handleId: h.id });

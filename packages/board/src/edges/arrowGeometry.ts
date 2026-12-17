@@ -60,6 +60,25 @@ export function simplifyPath(points: FlowPoint[], epsilon = 4): FlowPoint[] {
   return points.filter((_, index) => keep[index]);
 }
 
+// Chaikin corner cutting: tiap sudut diganti dua titik 1/4 dan 3/4 di kedua
+// sisinya. Loop tetap terjaga, sudut tajam berubah jadi lengkung membulat.
+export function chaikinSmooth(points: FlowPoint[], passes = 2): FlowPoint[] {
+  if (points.length < 3 || passes <= 0) return points.slice();
+  let current = points;
+  for (let pass = 0; pass < passes; pass += 1) {
+    const next: FlowPoint[] = [current[0]];
+    for (let i = 0; i < current.length - 1; i += 1) {
+      const a = current[i];
+      const b = current[i + 1];
+      next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+      next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+    }
+    next.push(current[current.length - 1]);
+    current = next;
+  }
+  return current;
+}
+
 // Menyebar titik secara merata mengikuti panjang lintasan. Titik yang tidak
 // merata membuat kurva gepeng di satu sisi dan tajam di sisi lain.
 export function resamplePath(points: FlowPoint[], spacing = 10): FlowPoint[] {
@@ -96,9 +115,9 @@ export function resamplePath(points: FlowPoint[], spacing = 10): FlowPoint[] {
   return out;
 }
 
-// Menyimpan titik tengah jalur relatif chord: u sepanjang panah, v tegak lurus
-// ternormalisasi panjang chord. Lingkaran dan lengkungan balik tetap disimpan
-// apa adanya supaya bentuk gambar user tidak hilang.
+// Menyimpan jalur gambar relatif terhadap pangkal dalam satuan flow, termasuk
+// titik ujung terakhir sebagai acuan arah dan panjang chord saat digambar.
+// Bentuk jadi kaku terhadap skala: loop tetap membulat walau kartu digeser jauh.
 export function chordShapeFromPoints(points: FlowPoint[], maxPoints = 36): EdgeShapePoint[] {
   if (points.length < 3) return [];
   const start = points[0];
@@ -107,47 +126,64 @@ export function chordShapeFromPoints(points: FlowPoint[], maxPoints = 36): EdgeS
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy);
   if (len < 24) return [];
-  const ux = dx / len;
-  const uy = dy / len;
 
   // Sebar titik merata dulu agar loop tetap membulat di semua sisi.
   const evenly = resamplePath(points, Math.max(4, pathLength(points) / maxPoints));
 
   const out: EdgeShapePoint[] = [];
   for (const p of evenly) {
-    const relX = p.x - start.x;
-    const relY = p.y - start.y;
-    const u = (relX * ux + relY * uy) / len;
-    const v = (relX * -uy + relY * ux) / len;
-    // Hanya buang titik yang menempel persis di anchor pangkal/ujung.
-    const nearAnchor =
-      Math.abs(v) <= 0.02 && (Math.abs(u) <= 0.02 || Math.abs(u - 1) <= 0.02);
-    if (nearAnchor) continue;
+    const x = p.x - start.x;
+    const y = p.y - start.y;
+    // Hanya buang titik yang menempel persis di pangkal.
+    if (Math.hypot(x, y) <= 2) continue;
     const prev = out[out.length - 1];
-    if (prev && Math.abs(prev[0] - u) < 1e-3 && Math.abs(prev[1] - v) < 1e-3) continue;
-    out.push([round(u, 4), round(v, 4)]);
+    if (prev && Math.abs(prev[0] - x) < 0.5 && Math.abs(prev[1] - y) < 0.5) continue;
+    out.push([round(x, 2), round(y, 2)]);
     if (out.length >= maxPoints) break;
   }
 
+  // Titik ujung asli wajib jadi elemen terakhir sebagai acuan proyeksi.
+  const last: EdgeShapePoint = [round(dx, 2), round(dy, 2)];
+  const tail = out[out.length - 1];
+  if (!tail || Math.abs(tail[0] - last[0]) > 0.5 || Math.abs(tail[1] - last[1]) > 0.5) {
+    out.push(last);
+  } else {
+    out[out.length - 1] = last;
+  }
   return out;
 }
 
 // Memproyeksikan bentuk tersimpan ke chord baru (posisi pangkal dan ujung terkini).
+// Diputar mengikuti arah chord baru dengan skala seragam yang dibatasi, sehingga
+// bentuk loop tidak melar liar saat jarak antar kartu berubah drastis.
 export function projectChordShape(
   shape: EdgeShapePoint[],
   source: FlowPoint,
   target: FlowPoint,
 ): FlowPoint[] {
+  if (shape.length < 2) return [];
+  const end = shape[shape.length - 1];
+  const drawnLen = Math.hypot(end[0], end[1]);
+  if (drawnLen < 1) return [];
+
   const dx = target.x - source.x;
   const dy = target.y - source.y;
-  const len = Math.hypot(dx, dy);
-  if (len < 1 || shape.length === 0) return [];
-  const ux = dx / len;
-  const uy = dy / len;
-  return shape.map(([u, v]) => ({
-    x: source.x + ux * u * len - uy * v * len,
-    y: source.y + uy * u * len + ux * v * len,
-  }));
+  const newLen = Math.hypot(dx, dy);
+  if (newLen < 1) return [];
+
+  const rotation = Math.atan2(dy, dx) - Math.atan2(end[1], end[0]);
+  const scale = Math.min(1.8, Math.max(0.6, newLen / drawnLen));
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+
+  return shape.slice(0, -1).map(([x, y]) => {
+    const sx = x * scale;
+    const sy = y * scale;
+    return {
+      x: source.x + sx * cos - sy * sin,
+      y: source.y + sx * sin + sy * cos,
+    };
+  });
 }
 
 // Satu lintasan penghalus bobot 1-2-1 dengan ujung tetap di place.
@@ -229,6 +265,20 @@ export function buildArrowRenderPath(
 }
 
 // Titik tengah sisi kartu, dipakai untuk menentukan sisi snap.
+// Titik tengah sisi kartu, dipakai sebagai anchor panah dari handle.
+export function sideAnchor(rect: NodeRect, side: HandleSide): FlowPoint {
+  switch (side) {
+    case "top":
+      return { x: rect.x + rect.width / 2, y: rect.y };
+    case "right":
+      return { x: rect.x + rect.width, y: rect.y + rect.height / 2 };
+    case "bottom":
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height };
+    case "left":
+      return { x: rect.x, y: rect.y + rect.height / 2 };
+  }
+}
+
 export function nearestSide(rect: NodeRect, point: FlowPoint): HandleSide {
   const corners: Record<HandleSide, [FlowPoint, FlowPoint]> = {
     top: [

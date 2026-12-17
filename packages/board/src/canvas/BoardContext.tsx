@@ -33,6 +33,7 @@ export interface BoardContextValue {
   onSetEditingItem: (itemId: string | null) => void;
   onSetActiveEditItem: (itemId: string | null) => void;
   onHandleHover: (target: HandleTargetRef | null) => void;
+  onStartArrowFromHandle?: (nodeId: string, side: HandleSide, clientPos: { x: number; y: number }) => void;
   onStartEdgeReconnect: (
     edgeId: string,
     movingEnd: "source" | "target",

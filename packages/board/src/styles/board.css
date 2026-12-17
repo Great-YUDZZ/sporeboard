@@ -570,6 +570,8 @@ a:focus-visible {
 .sb-handle {
   width: 12px !important;
   height: 12px !important;
+  z-index: 20 !important;
+  pointer-events: all !important;
   background: var(--sb-bg-surface) !important;
   border: 1.5px solid var(--sb-border-strong) !important;
   cursor: crosshair !important;
@@ -2021,4 +2023,12 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   .sb-template-grid {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
+}
+
+/* Area sentuh titik sisi diperbesar agar mudah ditarik jadi panah */
+.sb-handle::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
 }

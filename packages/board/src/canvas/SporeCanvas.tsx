@@ -29,9 +29,11 @@ import type { ItemType, PresenceState } from "@sporeboard/shared";
 import { ArrowDraftOverlay, PendingHyphaOverlay } from "../edges/HyphaConnectionLine.js";
 import { HyphaEdge } from "../edges/HyphaEdge.js";
 import {
+  chaikinSmooth,
   chordShapeFromPoints,
   findSnapTarget,
   pathLength,
+  sideAnchor,
   simplifyPath,
   trimPathBetweenRects,
   type FlowPoint,
@@ -135,6 +137,8 @@ function SporeCanvasInner({
   const [arrowDraft, setArrowDraft] = useState<FlowPoint[] | null>(null);
   const arrowDraftRef = useRef<FlowPoint[] | null>(null);
   const arrowDraftFrameRef = useRef<number | null>(null);
+  // Saat panah dimulai dari titik sisi kartu, pangkal dan sisinya dikunci.
+  const arrowSourceRef = useRef<{ nodeId: string; side: HandleSide } | null>(null);
   const nodesRef = useRef<Node<SporeNodeData>[]>([]);
 
   hoveredTargetRef.current = hoveredTargetHandle;
@@ -216,6 +220,7 @@ function SporeCanvasInner({
       if (e.key === "Escape") {
         if (arrowDraftRef.current) {
           arrowDraftRef.current = null;
+          arrowSourceRef.current = null;
           if (arrowDraftFrameRef.current !== null) {
             cancelAnimationFrame(arrowDraftFrameRef.current);
             arrowDraftFrameRef.current = null;
@@ -522,6 +527,8 @@ function SporeCanvasInner({
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (!connectMode || readOnly || e.button !== 0) return;
       if (isInteractivePointerTarget(e.target)) return;
+      // Titik sisi punya gesture sendiri (tarik dari handle), jangan dobel.
+      if (e.target instanceof Element && e.target.closest(".sb-handle")) return;
       const point = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
       arrowDraftRef.current = [point];
       setArrowDraft([point]);
@@ -531,9 +538,26 @@ function SporeCanvasInner({
     [connectMode, readOnly, rf],
   );
 
+  // Mulai panah langsung dari salah satu titik sisi kartu tanpa mode Panah.
+  const handleStartArrowFromHandle = useCallback(
+    (nodeId: string, side: HandleSide, _clientPos: { x: number; y: number }) => {
+      if (readOnly) return;
+      const rect = collectNodeRects().find((r) => r.id === nodeId);
+      if (!rect) return;
+      const anchor = sideAnchor(rect, side);
+      arrowSourceRef.current = { nodeId, side };
+      arrowDraftRef.current = [anchor];
+      setArrowDraft([anchor]);
+      setHoveredTargetHandle(null);
+    },
+    [readOnly, collectNodeRects],
+  );
+
   // Merapikan jalur mentah lalu membuat panah menempel dalam satu transaksi.
   const finishArrowDraft = useCallback(() => {
     const raw = arrowDraftRef.current;
+    const lockedSource = arrowSourceRef.current;
+    arrowSourceRef.current = null;
     arrowDraftRef.current = null;
     if (arrowDraftFrameRef.current !== null) {
       cancelAnimationFrame(arrowDraftFrameRef.current);
@@ -545,8 +569,8 @@ function SporeCanvasInner({
     if (pathLength(raw) < 16) return;
 
     const rects = collectNodeRects();
-    const startSnap = findSnapTarget(rects, raw[0], 28);
-    const endSnap = findSnapTarget(rects, raw[raw.length - 1], 28);
+    const startSnap = lockedSource ?? findSnapTarget(rects, raw[0], 28);
+    const endSnap = findSnapTarget(rects, raw[raw.length - 1], 28, startSnap?.nodeId);
     if (!startSnap || !endSnap || startSnap.nodeId === endSnap.nodeId) {
       onNotify?.("Gambar panah dari satu kartu ke kartu lain.");
       return;
@@ -559,7 +583,8 @@ function SporeCanvasInner({
     // Buang bagian jalur yang masih di dalam kartu agar panah tidak menembus kartunya sendiri.
     const trimmed = trimPathBetweenRects(raw, sourceRect, targetRect);
     const simplified = simplifyPath(trimmed, 2);
-    const shape = chordShapeFromPoints(simplified);
+    // Haluskan sudut tajam sebelum bentuk disimpan agar loop terlihat membulat.
+    const shape = chordShapeFromPoints(chaikinSmooth(simplified, 2));
     boardDoc.createEdge(
       startSnap.nodeId,
       endSnap.nodeId,
@@ -588,6 +613,7 @@ function SporeCanvasInner({
   const handleArrowPointerCancel = useCallback(() => {
     if (!arrowDraftRef.current) return;
     arrowDraftRef.current = null;
+    arrowSourceRef.current = null;
     if (arrowDraftFrameRef.current !== null) {
       cancelAnimationFrame(arrowDraftFrameRef.current);
       arrowDraftFrameRef.current = null;
@@ -629,7 +655,7 @@ function SporeCanvasInner({
         if (Math.hypot(point.x - last.x, point.y - last.y) >= 2) {
           draft.push(point);
           scheduleArrowDraftPreview();
-          const snap = findSnapTarget(collectNodeRects(), point, 28);
+          const snap = findSnapTarget(collectNodeRects(), point, 28, arrowSourceRef.current?.nodeId);
           setHoveredTargetHandle((prev) => {
             const next = snap ? { nodeId: snap.nodeId, handleId: snap.side } : null;
             if (prev?.nodeId === next?.nodeId && prev?.handleId === next?.handleId) return prev;
@@ -723,6 +749,7 @@ function SporeCanvasInner({
       onSetEditingItem: handleSetEditingItem,
       onSetActiveEditItem: setActiveEditItemId,
       onHandleHover: setHoveredTargetHandle,
+      onStartArrowFromHandle: handleStartArrowFromHandle,
       onStartEdgeReconnect: handleStartEdgeReconnect,
       onOpenComments: handleOpenComments,
       onOpenDocumentEditor: setEditingDocItemId,
@@ -750,6 +777,7 @@ function SporeCanvasInner({
       shouldAnimateEntry,
       handleSetEditingItem,
       handleStartEdgeReconnect,
+      handleStartArrowFromHandle,
       handleOpenComments,
       onUploadFileBlob,
       handleCreateFileCopy,
@@ -844,7 +872,7 @@ function SporeCanvasInner({
 
         {nodes.length === 0 && emptyState}
 
-        {(connectMode || pendingConnection) && (
+        {(connectMode || pendingConnection || arrowDraft) && (
           <div
             role="status"
             style={{
