@@ -39,8 +39,6 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
     author,
     readOnly,
     connectMode,
-    connectSourceId,
-    onNodeTapForConnect,
     onOpenComments,
     onOpenDocumentEditor,
     onOpenLightbox,
@@ -128,7 +126,6 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
     const pureClass = [
       "sb-media-pure",
       selected ? "is-selected" : "",
-      connectSourceId === id ? "is-connect-source" : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -137,9 +134,6 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
       <motion.div
         className={pureClass}
         {...entryMotion}
-        onClick={() => {
-          if (connectMode) onNodeTapForConnect(id);
-        }}
         onDoubleClick={(e) => {
           if (itemType === "image" && !connectMode) {
             e.stopPropagation();
@@ -254,7 +248,6 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
   const cardClass = [
     "sb-node-card",
     selected ? "is-selected" : "",
-    connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -265,9 +258,6 @@ function MediaNodeInner({ id, data, selected }: NodeProps) {
     <motion.div
       className={cardClass}
       {...entryMotion}
-      onClick={() => {
-        if (connectMode) onNodeTapForConnect(id);
-      }}
     >
       <NodeResizer
         isVisible={Boolean(selected) && !readOnly}

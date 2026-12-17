@@ -18,10 +18,8 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
     boardDoc,
     readOnly,
     connectMode,
-    connectSourceId,
     activeEditItemId,
     onSetActiveEditItem,
-    onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
 
@@ -84,7 +82,6 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
     "sb-node-card",
     selected ? "is-selected" : "",
     isEditing ? "is-editing" : "",
-    connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -93,9 +90,6 @@ function TodoNodeInner({ id, data, selected }: NodeProps) {
     <motion.div
       className={cardClass}
       {...entryMotion}
-      onClick={() => {
-        if (connectMode) onNodeTapForConnect(id);
-      }}
       onDoubleClick={(e) => {
         if (!readOnly && !connectMode) {
           e.stopPropagation();

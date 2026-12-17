@@ -22,11 +22,9 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
     editingPeersByItem,
     memberNamesById,
     connectMode,
-    connectSourceId,
     activeEditItemId,
     onSetEditingItem,
     onSetActiveEditItem,
-    onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
 
@@ -61,7 +59,6 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
     "sb-node-card",
     selected ? "is-selected" : "",
     isEditing ? "is-editing" : "",
-    connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -70,11 +67,6 @@ function NoteNodeInner({ id, data, selected }: NodeProps) {
     <motion.div
       className={cardClass}
       {...entryMotion}
-      onClick={() => {
-        if (connectMode) {
-          onNodeTapForConnect(id);
-        }
-      }}
       onDoubleClick={(e) => {
         if (!readOnly && !connectMode) {
           e.stopPropagation();

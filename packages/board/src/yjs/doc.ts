@@ -31,6 +31,22 @@ export interface BoardItemSnapshot {
 
 export type HandleSide = "top" | "right" | "bottom" | "left";
 
+// Titik bentuk panah tersimpan relatif chord: [u sepanjang panah, v tegak lurus].
+export type EdgeShapePoint = [number, number];
+
+export function readEdgeShape(raw: unknown): EdgeShapePoint[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: EdgeShapePoint[] = [];
+  for (const entry of raw) {
+    if (!Array.isArray(entry) || entry.length < 2) continue;
+    const u = Number(entry[0]);
+    const v = Number(entry[1]);
+    if (!Number.isFinite(u) || !Number.isFinite(v)) continue;
+    out.push([u, v]);
+  }
+  return out;
+}
+
 export function normalizeHandleSide(raw: unknown, fallback: HandleSide): HandleSide {
   if (raw === "top" || raw === "right" || raw === "bottom" || raw === "left") {
     return raw;
@@ -47,6 +63,8 @@ export interface BoardEdgeSnapshot {
   label: string;
   createdBy: string;
   color?: string;
+  // Bentuk jalur hasil gambar tangan; null berarti panah lama yang memakai bezier bawaan.
+  shape: EdgeShapePoint[] | null;
   deleted: boolean;
   deletedWithItem: string;
   // Waktu soft-delete panah (epoch ms); 0 saat aktif.
@@ -261,6 +279,7 @@ export class SporeBoardDoc {
     sourceHandle: HandleSide = "right",
     targetHandle: HandleSide = "left",
     color?: string,
+    shape?: EdgeShapePoint[],
   ): string | null {
     if (!from || !to || from === to) return null;
     const cleanSource = normalizeHandleSide(sourceHandle, "right");
@@ -292,6 +311,9 @@ export class SporeBoardDoc {
       m.set("createdBy", createdBy);
       if (cleanColor) {
         m.set("color", cleanColor);
+      }
+      if (shape !== undefined) {
+        m.set("shape", shape);
       }
       m.set("deleted", false);
       m.set("deletedAt", 0);
@@ -458,6 +480,7 @@ export class SporeBoardDoc {
         label: String(rawMap.get("label") ?? ""),
         createdBy: String(rawMap.get("createdBy") ?? ""),
         ...(rawColor ? { color: rawColor } : {}),
+        shape: readEdgeShape(rawMap.get("shape")),
         deleted,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
         deletedAt:
@@ -491,6 +514,7 @@ export class SporeBoardDoc {
         label: String(rawMap.get("label") ?? ""),
         createdBy: String(rawMap.get("createdBy") ?? ""),
         ...(rawColor ? { color: rawColor } : {}),
+        shape: readEdgeShape(rawMap.get("shape")),
         deleted: false,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
         deletedAt: 0,

@@ -7,6 +7,8 @@ import {
   type EdgeProps,
 } from "@xyflow/react";
 import { useBoardContext } from "../canvas/BoardContext.js";
+import type { EdgeShapePoint } from "../yjs/doc.js";
+import { buildArrowRenderPath } from "./arrowGeometry.js";
 
 function offsetEndpoint(
   x: number,
@@ -43,10 +45,9 @@ function HyphaEdgeInner({
 }: EdgeProps) {
   const { boardDoc, readOnly, pendingConnection, onStartEdgeReconnect } = useBoardContext();
 
-  const isReconnectingThis =
-    pendingConnection?.kind === "reconnect" && pendingConnection.edgeId === id;
+  const isReconnectingThis = pendingConnection?.edgeId === id;
 
-  const [edgePath, labelX, labelY] = getBezierPath({
+  const [bezierPath, bezierLabelX, bezierLabelY] = getBezierPath({
     sourceX,
     sourceY,
     sourcePosition,
@@ -56,7 +57,16 @@ function HyphaEdgeInner({
     curvature: 0.32,
   });
 
-  const edgeData = data as { color?: unknown } | undefined;
+  const edgeData = data as { color?: unknown; shape?: EdgeShapePoint[] | null } | undefined;
+  const shape = edgeData?.shape ?? null;
+  // Panah hasil gambar tangan mengikuti bentuk tersimpan; panah lama tetap bezier.
+  const drawn = shape !== null
+    ? buildArrowRenderPath({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, shape)
+    : null;
+  const edgePath = drawn?.path ?? bezierPath;
+  const labelX = drawn?.mid.x ?? bezierLabelX;
+  const labelY = drawn?.mid.y ?? bezierLabelY;
+
   const ownerColor =
     typeof edgeData?.color === "string" && edgeData.color.trim()
       ? edgeData.color.trim()

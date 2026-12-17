@@ -21,10 +21,8 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
     boardDoc,
     readOnly,
     connectMode,
-    connectSourceId,
     activeEditItemId,
     onSetActiveEditItem,
-    onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
 
@@ -34,16 +32,13 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const shapeKind = (String(itemMap.get("shapeKind") ?? "rectangle") as ShapeKind);
   const label = String(itemMap.get("label") ?? itemMap.get("title") ?? "Bentuk");
 
-  const stroke = selected || connectSourceId === id ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
+  const stroke = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
 
   return (
     <motion.div
       className={selected ? "sb-shape-node is-selected" : "sb-shape-node"}
       style={{ position: "relative", width: "100%", height: "100%", minWidth: 160, minHeight: 100 }}
       {...entryMotion}
-      onClick={() => {
-        if (connectMode) onNodeTapForConnect(id);
-      }}
       onDoubleClick={(e) => {
         if (!readOnly && !connectMode) {
           e.stopPropagation();

@@ -28,10 +28,8 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
     author,
     readOnly,
     connectMode,
-    connectSourceId,
     activeEditItemId,
     onSetActiveEditItem,
-    onNodeTapForConnect,
     onOpenComments,
     onKanbanHumanAction,
   } = useBoardContext();
@@ -176,7 +174,6 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
     "sb-node-card",
     selected ? "is-selected" : "",
     isEditing ? "is-editing" : "",
-    connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -185,9 +182,6 @@ function KanbanNodeInner({ id, data, selected }: NodeProps) {
     <motion.div
       className={cardClass}
       {...entryMotion}
-      onClick={() => {
-        if (connectMode) onNodeTapForConnect(id);
-      }}
       onDoubleClick={(e) => {
         if (!readOnly && !connectMode) {
           e.stopPropagation();

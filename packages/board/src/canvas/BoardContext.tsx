@@ -4,19 +4,13 @@ import type { ItemType, PresenceState } from "@sporeboard/shared";
 import { MOTION_EASE } from "../theme/tokens.js";
 import type { BoardAuthor, HandleSide, SporeBoardDoc } from "../yjs/doc.js";
 
-export type PendingConnectionState =
-  | {
-      kind: "create";
-      sourceId: string;
-      sourceHandle: HandleSide;
-    }
-  | {
-      kind: "reconnect";
-      edgeId: string;
-      movingEnd: "source" | "target";
-      fixedNodeId: string;
-      fixedHandle: HandleSide;
-    };
+export type PendingConnectionState = {
+  kind: "reconnect";
+  edgeId: string;
+  movingEnd: "source" | "target";
+  fixedNodeId: string;
+  fixedHandle: HandleSide;
+};
 
 export interface HandleTargetRef {
   nodeId: string;
@@ -32,15 +26,12 @@ export interface BoardContextValue {
   editingPeersByItem: Record<string, PresenceState[]>;
   memberNamesById: Record<string, string>;
   connectMode: boolean;
-  connectSourceId: string | null;
   activeEditItemId: string | null;
   pendingConnection: PendingConnectionState | null;
   hoveredTargetHandle: HandleTargetRef | null;
   shouldAnimateEntry?: (itemId: string) => boolean;
   onSetEditingItem: (itemId: string | null) => void;
   onSetActiveEditItem: (itemId: string | null) => void;
-  onNodeTapForConnect: (itemId: string) => void;
-  onHandleClick: (nodeId: string, handleId: HandleSide) => void;
   onHandleHover: (target: HandleTargetRef | null) => void;
   onStartEdgeReconnect: (
     edgeId: string,

@@ -28,11 +28,9 @@ function CodeNodeInner({ id, data, selected }: NodeProps) {
     editingPeersByItem,
     memberNamesById,
     connectMode,
-    connectSourceId,
     activeEditItemId,
     onSetEditingItem,
     onSetActiveEditItem,
-    onNodeTapForConnect,
     onOpenComments,
   } = useBoardContext();
 
@@ -69,7 +67,6 @@ function CodeNodeInner({ id, data, selected }: NodeProps) {
     "sb-code-node",
     selected ? "is-selected" : "",
     isEditing ? "is-editing" : "",
-    connectSourceId === id ? "is-connect-source" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -78,11 +75,6 @@ function CodeNodeInner({ id, data, selected }: NodeProps) {
     <motion.div
       className={cardClass}
       {...entryMotion}
-      onClick={() => {
-        if (connectMode) {
-          onNodeTapForConnect(id);
-        }
-      }}
       onDoubleClick={(e) => {
         if (!readOnly && !connectMode) {
           e.stopPropagation();

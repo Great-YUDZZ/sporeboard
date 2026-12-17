@@ -151,6 +151,28 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(edges[0].id).toBe(edgeId);
   });
 
+  it("menyimpan bentuk panah gambar tangan dan mengembalikannya lewat snapshot", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const board = new SporeBoardDoc("board-arrow-shape");
+    const n1 = registry.createItemYMap("note", { x: 0, y: 0 }, authorA, { title: "Asal" });
+    const n2 = registry.createItemYMap("note", { x: 360, y: 0 }, authorA, { title: "Tujuan" });
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+
+    const shape: [number, number][] = [[0.25, -0.1], [0.5, -0.16], [0.75, -0.08]];
+    const edgeId = board.createEdge(n1.id, n2.id, "", authorA.userId, "right", "left", authorA.color, shape);
+    expect(edgeId).toBeTruthy();
+    const edge = board.listActiveEdges().find((e) => e.id === edgeId);
+    expect(edge?.shape).toEqual(shape);
+
+    // Panah lama tanpa bentuk tetap null agar render bezier lama dipertahankan.
+    const legacyId = board.createEdge(n2.id, n1.id, "", authorA.userId);
+    const legacy = board.listActiveEdges().find((e) => e.id === legacyId);
+    expect(legacy?.shape).toBeNull();
+  });
+
   it("reconcileNodesFromYjs selalu menjaga measured/width/height saat drag agar tidak flicker visibility:hidden", () => {
     const registry = new ItemKindRegistry();
     registry.register(noteItemKind);

@@ -2,13 +2,13 @@ import {
   getBezierPath,
   Position,
   ViewportPortal,
-  type ConnectionLineComponentProps,
   type Node,
 } from "@xyflow/react";
 import { useBoardContext, type HandleTargetRef, type PendingConnectionState } from "../canvas/BoardContext.js";
 import type { SporeNodeData } from "../registry.js";
 import { sanitizeHexColor } from "../theme/cursorColor.js";
 import type { HandleSide } from "../yjs/doc.js";
+import { buildSmoothPath, type FlowPoint } from "./arrowGeometry.js";
 
 function sideToPosition(side: HandleSide): Position {
   switch (side) {
@@ -75,39 +75,50 @@ function buildArrowHeadPath(
   }
 }
 
-// Preview garis panah hifa saat user menyeret langsung dari titik sisi kartu.
-export function HyphaConnectionLine({
-  fromX,
-  fromY,
-  fromPosition,
-  toX,
-  toY,
-  toPosition,
-}: ConnectionLineComponentProps) {
+// Kepala panah generik mengikuti arah segmen terakhir, dipakai preview gambar tangan.
+function buildAngledArrowHead(tip: FlowPoint, angle: number, size = 9, half = 5): string {
+  const backX = tip.x - Math.cos(angle) * size;
+  const backY = tip.y - Math.sin(angle) * size;
+  const perpX = -Math.sin(angle) * half;
+  const perpY = Math.cos(angle) * half;
+  return `M ${backX + perpX} ${backY + perpY} L ${tip.x} ${tip.y} L ${backX - perpX} ${backY - perpY} Z`;
+}
+
+// Preview jalur panah mentah saat user menggambar dengan gesture.
+export function ArrowDraftOverlay({ points, color }: { points: FlowPoint[]; color?: string }) {
   const { author } = useBoardContext();
-  const lineColor = sanitizeHexColor(author.color);
-  const [edgePath] = getBezierPath({
-    sourceX: fromX,
-    sourceY: fromY,
-    sourcePosition: fromPosition,
-    targetX: toX,
-    targetY: toY,
-    targetPosition: toPosition,
-    curvature: 0.32,
-  });
+  const lineColor = color ?? sanitizeHexColor(author.color);
+  if (points.length < 2) return null;
+
+  const tip = points[points.length - 1];
+  const beforeTip = points[points.length - 2];
+  const angle = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
 
   return (
-    <g>
-      <path
-        d={edgePath}
-        fill="none"
-        stroke={lineColor}
-        strokeWidth={2}
-        strokeDasharray="5 4"
-        strokeLinecap="round"
-      />
-      <path d={buildArrowHeadPath(toX, toY, toPosition)} fill={lineColor} />
-    </g>
+    <ViewportPortal>
+      <svg
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          overflow: "visible",
+          pointerEvents: "none",
+          zIndex: 16,
+        }}
+      >
+        <path
+          d={buildSmoothPath(points)}
+          fill="none"
+          stroke={lineColor}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeDasharray="7 4"
+          opacity={0.9}
+        />
+        <path d={buildAngledArrowHead(tip, angle)} fill={lineColor} />
+      </svg>
+    </ViewportPortal>
   );
 }
 
@@ -119,7 +130,7 @@ export interface PendingHyphaOverlayProps {
   color?: string;
 }
 
-// Overlay panah hifa live di ruang koordinat flow untuk pembuatan panah baru maupun pemindahan pangkal/ujung panah.
+// Overlay panah hifa live saat memindahkan pangkal atau ujung panah terpilih.
 export function PendingHyphaOverlay({
   pendingConnection,
   nodes,
@@ -129,16 +140,9 @@ export function PendingHyphaOverlay({
 }: PendingHyphaOverlayProps) {
   const { author } = useBoardContext();
   const lineColor = color ?? sanitizeHexColor(author.color);
-  const fixedNodeId =
-    pendingConnection.kind === "create"
-      ? pendingConnection.sourceId
-      : pendingConnection.fixedNodeId;
-  const fixedSide =
-    pendingConnection.kind === "create"
-      ? pendingConnection.sourceHandle
-      : pendingConnection.fixedHandle;
-  const movingSource =
-    pendingConnection.kind === "reconnect" && pendingConnection.movingEnd === "source";
+  const fixedNodeId = pendingConnection.fixedNodeId;
+  const fixedSide = pendingConnection.fixedHandle;
+  const movingSource = pendingConnection.movingEnd === "source";
 
   const fixedNode = nodes.find((n) => n.id === fixedNodeId);
   if (!fixedNode) return null;

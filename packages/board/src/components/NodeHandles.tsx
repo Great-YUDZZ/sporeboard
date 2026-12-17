@@ -1,4 +1,3 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { Handle, Position } from "@xyflow/react";
 import { useBoardContext } from "../canvas/BoardContext.js";
 import type { HandleSide } from "../yjs/doc.js";
@@ -14,48 +13,14 @@ export interface NodeHandlesProps {
   nodeId: string;
 }
 
-// Empat titik koneksi dua arah (atas, kanan, bawah, kiri) untuk ConnectionMode.Loose.
-// Mendukung dua cara sekaligus: klik titik sisi untuk panah mengikuti kursor, atau seret langsung.
+// Empat titik sisi kartu sebagai penanda target snap dan tujuan saat memindahkan
+// ujung panah. Pembuatan panah kini lewat gesture gambar, bukan klik titik sisi.
 export function NodeHandles({ nodeId }: NodeHandlesProps) {
-  const {
-    readOnly,
-    connectMode,
-    pendingConnection,
-    hoveredTargetHandle,
-    onHandleClick,
-    onHandleHover,
-  } = useBoardContext();
+  const { readOnly, connectMode, pendingConnection, hoveredTargetHandle, onHandleHover } =
+    useBoardContext();
 
-  const pointerStartRef = useRef<{ x: number; y: number; side: HandleSide } | null>(null);
-
-  const lockedNodeId = pendingConnection
-    ? pendingConnection.kind === "create"
-      ? pendingConnection.sourceId
-      : pendingConnection.fixedNodeId
-    : null;
-
-  const lockedHandleId = pendingConnection
-    ? pendingConnection.kind === "create"
-      ? pendingConnection.sourceHandle
-      : pendingConnection.fixedHandle
-    : null;
-
-  const handlePointerDown = (side: HandleSide, e: ReactPointerEvent<HTMLDivElement>) => {
-    if (readOnly) return;
-    pointerStartRef.current = { x: e.clientX, y: e.clientY, side };
-  };
-
-  const handlePointerUp = (side: HandleSide, e: ReactPointerEvent<HTMLDivElement>) => {
-    if (readOnly) return;
-    const start = pointerStartRef.current;
-    pointerStartRef.current = null;
-    if (!start || start.side !== side) return;
-    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-    if (dist <= 5) {
-      e.stopPropagation();
-      onHandleClick(nodeId, side);
-    }
-  };
+  const lockedNodeId = pendingConnection?.fixedNodeId ?? null;
+  const lockedHandleId = pendingConnection?.fixedHandle ?? null;
 
   return (
     <>
@@ -82,13 +47,12 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
             type="source"
             position={h.position}
             className={cls}
+            isConnectable={false}
             data-sb-node={nodeId}
             data-sb-handle={h.id}
             aria-label={`${h.label} kartu`}
-            onPointerDown={(e) => handlePointerDown(h.id, e)}
-            onPointerUp={(e) => handlePointerUp(h.id, e)}
             onPointerEnter={() => {
-              if (pendingConnection && lockedNodeId !== nodeId) {
+              if (pendingConnection && lockedNodeId !== nodeId && !readOnly) {
                 onHandleHover({ nodeId, handleId: h.id });
               }
             }}
