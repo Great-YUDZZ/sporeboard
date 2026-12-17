@@ -251,6 +251,8 @@ export function polylineMidpoint(points: FlowPoint[]): FlowPoint {
 export interface RenderedArrowPath {
   path: string;
   mid: FlowPoint;
+  points: FlowPoint[];
+  endAngle: number;
 }
 
 // Jalur akhir panah: pangkal asli, bentuk gambar yang diproyeksikan, ujung asli.
@@ -261,7 +263,48 @@ export function buildArrowRenderPath(
 ): RenderedArrowPath {
   const interior = shape && shape.length > 0 ? projectChordShape(shape, source, target) : [];
   const points = [source, ...interior, target];
-  return { path: buildSmoothPath(points), mid: polylineMidpoint(points) };
+  const last = points[points.length - 1];
+  const beforeLast = points[points.length - 2] ?? source;
+  return {
+    path: buildSmoothPath(points),
+    mid: polylineMidpoint(points),
+    points,
+    endAngle: Math.atan2(last.y - beforeLast.y, last.x - beforeLast.x),
+  };
+}
+
+// Deteksi gambar yang sebenarnya lurus: simpangan seluruh titik dari chord
+// di bawah toleransi, supaya jitter tangan tidak jadi lekukan kecil.
+export function isNearlyStraight(points: FlowPoint[], tolerance = 6): boolean {
+  if (points.length <= 2) return true;
+  const start = points[0];
+  const end = points[points.length - 1];
+  if (Math.hypot(end.x - start.x, end.y - start.y) < 1) return false;
+  for (const point of points) {
+    if (distanceToSegment(point, start, end) > tolerance) return false;
+  }
+  return true;
+}
+
+export type ArrowHeadKind = "closed" | "open" | "none";
+
+// Kepala panah digambar sendiri agar tipe mata panah bisa diubah per panah.
+export function buildArrowHeadPath(
+  tip: FlowPoint,
+  angle: number,
+  kind: ArrowHeadKind = "closed",
+  size = 11,
+  half = 5.5,
+): string {
+  if (kind === "none") return "";
+  const backX = tip.x - Math.cos(angle) * size;
+  const backY = tip.y - Math.sin(angle) * size;
+  const perpX = -Math.sin(angle) * half;
+  const perpY = Math.cos(angle) * half;
+  if (kind === "open") {
+    return `M ${backX + perpX} ${backY + perpY} L ${tip.x} ${tip.y} L ${backX - perpX} ${backY - perpY}`;
+  }
+  return `M ${backX + perpX} ${backY + perpY} L ${tip.x} ${tip.y} L ${backX - perpX} ${backY - perpY} Z`;
 }
 
 // Titik tengah sisi kartu, dipakai untuk menentukan sisi snap.

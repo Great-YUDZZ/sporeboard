@@ -8,7 +8,7 @@ import { useBoardContext, type HandleTargetRef, type PendingConnectionState } fr
 import type { SporeNodeData } from "../registry.js";
 import { sanitizeHexColor } from "../theme/cursorColor.js";
 import type { HandleSide } from "../yjs/doc.js";
-import { buildSmoothPath, type FlowPoint } from "./arrowGeometry.js";
+import { buildArrowHeadPath, buildSmoothPath, type FlowPoint } from "./arrowGeometry.js";
 
 function sideToPosition(side: HandleSide): Position {
   switch (side) {
@@ -56,32 +56,26 @@ function inferCursorPosition(
   return dy >= 0 ? Position.Top : Position.Bottom;
 }
 
-function buildArrowHeadPath(
+function buildArrowHeadPathForPosition(
   tipX: number,
   tipY: number,
   targetPos: Position,
 ): string {
-  const size = 9;
-  const half = 5;
-  switch (targetPos) {
-    case Position.Left:
-      return `M ${tipX - size} ${tipY - half} L ${tipX} ${tipY} L ${tipX - size} ${tipY + half} Z`;
-    case Position.Right:
-      return `M ${tipX + size} ${tipY - half} L ${tipX} ${tipY} L ${tipX + size} ${tipY + half} Z`;
-    case Position.Top:
-      return `M ${tipX - half} ${tipY - size} L ${tipX} ${tipY} L ${tipX + half} ${tipY - size} Z`;
-    case Position.Bottom:
-      return `M ${tipX - half} ${tipY + size} L ${tipX} ${tipY} L ${tipX + half} ${tipY + size} Z`;
-  }
+  const angle = positionToAngle(targetPos);
+  return buildArrowHeadPath({ x: tipX, y: tipY }, angle, "closed");
 }
 
-// Kepala panah generik mengikuti arah segmen terakhir, dipakai preview gambar tangan.
-function buildAngledArrowHead(tip: FlowPoint, angle: number, size = 9, half = 5): string {
-  const backX = tip.x - Math.cos(angle) * size;
-  const backY = tip.y - Math.sin(angle) * size;
-  const perpX = -Math.sin(angle) * half;
-  const perpY = Math.cos(angle) * half;
-  return `M ${backX + perpX} ${backY + perpY} L ${tip.x} ${tip.y} L ${backX - perpX} ${backY - perpY} Z`;
+function positionToAngle(pos: Position): number {
+  switch (pos) {
+    case Position.Left:
+      return 0;
+    case Position.Right:
+      return Math.PI;
+    case Position.Top:
+      return Math.PI / 2;
+    case Position.Bottom:
+      return -Math.PI / 2;
+  }
 }
 
 // Preview jalur panah mentah saat user menggambar dengan gesture.
@@ -116,7 +110,7 @@ export function ArrowDraftOverlay({ points, color }: { points: FlowPoint[]; colo
           strokeDasharray="7 4"
           opacity={0.9}
         />
-        <path d={buildAngledArrowHead(tip, angle)} fill={lineColor} />
+        <path d={buildArrowHeadPath(tip, angle, "closed")} fill={lineColor} />
       </svg>
     </ViewportPortal>
   );
@@ -197,7 +191,7 @@ export function PendingHyphaOverlay({
           strokeDasharray="6 4"
           strokeLinecap="round"
         />
-        <path d={buildArrowHeadPath(targetAnchor.x, targetAnchor.y, targetPos)} fill={lineColor} />
+        <path d={buildArrowHeadPathForPosition(targetAnchor.x, targetAnchor.y, targetPos)} fill={lineColor} />
       </svg>
     </ViewportPortal>
   );

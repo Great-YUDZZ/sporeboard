@@ -11,7 +11,6 @@ import {
   applyNodeChanges,
   ConnectionMode,
   Controls,
-  MarkerType,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
@@ -32,6 +31,7 @@ import {
   chaikinSmooth,
   chordShapeFromPoints,
   findSnapTarget,
+  isNearlyStraight,
   pathLength,
   sideAnchor,
   simplifyPath,
@@ -293,12 +293,13 @@ function SporeCanvasInner({
     const localColor = normalizeHexColor(author.color);
     return boardDoc.listActiveEdges().map((edge) => {
       const isSelected = selectedEdgeIds.has(edge.id);
+      // Warna pilihan manual menang; tanpa itu panah mengikuti warna kursor pemiliknya.
       const ownerColor =
+        normalizeHexColor(edge.strokeColor) ??
         (edge.createdBy === author.userId ? localColor : null) ??
         awarenessColorsById[edge.createdBy] ??
         normalizeHexColor(memberColorsById[edge.createdBy]) ??
         normalizeHexColor(edge.color);
-      const strokeColor = ownerColor ?? (isSelected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)");
       return {
         id: edge.id,
         source: edge.from,
@@ -307,12 +308,14 @@ function SporeCanvasInner({
         targetHandle: edge.targetHandle,
         type: "hypha",
         selected: isSelected,
-        data: { label: edge.label, color: ownerColor ?? undefined, shape: edge.shape },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          width: 16,
-          height: 16,
-          color: strokeColor,
+        data: {
+          label: edge.label,
+          color: ownerColor ?? undefined,
+          shape: edge.shape,
+          strokeWidth: edge.strokeWidth,
+          strokeStyle: edge.strokeStyle,
+          headType: edge.headType,
+          opacity: edge.opacity,
         },
       };
     });
@@ -583,8 +586,11 @@ function SporeCanvasInner({
     // Buang bagian jalur yang masih di dalam kartu agar panah tidak menembus kartunya sendiri.
     const trimmed = trimPathBetweenRects(raw, sourceRect, targetRect);
     const simplified = simplifyPath(trimmed, 2);
-    // Haluskan sudut tajam sebelum bentuk disimpan agar loop terlihat membulat.
-    const shape = chordShapeFromPoints(chaikinSmooth(simplified, 2));
+    // Gambar yang sebenarnya lurus disimpan sebagai garis lurus sempurna,
+    // supaya jitter tangan tidak berubah jadi lekukan kecil.
+    const shape = isNearlyStraight(simplified)
+      ? []
+      : chordShapeFromPoints(chaikinSmooth(simplified, 2));
     boardDoc.createEdge(
       startSnap.nodeId,
       endSnap.nodeId,

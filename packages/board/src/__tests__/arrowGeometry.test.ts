@@ -5,6 +5,7 @@ import {
   chaikinSmooth,
   chordShapeFromPoints,
   findSnapTarget,
+  isNearlyStraight,
   pathLength,
   polylineMidpoint,
   projectChordShape,
@@ -162,6 +163,23 @@ describe("Geometri panah gambar tangan", () => {
     const ys = shape.map(([, y]) => y);
     expect(Math.max(...ys)).toBeGreaterThan(10);
     expect(Math.min(...ys)).toBeLessThan(-10);
+  });
+
+  it("mendeteksi gambar yang sebenarnya lurus", () => {
+    expect(
+      isNearlyStraight([
+        { x: 0, y: 0 },
+        { x: 100, y: 2 },
+        { x: 200, y: -1 },
+      ]),
+    ).toBe(true);
+    expect(
+      isNearlyStraight([
+        { x: 0, y: 0 },
+        { x: 100, y: 40 },
+        { x: 200, y: 0 },
+      ]),
+    ).toBe(false);
   });
 
   it("menghitung panjang jalur dan titik tengah polilin", () => {

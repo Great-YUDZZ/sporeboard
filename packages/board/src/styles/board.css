@@ -2032,3 +2032,73 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   inset: -6px;
   border-radius: 50%;
 }
+
+/* Toolbar gaya panah saat panah dipilih */
+.sb-hypha-toolbar {
+  pointer-events: all;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  width: max-content;
+  max-width: 360px;
+  border-radius: 12px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  box-shadow: var(--sb-shadow-card);
+}
+
+.sb-hypha-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-right: 6px;
+  border-right: 1px solid var(--sb-border-hairline);
+}
+
+.sb-hypha-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sb-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--sb-ease),
+    border-color 120ms var(--sb-ease),
+    color 120ms var(--sb-ease);
+}
+
+.sb-hypha-tool-btn:hover {
+  background: var(--sb-bg-elevated);
+}
+
+.sb-hypha-tool-btn.is-active {
+  border-color: var(--sb-accent-sage);
+  background: var(--sb-accent-sage-soft);
+  color: var(--sb-accent-sage);
+}
+
+.sb-hypha-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--sb-border-strong);
+  cursor: pointer;
+  transition: transform 120ms var(--sb-ease);
+}
+
+.sb-hypha-swatch.is-auto {
+  border-style: dashed;
+}
+
+.sb-hypha-swatch:hover {
+  transform: scale(1.12);
+}

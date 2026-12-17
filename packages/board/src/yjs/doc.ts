@@ -34,6 +34,35 @@ export type HandleSide = "top" | "right" | "bottom" | "left";
 // Titik bentuk panah tersimpan relatif chord: [u sepanjang panah, v tegak lurus].
 export type EdgeShapePoint = [number, number];
 
+export type EdgeStrokeStyle = "solid" | "dashed" | "dotted";
+
+export type EdgeHeadType = "closed" | "open" | "none";
+
+export const DEFAULT_EDGE_STROKE_WIDTH = 2;
+export const DEFAULT_EDGE_STROKE_STYLE: EdgeStrokeStyle = "solid";
+export const DEFAULT_EDGE_HEAD_TYPE: EdgeHeadType = "closed";
+export const DEFAULT_EDGE_OPACITY = 1;
+
+export function readEdgeStrokeWidth(raw: unknown): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return DEFAULT_EDGE_STROKE_WIDTH;
+  return Math.min(8, Math.max(1, value));
+}
+
+export function readEdgeStrokeStyle(raw: unknown): EdgeStrokeStyle {
+  return raw === "dashed" || raw === "dotted" ? raw : DEFAULT_EDGE_STROKE_STYLE;
+}
+
+export function readEdgeHeadType(raw: unknown): EdgeHeadType {
+  return raw === "open" || raw === "none" ? raw : DEFAULT_EDGE_HEAD_TYPE;
+}
+
+export function readEdgeOpacity(raw: unknown): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return DEFAULT_EDGE_OPACITY;
+  return Math.min(1, Math.max(0.2, value));
+}
+
 export function readEdgeShape(raw: unknown): EdgeShapePoint[] | null {
   if (!Array.isArray(raw)) return null;
   const out: EdgeShapePoint[] = [];
@@ -63,8 +92,14 @@ export interface BoardEdgeSnapshot {
   label: string;
   createdBy: string;
   color?: string;
+  // Warna garis yang dipilih manual lewat toolbar; null berarti ikut warna kursor.
+  strokeColor: string | null;
   // Bentuk jalur hasil gambar tangan; null berarti panah lama yang memakai bezier bawaan.
   shape: EdgeShapePoint[] | null;
+  strokeWidth: number;
+  strokeStyle: EdgeStrokeStyle;
+  headType: EdgeHeadType;
+  opacity: number;
   deleted: boolean;
   deletedWithItem: string;
   // Waktu soft-delete panah (epoch ms); 0 saat aktif.
@@ -349,6 +384,15 @@ export class SporeBoardDoc {
     });
   }
 
+  // Mengubah gaya tampilan panah (lebar, garis, mata panah, opacity, warna).
+  updateEdgeField(edgeId: string, key: string, value: unknown): void {
+    const edge = this.edges.get(edgeId);
+    if (!edge) return;
+    this.transactLocal(() => {
+      edge.set(key, value);
+    });
+  }
+
   softDeleteEdge(edgeId: string): void {
     this.softDeleteEdges([edgeId]);
   }
@@ -480,7 +524,14 @@ export class SporeBoardDoc {
         label: String(rawMap.get("label") ?? ""),
         createdBy: String(rawMap.get("createdBy") ?? ""),
         ...(rawColor ? { color: rawColor } : {}),
+        strokeColor: normalizeHexColor(
+          typeof rawMap.get("strokeColor") === "string" ? String(rawMap.get("strokeColor")) : null,
+        ),
         shape: readEdgeShape(rawMap.get("shape")),
+        strokeWidth: readEdgeStrokeWidth(rawMap.get("strokeWidth")),
+        strokeStyle: readEdgeStrokeStyle(rawMap.get("strokeStyle")),
+        headType: readEdgeHeadType(rawMap.get("headType")),
+        opacity: readEdgeOpacity(rawMap.get("opacity")),
         deleted,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
         deletedAt:
@@ -514,7 +565,14 @@ export class SporeBoardDoc {
         label: String(rawMap.get("label") ?? ""),
         createdBy: String(rawMap.get("createdBy") ?? ""),
         ...(rawColor ? { color: rawColor } : {}),
+        strokeColor: normalizeHexColor(
+          typeof rawMap.get("strokeColor") === "string" ? String(rawMap.get("strokeColor")) : null,
+        ),
         shape: readEdgeShape(rawMap.get("shape")),
+        strokeWidth: readEdgeStrokeWidth(rawMap.get("strokeWidth")),
+        strokeStyle: readEdgeStrokeStyle(rawMap.get("strokeStyle")),
+        headType: readEdgeHeadType(rawMap.get("headType")),
+        opacity: readEdgeOpacity(rawMap.get("opacity")),
         deleted: false,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
         deletedAt: 0,

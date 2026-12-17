@@ -173,6 +173,54 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(legacy?.shape).toBeNull();
   });
 
+  it("menyimpan gaya panah dan mengembalikan default saat kosong", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const board = new SporeBoardDoc("board-edge-style");
+    const n1 = registry.createItemYMap("note", { x: 0, y: 0 }, authorA, { title: "1" });
+    const n2 = registry.createItemYMap("note", { x: 320, y: 0 }, authorA, { title: "2" });
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+
+    const edgeId = board.createEdge(n1.id, n2.id, "", authorA.userId)!;
+    let edge = board.listActiveEdges()[0];
+    expect(edge.strokeWidth).toBe(2);
+    expect(edge.strokeStyle).toBe("solid");
+    expect(edge.headType).toBe("closed");
+    expect(edge.opacity).toBe(1);
+    expect(edge.strokeColor).toBeNull();
+
+    board.undoManager.stopCapturing();
+    board.updateEdgeField(edgeId, "strokeWidth", 4);
+    board.updateEdgeField(edgeId, "strokeStyle", "dashed");
+    board.updateEdgeField(edgeId, "headType", "open");
+    board.updateEdgeField(edgeId, "opacity", 0.3);
+    board.updateEdgeField(edgeId, "strokeColor", "#B45309");
+
+    edge = board.listActiveEdges()[0];
+    expect(edge.strokeWidth).toBe(4);
+    expect(edge.strokeStyle).toBe("dashed");
+    expect(edge.headType).toBe("open");
+    expect(edge.opacity).toBe(0.3);
+    expect(edge.strokeColor).toBe("#B45309");
+
+    // Seluruh perubahan gaya dalam window capture yang sama dibatalkan sekali undo.
+    board.undo();
+    edge = board.listActiveEdges()[0];
+    expect(edge.strokeWidth).toBe(2);
+    expect(edge.strokeStyle).toBe("solid");
+    expect(edge.headType).toBe("closed");
+    expect(edge.strokeColor).toBeNull();
+
+    // Nilai di luar rentang dijepit saat dibaca.
+    board.updateEdgeField(edgeId, "strokeWidth", 99);
+    board.updateEdgeField(edgeId, "opacity", 5);
+    edge = board.listActiveEdges()[0];
+    expect(edge.strokeWidth).toBe(8);
+    expect(edge.opacity).toBe(1);
+  });
+
   it("reconcileNodesFromYjs selalu menjaga measured/width/height saat drag agar tidak flicker visibility:hidden", () => {
     const registry = new ItemKindRegistry();
     registry.register(noteItemKind);
