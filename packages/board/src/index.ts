@@ -24,6 +24,8 @@ export * from "./canvas/FloatingDock.js";
 export * from "./canvas/nodeReconcile.js";
 export * from "./canvas/useHoverScroll.js";
 export * from "./canvas/SporeCanvas.js";
+export * from "./templates/boardTemplates.js";
+export * from "./templates/TemplateGallery.js";
 export * from "./sync/provider.js";
 export * from "./sync/localStore.js";
 export * from "./sync/tauriBridge.js";

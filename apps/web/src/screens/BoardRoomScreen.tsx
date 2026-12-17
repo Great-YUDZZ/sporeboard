@@ -19,10 +19,12 @@ import {
   noteItemKind,
   populateBenchmarkBoard,
   progressItemKind,
+  seedBoardTemplate,
   shapeItemKind,
   SporeBoardDoc,
   SporeCanvas,
   SporeCursors,
+  TemplateGallery,
   todoItemKind,
   uploadFileInChunks,
   usePresence,
@@ -35,7 +37,7 @@ import { apiClient, type BoardDTO } from "../lib/api.js";
 import type { StoredSession } from "../lib/storage.js";
 import { renameLocalBoard } from "../lib/localBoards.js";
 import { getLocalFileUrl, loadLocalFileUrls, putLocalFile } from "../lib/localMedia.js";
-import { EmptyStateBox, OfflineBanner } from "../components/BoundaryStates.js";
+import { OfflineBanner } from "../components/BoundaryStates.js";
 
 export interface BoardRoomScreenProps {
   session: StoredSession;
@@ -304,12 +306,20 @@ export function BoardRoomScreen({
     author,
   );
 
-  const handleCreateFirstNote = useCallback(() => {
-    const { id, map } = registry.createItemYMap("note", { x: 240, y: 180 }, author, {
-      title: "Catatan pertama",
-    });
-    boardDoc.insertItemMap(id, map);
-  }, [registry, author, boardDoc]);
+  // Menanam template papan dokumentasi ke Y.Doc kosong. Semua kartu masuk
+  // dalam satu transaksi sehingga cukup satu Ctrl+Z untuk membatalkannya.
+  const handleApplyTemplate = useCallback(
+    (templateId: string) => {
+      const result = seedBoardTemplate({ boardDoc, registry, author, templateId });
+      if (!result) return;
+      onNotify(
+        `${result.itemIds.length} kartu template ditambahkan${
+          result.edgeCount > 0 ? ` dan ${result.edgeCount} panah` : ""
+        }.`,
+      );
+    },
+    [boardDoc, registry, author, onNotify],
+  );
 
   const handleFileSelected = useCallback(
     async (e: ChangeEvent<HTMLInputElement>) => {
@@ -450,23 +460,12 @@ export function BoardRoomScreen({
 
   const emptyStateNode = useMemo(
     () => (
-      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: 5 }}>
-        <div style={{ pointerEvents: "auto" }}>
-            <EmptyStateBox
-              title="Papan masih kosong"
-              description={
-                localMode
-                  ? "Tambahkan catatan pertama atau simpan media ke perangkat ini untuk mulai menyusun papan."
-                  : "Tambahkan catatan pertama atau unggah media untuk mulai berkolaborasi."
-              }
-              actionLabel="Buat catatan pertama"
-              onAction={handleCreateFirstNote}
-            />
-          </div>
-        </div>
-      ),
-      [handleCreateFirstNote, localMode],
-    );
+      <div className="sb-empty-overlay">
+        <TemplateGallery onPick={handleApplyTemplate} />
+      </div>
+    ),
+    [handleApplyTemplate],
+  );
 
   const statusText: Record<BoardSyncStatus, string> = {
     connecting: "Menyambungkan...",

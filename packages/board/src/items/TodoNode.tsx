@@ -307,11 +307,20 @@ export const todoItemKind: ItemKindDefinition = {
       String(extra?.title ?? "Daftar kerja"),
     );
     const arr = new Y.Array<Y.Map<unknown>>();
-    const first = new Y.Map<unknown>();
-    first.set("id", generateClientId("td"));
-    first.set("text", "Langkah pertama");
-    first.set("done", false);
-    arr.push([first]);
+    // Template papan boleh mengisi daftar awal lewat extra.todos, selain itu
+    // tetap dibuat satu langkah contoh agar kartu tidak kosong.
+    const requested = Array.isArray(extra?.todos) ? extra.todos : [];
+    const initialTexts = requested
+      .map((entry) => String(entry).trim())
+      .filter((entry) => entry.length > 0);
+    if (initialTexts.length === 0) initialTexts.push("Langkah pertama");
+    for (const text of initialTexts) {
+      const entry = new Y.Map<unknown>();
+      entry.set("id", generateClientId("td"));
+      entry.set("text", text);
+      entry.set("done", false);
+      arr.push([entry]);
+    }
     map.set("todos", arr);
     return map;
   },
