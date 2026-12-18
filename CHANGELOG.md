@@ -4,6 +4,41 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.3.1] - 2026-12-18
+
+Rilis besar kanvas dokumentasi: template papan dokumentasi, panah dua mode (Hifa dan Bebas), panel gaya di sisi kiri, titik panah yang bisa diedit, serta kurva panah ala Excalidraw.
+
+### Fitur Baru & Peningkatan
+- **Template Papan Dokumentasi (`packages/board/src/templates/`)**:
+  - Galeri template saat papan kosong: Keputusan arsitektur (ADR), Peta arsitektur, Kontrak API, Onboarding tim, dan Kanvas kosong.
+  - Seluruh kartu template ditanam dalam satu transaksi Yjs, jadi satu `Ctrl+Z` membatalkan semuanya.
+  - `TodoNode` menerima `extra.todos` agar checklist template langsung terisi.
+- **Panah Dua Mode (`packages/board/src/canvas/SporeCanvas.tsx`, `FloatingDock.tsx`)**:
+  - Popover Hifa/Bebas di atas tombol Panah, dengan highlight titik sisi saat mode aktif.
+  - Mode Hifa: klik titik sisi kartu asal, garis mengikuti kursor, lalu klik titik sisi kartu tujuan. Seret langsung antar titik juga didukung.
+  - Mode Bebas: panah digambar bebas dan disimpan sebagai item kanvas `arrow` yang bisa dipilih, digeser, diberi gaya, dihapus, di-undo, dan tersinkron.
+- **Panel Gaya Panah di Kiri (`StylePanel.tsx`, `ArrowStyleControls.tsx`)**:
+  - Warna garis, lebar, gaya garis (penuh/putus-putus/titik-titik), jenis jalur (lurus/lengkung/siku), mata panah, opasitas, dan label teks.
+  - Berlaku untuk panah hifa (termasuk multi-seleksi) dan panah bebas.
+- **Edit Titik Panah (`HyphaEdge.tsx`, `ArrowNode.tsx`)**:
+  - Seret titik untuk membentuk ulang panah, klik dua kali di jalur untuk menambah titik, klik dua kali atau `Ctrl`+klik pada titik untuk menghapus.
+  - Preview lokal saat menyeret, disimpan sekali saat dilepas sehingga satu seret sama dengan satu langkah undo.
+- **Kurva Panah ala Excalidraw (`edges/arrowGeometry.ts`)**:
+  - Konversi Catmull-Rom ke cubic bezier mengikuti `curveToBezier` Excalidraw dengan sedikit titik kontrol, sehingga panah mudah diedit tanpa kehilangan bentuk loop.
+  - Bentuk disimpan relatif terhadap pangkal lalu diputar dan diskalakan seragam saat kartu dipindah, supaya loop tidak melar liar.
+
+### Perbaikan
+- Titik sisi kartu kini menerima pointer di atas isi kartu dan kontrol resize, sehingga menarik panah dari titik sisi tidak lagi menggeser kartu.
+- Panah tanpa bentuk tersimpan selalu menampilkan titik edit saat dipilih.
+- Fungsi kurva menyaring titik kosong agar data panah lama tidak membuat aplikasi crash.
+- Indeks titik edit tidak lagi bisa menulis di luar panjang array, sumber crash `p3.x` dan `points[i + 1].x`.
+
+### Lisensi & Versi
+- Atribusi kode MIT `curveToBezier` Excalidraw dicatat di `docs/LICENSE_AUDIT.md`.
+- Nomor versi diselaraskan ke `1.3.1` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.2.1] - 2026-12-13
 
 Rilis perbaikan ketajaman teks di Desktop Windows/Linux serta penyempurnaan tata letak, safe-area kamera/status bar, dan ikon adaptif di Android.

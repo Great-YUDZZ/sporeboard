@@ -25,27 +25,27 @@ Lihat riwayat pembaruan lengkap di [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Unduh Sporeboard (`v1.2.1`)
+## Unduh Sporeboard (`v1.3.1`)
 
 Untuk pengguna laptop/PC biasa, cukup unduh dan pasang aplikasi desktop sesuai sistem operasi. Server lokal sudah dibundel dan otomatis menyala saat aplikasi dibuka tanpa perlu terminal.
 
 | Platform | Paket Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows (64-bit)** | [Sporeboard_1.2.1_x64-setup.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/Sporeboard_1.2.1_x64-setup.exe) / [Sporeboard_1.2.1_x64_en-US.msi](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/Sporeboard_1.2.1_x64_en-US.msi) | Installer desktop (server lokal otomatis aktif) |
-| **Linux (Ubuntu / Debian)** | [Sporeboard_1.2.1_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/Sporeboard_1.2.1_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
-| **Linux (Portable)** | [Sporeboard_1.2.1_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/Sporeboard_1.2.1_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
-| **Android** | [Sporeboard_1.2.1_android.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/Sporeboard_1.2.1_android.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
-| **VS Code & Antigravity IDE** | [sporeboard-ide-1.2.1.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/sporeboard-ide-1.2.1.vsix) | Ekstensi webview kanvas + generator config MCP |
+| **Windows (64-bit)** | [Sporeboard_1.3.1_x64-setup.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/Sporeboard_1.3.1_x64-setup.exe) / [Sporeboard_1.3.1_x64_en-US.msi](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/Sporeboard_1.3.1_x64_en-US.msi) | Installer desktop (server lokal otomatis aktif) |
+| **Linux (Ubuntu / Debian)** | [Sporeboard_1.3.1_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/Sporeboard_1.3.1_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
+| **Linux (Portable)** | [Sporeboard_1.3.1_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/Sporeboard_1.3.1_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
+| **Android** | [Sporeboard_1.3.1_android.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/Sporeboard_1.3.1_android.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
+| **VS Code & Antigravity IDE** | [sporeboard-ide-1.3.1.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/sporeboard-ide-1.3.1.vsix) | Ekstensi webview kanvas + generator config MCP |
 
-Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v1.2.1).
+Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v1.3.1).
 
 ### Server Mandiri (Opsional untuk VPS / Self-Host 24 Jam)
 
 Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini hanya untuk pengguna yang ingin menghosting Sporeboard di VPS, Raspberry Pi, atau server kantor lewat terminal (Web UI sudah tertanam di dalamnya):
 
-- **Linux x86_64**: [sporeboard-server-linux-amd64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/sporeboard-server-linux-amd64)
-- **Linux ARM64**: [sporeboard-server-linux-arm64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/sporeboard-server-linux-arm64)
-- **Windows x86_64**: [sporeboard-server-windows-amd64.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.2.1/sporeboard-server-windows-amd64.exe)
+- **Linux x86_64**: [sporeboard-server-linux-amd64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/sporeboard-server-linux-amd64)
+- **Linux ARM64**: [sporeboard-server-linux-arm64](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/sporeboard-server-linux-arm64)
+- **Windows x86_64**: [sporeboard-server-windows-amd64.exe](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.3.1/sporeboard-server-windows-amd64.exe)
 
 ---
 
@@ -53,9 +53,12 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 
 - **Siap Pakai Tanpa Setup Server Manual**: Aplikasi desktop otomatis menyalakan sidecar server Go di port kosong, mendeteksi IP Wi-Fi/LAN untuk tautan undangan browser, serta menyediakan tombol opsional **Bagikan ke Internet** (Cloudflare Quick Tunnel auto-unduh dan Tailscale).
 - **Kanvas Kolaboratif Offline-First**: Berbasis React Flow, Yjs CRDT, CodeMirror 6 (`Y.Text`), dan `y-indexeddb` dengan cursor spora real-time serta undo per-pengguna (`Ctrl+Z`).
+- **Template Papan Dokumentasi**: Saat papan masih kosong, pilih template Keputusan arsitektur (ADR), Peta arsitektur, Kontrak API, Onboarding tim, atau kanvas kosong. Seluruh kartu awal ditanam sekali jalan, jadi cukup satu `Ctrl+Z` untuk membatalkannya.
 - **Interaksi Kanvas Intuitif**:
   - Tarik kartu dari seluruh area badan atau header untuk menggeser; klik ganda untuk mengedit teks atau judul.
-   - Hubungkan ide dengan **panah hifa** 4 sisi bebas (`atas`, `kanan`, `bawah`, `kiri`) dengan preview live mengikuti kursor, pewarnaan panah otomatis mengikuti warna kursor pemiliknya, tombol **Hapus** / `Delete`, serta 2 titik pegangan untuk memindahkan pangkal atau ujung panah.
+  - Gambar **panah** dengan dua mode dari dock bawah: **Hifa** (klik titik sisi kartu asal, garis mengikuti kursor, lalu klik titik sisi kartu tujuan) dan **Bebas** (panah berdiri sendiri yang digambar bebas di kanvas).
+  - Setiap panah bisa diberi gaya lewat panel kiri: warna, lebar, garis penuh/putus-putus/titik-titik, jalur lurus/lengkung/siku, mata panah, opasitas, dan label teks.
+  - Titik jalur panah bisa dibentuk ulang: seret titiknya, klik dua kali di jalur untuk menambah titik, klik dua kali atau `Ctrl`+klik pada titik untuk menghapusnya.
 - **Tipe Kartu Modular (`ItemKind`)**:
   - Catatan Markdown kolaboratif, Daftar Kerja, Progres/Hambatan, Bentuk Diagram.
   - **Kanban Manusia dan AI Agent**: Drag-and-drop tugas antar kolom atau klik tombol pindah cepat; AI agent tetap memakai klaim atomik di SQLite dan maksimal memindahkan tugas sampai tahap Tinjau.
@@ -67,7 +70,7 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 
 ### 1. Mulai Cepat di Desktop (Windows & Linux)
 
-1. Unduh dan pasang paket desktop (`Sporeboard_1.2.1_x64-setup.exe` / `.msi` untuk Windows, atau `.deb` / `.AppImage` untuk Linux).
+1. Unduh dan pasang paket desktop (`Sporeboard_1.3.1_x64-setup.exe` / `.msi` untuk Windows, atau `.deb` / `.AppImage` untuk Linux).
 2. Buka aplikasi **Sporeboard**. Server lokal Go akan menyala otomatis di port kosong tanpa perlu menjalankan terminal.
 3. Di layar awal:
    - Pilih **Buat koloni** untuk membuat ruang kerja baru milikmu, masukkan nama tampilan serta warna kursor, lalu klik masuk.
