@@ -2195,3 +2195,31 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
 .sb-no-motion .sb-handle.is-pending-target {
   animation: none;
 }
+
+/* Titik edit bentuk panah */
+.sb-edge-point {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--sb-bg-surface);
+  background: var(--sb-accent-sage);
+  box-shadow: 0 0 0 1px var(--sb-accent-sage), 0 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: grab;
+  z-index: 21;
+  pointer-events: all;
+  transition:
+    width 90ms var(--sb-ease),
+    height 90ms var(--sb-ease),
+    box-shadow 90ms var(--sb-ease);
+}
+
+.sb-edge-point:hover {
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 3px var(--sb-accent-sage-soft), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.sb-edge-point:active {
+  cursor: grabbing;
+}

@@ -156,34 +156,130 @@ export function chordShapeFromPoints(points: FlowPoint[], maxPoints = 36): EdgeS
 // Memproyeksikan bentuk tersimpan ke chord baru (posisi pangkal dan ujung terkini).
 // Diputar mengikuti arah chord baru dengan skala seragam yang dibatasi, sehingga
 // bentuk loop tidak melar liar saat jarak antar kartu berubah drastis.
+export interface ShapeFrame {
+  rotation: number;
+  scale: number;
+}
+
+export function shapeFrame(
+  source: FlowPoint,
+  target: FlowPoint,
+  shape: EdgeShapePoint[],
+): ShapeFrame | null {
+  if (shape.length < 2) return null;
+  const end = shape[shape.length - 1];
+  const drawnLen = Math.hypot(end[0], end[1]);
+  if (drawnLen < 1) return null;
+  const dx = target.x - source.x;
+  const dy = target.y - source.y;
+  const newLen = Math.hypot(dx, dy);
+  if (newLen < 1) return null;
+  return {
+    rotation: Math.atan2(dy, dx) - Math.atan2(end[1], end[0]),
+    scale: Math.min(1.8, Math.max(0.6, newLen / drawnLen)),
+  };
+}
+
 export function projectChordShape(
   shape: EdgeShapePoint[],
   source: FlowPoint,
   target: FlowPoint,
 ): FlowPoint[] {
-  if (shape.length < 2) return [];
-  const end = shape[shape.length - 1];
-  const drawnLen = Math.hypot(end[0], end[1]);
-  if (drawnLen < 1) return [];
-
-  const dx = target.x - source.x;
-  const dy = target.y - source.y;
-  const newLen = Math.hypot(dx, dy);
-  if (newLen < 1) return [];
-
-  const rotation = Math.atan2(dy, dx) - Math.atan2(end[1], end[0]);
-  const scale = Math.min(1.8, Math.max(0.6, newLen / drawnLen));
-  const cos = Math.cos(rotation);
-  const sin = Math.sin(rotation);
-
+  const frame = shapeFrame(source, target, shape);
+  if (!frame || shape.length < 2) return [];
+  const cos = Math.cos(frame.rotation);
+  const sin = Math.sin(frame.rotation);
   return shape.slice(0, -1).map(([x, y]) => {
-    const sx = x * scale;
-    const sy = y * scale;
+    const sx = x * frame.scale;
+    const sy = y * frame.scale;
     return {
       x: source.x + sx * cos - sy * sin,
       y: source.y + sx * sin + sy * cos,
     };
   });
+}
+
+// Kebalikan proyeksi: titik tampilan dikembalikan ke koordinat bentuk tersimpan,
+// dipakai saat user menyeret titik panah.
+export function unprojectShapePoint(
+  point: FlowPoint,
+  source: FlowPoint,
+  target: FlowPoint,
+  shape: EdgeShapePoint[],
+): EdgeShapePoint | null {
+  const frame = shapeFrame(source, target, shape);
+  if (!frame) return null;
+  const dx = point.x - source.x;
+  const dy = point.y - source.y;
+  const cos = Math.cos(-frame.rotation);
+  const sin = Math.sin(-frame.rotation);
+  return [
+    round((dx * cos - dy * sin) / frame.scale, 2),
+    round((dx * sin + dy * cos) / frame.scale, 2),
+  ];
+}
+
+function controlOffset(distance: number, curvature: number): number {
+  return distance >= 0 ? 0.5 * distance : curvature * 25 * Math.sqrt(-distance);
+}
+
+function bezierControlPoint(
+  side: HandleSide,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  curvature: number,
+): FlowPoint {
+  switch (side) {
+    case "left":
+      return { x: x1 - controlOffset(x1 - x2, curvature), y: y1 };
+    case "right":
+      return { x: x1 + controlOffset(x2 - x1, curvature), y: y1 };
+    case "top":
+      return { x: x1, y: y1 - controlOffset(y1 - y2, curvature) };
+    case "bottom":
+      return { x: x1, y: y1 + controlOffset(y2 - y1, curvature) };
+  }
+}
+
+// Sampel kurva bezier bawaan kanvas, dipakai untuk memulai edit titik pada panah
+// lama yang belum punya bentuk tersimpan.
+export function sampleBezierPoints(
+  source: FlowPoint,
+  target: FlowPoint,
+  sourceSide: HandleSide,
+  targetSide: HandleSide,
+  curvature = 0.32,
+  count = 16,
+): FlowPoint[] {
+  const c1 = bezierControlPoint(sourceSide, source.x, source.y, target.x, target.y, curvature);
+  const c2 = bezierControlPoint(targetSide, target.x, target.y, source.x, source.y, curvature);
+  const points: FlowPoint[] = [];
+  for (let i = 0; i <= count; i += 1) {
+    const t = i / count;
+    const mt = 1 - t;
+    points.push({
+      x: mt ** 3 * source.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t ** 3 * target.x,
+      y: mt ** 3 * source.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t ** 3 * target.y,
+    });
+  }
+  return points;
+}
+
+// Indeks segmen terdekat dari sebuah titik, untuk menyisipkan titik baru di jalur.
+export function nearestSegmentIndex(points: FlowPoint[], point: FlowPoint): number {
+  if (points.length < 2) return 0;
+  let bestIndex = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const dist = distanceToSegment(point, points[i], points[i + 1]);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIndex = i;
+    }
+  }
+  return bestIndex;
 }
 
 // Satu lintasan penghalus bobot 1-2-1 dengan ujung tetap di place.

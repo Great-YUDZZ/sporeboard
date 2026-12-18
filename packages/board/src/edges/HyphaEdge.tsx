@@ -1,9 +1,10 @@
-import { memo } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
   Position,
+  useReactFlow,
   type EdgeProps,
 } from "@xyflow/react";
 import { useBoardContext } from "../canvas/BoardContext.js";
@@ -14,7 +15,15 @@ import type {
   EdgeStrokeStyle,
   HandleSide,
 } from "../yjs/doc.js";
-import { buildArrowHeadPath, buildArrowRenderPath } from "./arrowGeometry.js";
+import {
+  buildArrowHeadPath,
+  buildArrowRenderPath,
+  chordShapeFromPoints,
+  nearestSegmentIndex,
+  projectChordShape,
+  sampleBezierPoints,
+  unprojectShapePoint,
+} from "./arrowGeometry.js";
 import { ArrowStyleControls, dashArrayForStrokeStyle } from "./ArrowStyleControls.js";
 
 interface HyphaEdgeData {
@@ -73,7 +82,8 @@ function offsetEndpoint(
 }
 
 // Panah hifa dengan gaya per panah (warna, lebar, garis, mata panah, opacity),
-// tombol hapus saat terpilih, serta 2 titik pegangan pangkal & ujung.
+// tombol hapus saat terpilih, 2 titik pegangan pangkal & ujung, serta titik
+// tengah yang bisa diseret, ditambah, dan dihapus untuk membentuk ulang jalur.
 function HyphaEdgeInner({
   id,
   sourceX,
@@ -86,6 +96,10 @@ function HyphaEdgeInner({
   data,
 }: EdgeProps) {
   const { boardDoc, readOnly, pendingConnection, onStartEdgeReconnect } = useBoardContext();
+  const rf = useReactFlow();
+
+  const [draftShape, setDraftShape] = useState<EdgeShapePoint[] | null>(null);
+  const draftShapeRef = useRef<EdgeShapePoint[] | null>(null);
 
   const isReconnectingThis =
     pendingConnection?.kind === "reconnect" && pendingConnection.edgeId === id;
@@ -102,17 +116,18 @@ function HyphaEdgeInner({
 
   const edgeData = data as HyphaEdgeData | undefined;
   const shape = edgeData?.shape ?? null;
+  const activeShape = draftShape ?? shape;
   const pathType = edgeData?.pathType ?? "round";
   const sourceSide = positionToSide(sourcePosition);
   const targetSide = positionToSide(targetPosition);
   // Panah hasil gambar tangan mengikuti bentuk tersimpan; panah lama tetap bezier
   // kecuali user memilih jenis jalur tegas atau siku.
   const drawn =
-    shape !== null || pathType !== "round"
+    activeShape !== null || pathType !== "round"
       ? buildArrowRenderPath(
           { x: sourceX, y: sourceY },
           { x: targetX, y: targetY },
-          shape,
+          activeShape,
           pathType,
           sourceSide,
           targetSide,
@@ -139,6 +154,138 @@ function HyphaEdgeInner({
   const targetGrab = offsetEndpoint(targetX, targetY, targetPosition, 16);
 
   const update = (key: string, value: unknown) => boardDoc.updateEdgeField(id, key, value);
+
+  // Titik tengah yang ditampilkan (tanpa sentinel ujung) dari bentuk aktif.
+  const interior = useMemo(
+    () =>
+      activeShape && activeShape.length > 1
+        ? projectChordShape(activeShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY })
+        : [],
+    [activeShape, sourceX, sourceY, targetX, targetY],
+  );
+
+  // Batasi jumlah dot agar panah panjang tidak penuh titik.
+  const dotIndices = useMemo(() => {
+    const count = interior.length;
+    if (count <= 10) return interior.map((_, i) => i);
+    const step = Math.ceil(count / 10);
+    const out: number[] = [];
+    for (let i = 0; i < count; i += step) out.push(i);
+    if (out[out.length - 1] !== count - 1) out.push(count - 1);
+    return out;
+  }, [interior.length]);
+
+  // Bentuk siap-edit: pakai yang ada, atau turunkan dari kurva yang tampil sekarang.
+  const ensureShape = useCallback((): EdgeShapePoint[] => {
+    const dx = targetX - sourceX;
+    const dy = targetY - sourceY;
+    if (activeShape && activeShape.length >= 2) return activeShape;
+    if (activeShape && activeShape.length === 1) return [...activeShape, [dx, dy]];
+    if (activeShape && activeShape.length === 0) return [[dx, dy]];
+    const sampled = chordShapeFromPoints(
+      sampleBezierPoints(
+        { x: sourceX, y: sourceY },
+        { x: targetX, y: targetY },
+        sourceSide,
+        targetSide,
+        0.32,
+        18,
+      ),
+      14,
+    );
+    return sampled.length >= 2 ? sampled : [[dx, dy]];
+  }, [activeShape, sourceX, sourceY, targetX, targetY, sourceSide, targetSide]);
+
+  const removePoint = useCallback(
+    (index: number) => {
+      if (readOnly) return;
+      const base = ensureShape();
+      // Sentinel ujung tidak boleh dihapus.
+      if (index < 0 || index >= base.length - 1) return;
+      const next = [...base];
+      next.splice(index, 1);
+      boardDoc.updateEdgeField(id, "shape", next);
+    },
+    [readOnly, ensureShape, boardDoc, id],
+  );
+
+  const startPointDrag = useCallback(
+    (e: ReactPointerEvent<HTMLButtonElement>, index: number) => {
+      if (readOnly) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        removePoint(index);
+        return;
+      }
+      const base = ensureShape();
+      draftShapeRef.current = base;
+      setDraftShape(base);
+
+      const onMove = (ev: PointerEvent) => {
+        const flow = rf.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
+        const nextPoint = unprojectShapePoint(
+          flow,
+          { x: sourceX, y: sourceY },
+          { x: targetX, y: targetY },
+          base,
+        );
+        if (!nextPoint) return;
+        const current = draftShapeRef.current ?? base;
+        const next = [...current];
+        next[index] = nextPoint;
+        draftShapeRef.current = next;
+        setDraftShape(next);
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove, true);
+        window.removeEventListener("pointerup", onUp, true);
+        const finalShape = draftShapeRef.current;
+        draftShapeRef.current = null;
+        setDraftShape(null);
+        if (finalShape) boardDoc.updateEdgeField(id, "shape", finalShape);
+      };
+      window.addEventListener("pointermove", onMove, true);
+      window.addEventListener("pointerup", onUp, true);
+    },
+    [readOnly, ensureShape, rf, sourceX, sourceY, targetX, targetY, boardDoc, id, removePoint],
+  );
+
+  // Klik dua kali di jalur menyisipkan titik baru pada segmen terdekat.
+  const handlePathDoubleClick = useCallback(
+    (e: ReactMouseEvent<SVGPathElement>) => {
+      if (readOnly || isReconnectingThis) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const flow = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      const base = ensureShape();
+      const displayed = [
+        { x: sourceX, y: sourceY },
+        ...projectChordShape(base, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }),
+        { x: targetX, y: targetY },
+      ];
+      const segment = nearestSegmentIndex(displayed, flow);
+      const insertAt = Math.min(Math.max(segment, 0), Math.max(base.length - 1, 0));
+      const newPoint =
+        unprojectShapePoint(flow, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }, base) ??
+        ([flow.x - sourceX, flow.y - sourceY] as EdgeShapePoint);
+      const next = [...base];
+      next.splice(insertAt, 0, newPoint);
+      boardDoc.updateEdgeField(id, "shape", next);
+    },
+    [
+      readOnly,
+      isReconnectingThis,
+      rf,
+      ensureShape,
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+      boardDoc,
+      id,
+    ],
+  );
 
   return (
     <>
@@ -180,6 +327,19 @@ function HyphaEdgeInner({
           }}
         />
       )}
+
+      {/* Jalur transparan untuk menambah titik lewat klik dua kali. */}
+      {selected && !readOnly && !isReconnectingThis && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={24}
+          style={{ pointerEvents: "stroke", cursor: "copy" }}
+          onDoubleClick={handlePathDoubleClick}
+        />
+      )}
+
       {selected && !readOnly && !isReconnectingThis && (
         <EdgeLabelRenderer>
           <div
@@ -202,6 +362,29 @@ function HyphaEdgeInner({
               deleteLabel="Hapus panah"
             />
           </div>
+
+          {dotIndices.map((index) => {
+            const point = interior[index];
+            return (
+              <button
+                key={index}
+                type="button"
+                className="sb-edge-point nodrag nopan"
+                aria-label={`Titik panah ${index + 1}`}
+                title="Seret untuk membentuk panah. Klik dua kali atau Ctrl+klik untuk menghapus."
+                style={{
+                  position: "absolute",
+                  transform: `translate(-50%, -50%) translate(${point.x}px, ${point.y}px)`,
+                }}
+                onPointerDown={(e) => startPointDrag(e, index)}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  removePoint(index);
+                }}
+              />
+            );
+          })}
 
           <button
             type="button"

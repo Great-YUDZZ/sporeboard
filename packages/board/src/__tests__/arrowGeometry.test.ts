@@ -7,13 +7,16 @@ import {
   chordShapeFromPoints,
   findSnapTarget,
   isNearlyStraight,
+  nearestSegmentIndex,
   pathLength,
   polylineMidpoint,
   orthogonalizePoints,
   projectChordShape,
   resamplePath,
+  sampleBezierPoints,
   simplifyPath,
   trimPathBetweenRects,
+  unprojectShapePoint,
 } from "../edges/arrowGeometry.js";
 
 describe("Geometri panah gambar tangan", () => {
@@ -228,6 +231,41 @@ describe("Geometri panah gambar tangan", () => {
       const sameY = Math.abs(points[i].y - points[i - 1].y) < 0.6;
       expect(sameX || sameY).toBe(true);
     }
+  });
+
+  it("mengembalikan titik tampilan ke bentuk tersimpan (roundtrip)", () => {
+    const shape: [number, number][] = [
+      [10, -5],
+      [20, 8],
+      [30, -3],
+      [40, 0],
+    ];
+    const source = { x: 100, y: 100 };
+    const target = { x: 260, y: 140 };
+    const projected = projectChordShape(shape, source, target);
+    expect(projected).toHaveLength(shape.length - 1);
+    projected.forEach((point, index) => {
+      const back = unprojectShapePoint(point, source, target, shape);
+      expect(back?.[0]).toBeCloseTo(shape[index][0], 1);
+      expect(back?.[1]).toBeCloseTo(shape[index][1], 1);
+    });
+  });
+
+  it("menemukan segmen terdekat untuk menyisipkan titik", () => {
+    const line = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+    ];
+    expect(nearestSegmentIndex(line, { x: 50, y: 5 })).toBe(0);
+    expect(nearestSegmentIndex(line, { x: 95, y: 60 })).toBe(1);
+  });
+
+  it("menyamakan sampel bezier dengan ujung panah", () => {
+    const samples = sampleBezierPoints({ x: 0, y: 0 }, { x: 200, y: 80 }, "right", "left");
+    expect(samples[0]).toEqual({ x: 0, y: 0 });
+    expect(samples[samples.length - 1]).toEqual({ x: 200, y: 80 });
+    expect(samples).toHaveLength(17);
   });
 
   it("menghitung panjang jalur dan titik tengah polilin", () => {
