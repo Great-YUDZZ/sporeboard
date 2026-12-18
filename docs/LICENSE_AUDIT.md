@@ -33,6 +33,12 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Rust | `reqwest`, `getrandom`, `url` | `0.12`, `0.2`, `2` | Apache-2.0 OR MIT | Kompatibel | Client HTTP desktop untuk health check sidecar, secret acak, dan unduhan `cloudflared` |
 | Android / Kotlin | `androidx.work:work-runtime-ktx`, `androidx.security:security-crypto` | AndroidX | Apache-2.0 | Kompatibel | Sinkronisasi latar belakang WorkManager dan EncryptedSharedPreferences |
 
+## Kode Pihak Ketiga yang Diadaptasi (Bukan Dependensi)
+
+| Sumber | Lisensi | Lokasi di Sporeboard | Catatan |
+| :--- | :--- | :--- | :--- |
+| `excalidraw/excalidraw` (`packages/math/src/curveToBezier.ts`) | MIT | `packages/board/src/edges/arrowGeometry.ts` (`buildSmoothPath`) | Konversi Catmull-Rom ke cubic bezier untuk kurva panah, diterjemahkan ke TypeScript tanpa menambah dependensi baru |
+
 ## Rencana Dependensi Tahap Berikutnya (Wajib Verifikasi Sebelum Install)
 
 | Tahap | Paket Target | Lisensi Diharapkan | Catatan |
