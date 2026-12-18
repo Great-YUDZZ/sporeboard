@@ -22,11 +22,19 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
     pendingConnection,
     hoveredTargetHandle,
     onHandleHover,
-    onStartArrowFromHandle,
+    onHandlePointerDown,
   } = useBoardContext();
 
-  const lockedNodeId = pendingConnection?.fixedNodeId ?? null;
-  const lockedHandleId = pendingConnection?.fixedHandle ?? null;
+  const lockedNodeId = pendingConnection
+    ? pendingConnection.kind === "create"
+      ? pendingConnection.sourceId
+      : pendingConnection.fixedNodeId
+    : null;
+  const lockedHandleId = pendingConnection
+    ? pendingConnection.kind === "create"
+      ? pendingConnection.sourceHandle
+      : pendingConnection.fixedHandle
+    : null;
 
   return (
     <>
@@ -60,16 +68,10 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
             aria-label={`${h.label} kartu`}
             title={`${h.label}: tarik untuk membuat panah`}
             onPointerDown={(e) => {
-              // Saat memindahkan ujung panah, biarkan alur reconnect yang menangani.
-              if (readOnly || pendingConnection || e.button !== 0) return;
+              if (readOnly || e.button !== 0) return;
               e.stopPropagation();
               e.preventDefault();
-              try {
-                e.currentTarget.setPointerCapture(e.pointerId);
-              } catch {
-                // Pointer capture tidak wajib; gesture tetap jalan lewat event bubble.
-              }
-              onStartArrowFromHandle?.(nodeId, h.id, { x: e.clientX, y: e.clientY });
+              onHandlePointerDown?.(nodeId, h.id, { x: e.clientX, y: e.clientY });
             }}
             onPointerEnter={() => {
               if (pendingConnection && lockedNodeId !== nodeId && !readOnly) {

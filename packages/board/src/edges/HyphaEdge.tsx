@@ -9,10 +9,13 @@ import {
 import { useBoardContext } from "../canvas/BoardContext.js";
 import type {
   EdgeHeadType,
+  EdgePathType,
   EdgeShapePoint,
   EdgeStrokeStyle,
+  HandleSide,
 } from "../yjs/doc.js";
 import { buildArrowHeadPath, buildArrowRenderPath } from "./arrowGeometry.js";
+import { ArrowStyleControls, dashArrayForStrokeStyle } from "./ArrowStyleControls.js";
 
 interface HyphaEdgeData {
   color?: string;
@@ -20,37 +23,8 @@ interface HyphaEdgeData {
   strokeWidth?: number;
   strokeStyle?: EdgeStrokeStyle;
   headType?: EdgeHeadType;
+  pathType?: EdgePathType;
   opacity?: number;
-}
-
-const EDGE_COLORS = ["#26684E", "#1D4ED8", "#B45309", "#B91C1C", "#7C3AED", "#0F766E"] as const;
-
-const STROKE_WIDTH_OPTIONS = [
-  { value: 1.5, label: "Tipis" },
-  { value: 2.5, label: "Sedang" },
-  { value: 4, label: "Tebal" },
-] as const;
-
-const STROKE_STYLE_OPTIONS: ReadonlyArray<{ value: EdgeStrokeStyle; label: string; dash?: string }> = [
-  { value: "solid", label: "Garis penuh" },
-  { value: "dashed", label: "Garis putus-putus", dash: "7 5" },
-  { value: "dotted", label: "Garis titik-titik", dash: "1.5 4" },
-];
-
-const HEAD_TYPE_OPTIONS: ReadonlyArray<{ value: EdgeHeadType; label: string }> = [
-  { value: "closed", label: "Mata panah tertutup" },
-  { value: "open", label: "Mata panah terbuka" },
-  { value: "none", label: "Tanpa mata panah" },
-];
-
-const OPACITY_OPTIONS = [
-  { value: 1, label: "Opasitas penuh" },
-  { value: 0.6, label: "Opasitas sedang" },
-  { value: 0.3, label: "Opasitas rendah" },
-] as const;
-
-function dashArrayFor(style: EdgeStrokeStyle): string | undefined {
-  return STROKE_STYLE_OPTIONS.find((opt) => opt.value === style)?.dash;
 }
 
 // Arah masuk panah di ujung saat panah lama (tanpa bentuk tersimpan) memakai bezier.
@@ -64,6 +38,19 @@ function angleFromTargetPosition(position: Position): number {
       return Math.PI / 2;
     case Position.Bottom:
       return -Math.PI / 2;
+  }
+}
+
+function positionToSide(position: Position): HandleSide {
+  switch (position) {
+    case Position.Top:
+      return "top";
+    case Position.Right:
+      return "right";
+    case Position.Bottom:
+      return "bottom";
+    case Position.Left:
+      return "left";
   }
 }
 
@@ -100,7 +87,8 @@ function HyphaEdgeInner({
 }: EdgeProps) {
   const { boardDoc, readOnly, pendingConnection, onStartEdgeReconnect } = useBoardContext();
 
-  const isReconnectingThis = pendingConnection?.edgeId === id;
+  const isReconnectingThis =
+    pendingConnection?.kind === "reconnect" && pendingConnection.edgeId === id;
 
   const [bezierPath, bezierLabelX, bezierLabelY] = getBezierPath({
     sourceX,
@@ -114,10 +102,21 @@ function HyphaEdgeInner({
 
   const edgeData = data as HyphaEdgeData | undefined;
   const shape = edgeData?.shape ?? null;
-  // Panah hasil gambar tangan mengikuti bentuk tersimpan; panah lama tetap bezier.
+  const pathType = edgeData?.pathType ?? "round";
+  const sourceSide = positionToSide(sourcePosition);
+  const targetSide = positionToSide(targetPosition);
+  // Panah hasil gambar tangan mengikuti bentuk tersimpan; panah lama tetap bezier
+  // kecuali user memilih jenis jalur tegas atau siku.
   const drawn =
-    shape !== null
-      ? buildArrowRenderPath({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, shape)
+    shape !== null || pathType !== "round"
+      ? buildArrowRenderPath(
+          { x: sourceX, y: sourceY },
+          { x: targetX, y: targetY },
+          shape,
+          pathType,
+          sourceSide,
+          targetSide,
+        )
       : null;
   const edgePath = drawn?.path ?? bezierPath;
   const labelX = drawn?.mid.x ?? bezierLabelX;
@@ -161,7 +160,7 @@ function HyphaEdgeInner({
         style={{
           stroke: strokeColor,
           strokeWidth: selected ? strokeWidth + 0.75 : strokeWidth,
-          strokeDasharray: dashArrayFor(strokeStyle),
+          strokeDasharray: dashArrayForStrokeStyle(strokeStyle),
           strokeLinecap: "round",
           opacity: isReconnectingThis ? 0.2 : opacity,
           transition: "stroke 120ms cubic-bezier(0.23, 1, 0.32, 1), opacity 120ms ease",
@@ -194,115 +193,14 @@ function HyphaEdgeInner({
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <div className="sb-hypha-toolbar-group" aria-label="Warna garis">
-              <button
-                type="button"
-                className="sb-hypha-swatch is-auto"
-                title="Ikuti warna kursor"
-                aria-label="Ikuti warna kursor"
-                style={{ background: ownerColor ?? "var(--sb-bg-surface)" }}
-                onClick={() => update("strokeColor", null)}
-              />
-              {EDGE_COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className="sb-hypha-swatch"
-                  title={`Warna ${color}`}
-                  aria-label={`Warna ${color}`}
-                  style={{ background: color }}
-                  onClick={() => update("strokeColor", color)}
-                />
-              ))}
-            </div>
-
-            <div className="sb-hypha-toolbar-group" aria-label="Lebar garis">
-              {STROKE_WIDTH_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`sb-hypha-tool-btn ${strokeWidth === opt.value ? "is-active" : ""}`}
-                  title={opt.label}
-                  aria-label={opt.label}
-                  onClick={() => update("strokeWidth", opt.value)}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
-                    <path d="M3 8h10" strokeWidth={opt.value} strokeLinecap="round" />
-                  </svg>
-                </button>
-              ))}
-            </div>
-
-            <div className="sb-hypha-toolbar-group" aria-label="Gaya garis">
-              {STROKE_STYLE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`sb-hypha-tool-btn ${strokeStyle === opt.value ? "is-active" : ""}`}
-                  title={opt.label}
-                  aria-label={opt.label}
-                  onClick={() => update("strokeStyle", opt.value)}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
-                    <path
-                      d="M3 8h10"
-                      strokeWidth={1.5}
-                      strokeDasharray={opt.dash}
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </button>
-              ))}
-            </div>
-
-            <div className="sb-hypha-toolbar-group" aria-label="Mata panah">
-              {HEAD_TYPE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`sb-hypha-tool-btn ${headType === opt.value ? "is-active" : ""}`}
-                  title={opt.label}
-                  aria-label={opt.label}
-                  onClick={() => update("headType", opt.value)}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M3 8h8" strokeLinecap="round" />
-                    {opt.value === "closed" && (
-                      <path d="M9.5 5.5L13 8l-3.5 2.5z" fill="currentColor" strokeLinejoin="round" />
-                    )}
-                    {opt.value === "open" && <path d="M9.5 5.5L13 8l-3.5 2.5" strokeLinejoin="round" />}
-                    {opt.value === "none" && <path d="M11 5.5L13 8l-2 2.5" strokeLinecap="round" opacity="0.3" />}
-                  </svg>
-                </button>
-              ))}
-            </div>
-
-            <div className="sb-hypha-toolbar-group" aria-label="Opasitas">
-              {OPACITY_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`sb-hypha-tool-btn ${opacity === opt.value ? "is-active" : ""}`}
-                  title={opt.label}
-                  aria-label={opt.label}
-                  onClick={() => update("opacity", opt.value)}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <circle cx="8" cy="8" r="4.5" fill="currentColor" fillOpacity={opt.value} />
-                  </svg>
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              className="sb-hypha-delete-btn"
-              aria-label="Hapus panah"
-              title="Hapus panah (atau tekan Delete)"
-              onClick={() => boardDoc.softDeleteEdge(id)}
-            >
-              Hapus
-            </button>
+            <ArrowStyleControls
+              value={{ strokeWidth, strokeStyle, headType, pathType, opacity }}
+              color={ownerColor}
+              onColorAuto={() => update("strokeColor", null)}
+              onChange={update}
+              onDelete={() => boardDoc.softDeleteEdge(id)}
+              deleteLabel="Hapus panah"
+            />
           </div>
 
           <button

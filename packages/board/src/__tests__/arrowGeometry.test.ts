@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildArrowRenderPath,
+  buildElbowPoints,
   buildSmoothPath,
   chaikinSmooth,
   chordShapeFromPoints,
@@ -8,6 +9,7 @@ import {
   isNearlyStraight,
   pathLength,
   polylineMidpoint,
+  orthogonalizePoints,
   projectChordShape,
   resamplePath,
   simplifyPath,
@@ -180,6 +182,52 @@ describe("Geometri panah gambar tangan", () => {
         { x: 200, y: 0 },
       ]),
     ).toBe(false);
+  });
+
+  it("membuat rute siku yang seluruh segmennya ortogonal", () => {
+    const points = buildElbowPoints({ x: 0, y: 0 }, { x: 200, y: 120 }, "right", "left");
+    expect(points[0]).toEqual({ x: 0, y: 0 });
+    expect(points[points.length - 1]).toEqual({ x: 200, y: 120 });
+    for (let i = 1; i < points.length; i += 1) {
+      const sameX = Math.abs(points[i].x - points[i - 1].x) < 0.6;
+      const sameY = Math.abs(points[i].y - points[i - 1].y) < 0.6;
+      expect(sameX || sameY).toBe(true);
+    }
+  });
+
+  it("memilih render patah tegas, lengkung, dan siku sesuai jenis jalur", () => {
+    const source = { x: 0, y: 0 };
+    const target = { x: 200, y: 100 };
+    const shape: [number, number][] = [
+      [60, -20],
+      [120, 10],
+    ];
+
+    const sharp = buildArrowRenderPath(source, target, shape, "sharp", "right", "left");
+    expect(sharp.path).toContain("L");
+    expect(sharp.path).not.toContain("Q");
+
+    const round = buildArrowRenderPath(source, target, shape, "round");
+    expect(round.path).toContain("Q");
+
+    const elbow = buildArrowRenderPath(source, target, shape, "elbow", "right", "left");
+    expect(elbow.points[0]).toEqual(source);
+    expect(elbow.points[elbow.points.length - 1]).toEqual(target);
+  });
+
+  it("mengubah polilin bebas menjadi tangga ortogonal", () => {
+    const points = orthogonalizePoints([
+      { x: 0, y: 0 },
+      { x: 100, y: 50 },
+      { x: 100, y: 120 },
+    ]);
+    expect(points[0]).toEqual({ x: 0, y: 0 });
+    expect(points[points.length - 1]).toEqual({ x: 100, y: 120 });
+    for (let i = 1; i < points.length; i += 1) {
+      const sameX = Math.abs(points[i].x - points[i - 1].x) < 0.6;
+      const sameY = Math.abs(points[i].y - points[i - 1].y) < 0.6;
+      expect(sameX || sameY).toBe(true);
+    }
   });
 
   it("menghitung panjang jalur dan titik tengah polilin", () => {

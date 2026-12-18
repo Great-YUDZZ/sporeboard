@@ -1,8 +1,10 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ItemType } from "@sporeboard/shared";
 
 export interface FloatingDockProps {
   availableTypes: ItemType[];
   connectMode: boolean;
+  arrowMode: "hypha" | "free";
   selectionMode: boolean;
   snapToGrid: boolean;
   canUndo: boolean;
@@ -11,6 +13,7 @@ export interface FloatingDockProps {
   onSelectDefaultMode: () => void;
   onToggleSelectionMode: () => void;
   onToggleConnectMode: () => void;
+  onChangeArrowMode: (mode: "hypha" | "free") => void;
   onToggleSnapToGrid: () => void;
   onAddItem: (type: ItemType) => void;
   onTriggerUpload?: () => void;
@@ -21,6 +24,7 @@ export interface FloatingDockProps {
 export function FloatingDock({
   availableTypes,
   connectMode,
+  arrowMode,
   selectionMode,
   snapToGrid,
   canUndo,
@@ -29,6 +33,7 @@ export function FloatingDock({
   onSelectDefaultMode,
   onToggleSelectionMode,
   onToggleConnectMode,
+  onChangeArrowMode,
   onToggleSnapToGrid,
   onAddItem,
   onTriggerUpload,
@@ -36,9 +41,62 @@ export function FloatingDock({
   onRedo,
 }: FloatingDockProps) {
   const has = (t: ItemType) => availableTypes.includes(t);
+  const panahButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [panahCenterX, setPanahCenterX] = useState<number | null>(null);
+
+  // Popover mode harus tepat di atas tombol Panah, bukan di tengah dock.
+  // Dock bisa bergeser (lebar layar atau scroll horizontal), jadi posisi diukur ulang.
+  useLayoutEffect(() => {
+    if (!connectMode) {
+      setPanahCenterX(null);
+      return;
+    }
+    const measure = () => {
+      const button = panahButtonRef.current;
+      if (!button) return;
+      const shell = button.closest(".sb-canvas-shell") ?? document.documentElement;
+      const base = shell.getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
+      setPanahCenterX(rect.left + rect.width / 2 - base.left);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const dock = panahButtonRef.current?.closest(".sb-floating-dock");
+    dock?.addEventListener("scroll", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      dock?.removeEventListener("scroll", measure);
+    };
+  }, [connectMode]);
 
   return (
-    <div className="sb-floating-dock" role="toolbar" aria-label="Alat kanvas">
+    <>
+      {connectMode && (
+        <div
+          className="sb-dock-mode-popover"
+          role="group"
+          aria-label="Mode panah"
+          style={panahCenterX !== null ? { left: panahCenterX } : undefined}
+        >
+          <button
+            type="button"
+            className={`sb-dock-mode-btn ${arrowMode === "hypha" ? "is-active" : ""}`}
+            onClick={() => onChangeArrowMode("hypha")}
+            title="Panah menempel ke kartu"
+          >
+            Hifa
+          </button>
+          <button
+            type="button"
+            className={`sb-dock-mode-btn ${arrowMode === "free" ? "is-active" : ""}`}
+            onClick={() => onChangeArrowMode("free")}
+            title="Panah bebas tanpa menempel kartu"
+          >
+            Bebas
+          </button>
+        </div>
+      )}
+      <div className="sb-floating-dock" role="toolbar" aria-label="Alat kanvas">
       <button
         type="button"
         className={`sb-dock-btn ${!connectMode && !selectionMode ? "is-active" : ""}`}
@@ -69,11 +127,12 @@ export function FloatingDock({
       {!readOnly && (
         <>
           <button
+            ref={panahButtonRef}
             type="button"
             className={`sb-dock-btn ${connectMode ? "is-active" : ""}`}
             onClick={onToggleConnectMode}
-            title="Mode panah hifa (ketuk item asal lalu item tujuan)"
-            aria-label="Tarik panah hifa"
+            title="Mode panah: hifa menempel kartu, bebas berdiri sendiri"
+            aria-label="Mode panah"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M3 12.5C5.5 12.5 6 3.5 13 3.5" strokeLinecap="round" />
@@ -236,6 +295,7 @@ export function FloatingDock({
           </button>
         </>
       )}
-    </div>
+      </div>
+    </>
   );
 }

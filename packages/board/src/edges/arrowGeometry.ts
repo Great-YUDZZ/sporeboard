@@ -1,4 +1,4 @@
-import type { EdgeShapePoint, HandleSide } from "../yjs/doc.js";
+import type { EdgePathType, EdgeShapePoint, HandleSide } from "../yjs/doc.js";
 
 // Geometri panah gambar tangan: menyederhanakan jalur mentah, menyimpan bentuk
 // relatif terhadap garis chord (pangkal ke ujung), lalu memproyeksikannya kembali
@@ -224,6 +224,89 @@ export function buildSmoothPath(points: FlowPoint[]): string {
   return d;
 }
 
+export function buildPolylinePath(points: FlowPoint[]): string {
+  if (points.length === 0) return "";
+  let d = `M ${round(points[0].x)} ${round(points[0].y)}`;
+  for (let i = 1; i < points.length; i += 1) {
+    d += ` L ${round(points[i].x)} ${round(points[i].y)}`;
+  }
+  return d;
+}
+
+// Mengubah polilin bebas menjadi tangga ortogonal: tiap pasangan titik diberi
+// satu belokan horizontal-lalu-vertikal, dipakai untuk gaya jalur siku.
+export function orthogonalizePoints(points: FlowPoint[]): FlowPoint[] {
+  if (points.length < 2) return points.slice();
+  const out: FlowPoint[] = [points[0]];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = out[out.length - 1];
+    const next = points[i];
+    if (Math.abs(prev.x - next.x) > 0.5 && Math.abs(prev.y - next.y) > 0.5) {
+      out.push({ x: next.x, y: prev.y });
+    }
+    out.push(next);
+  }
+  return out;
+}
+
+const ELBOW_STUB = 24;
+
+function outwardVector(side: HandleSide): FlowPoint {
+  switch (side) {
+    case "top":
+      return { x: 0, y: -1 };
+    case "right":
+      return { x: 1, y: 0 };
+    case "bottom":
+      return { x: 0, y: 1 };
+    case "left":
+      return { x: -1, y: 0 };
+  }
+}
+
+function pushDistinct(points: FlowPoint[], point: FlowPoint): void {
+  const last = points[points.length - 1];
+  if (last && Math.abs(last.x - point.x) < 0.5 && Math.abs(last.y - point.y) < 0.5) return;
+  points.push(point);
+}
+
+// Rute siku ortogonal dengan stub keluar-masuk kartu, sehingga setiap segmen
+// hanya horizontal atau vertikal.
+export function buildElbowPoints(
+  source: FlowPoint,
+  target: FlowPoint,
+  sourceSide: HandleSide,
+  targetSide: HandleSide,
+): FlowPoint[] {
+  const sourceDir = outwardVector(sourceSide);
+  const targetDir = outwardVector(targetSide);
+  const sourceStub = {
+    x: source.x + sourceDir.x * ELBOW_STUB,
+    y: source.y + sourceDir.y * ELBOW_STUB,
+  };
+  const targetStub = {
+    x: target.x + targetDir.x * ELBOW_STUB,
+    y: target.y + targetDir.y * ELBOW_STUB,
+  };
+
+  const points: FlowPoint[] = [];
+  pushDistinct(points, source);
+  pushDistinct(points, sourceStub);
+  const sourceHorizontal = sourceSide === "left" || sourceSide === "right";
+  if (sourceHorizontal) {
+    const midX = (sourceStub.x + targetStub.x) / 2;
+    pushDistinct(points, { x: midX, y: sourceStub.y });
+    pushDistinct(points, { x: midX, y: targetStub.y });
+  } else {
+    const midY = (sourceStub.y + targetStub.y) / 2;
+    pushDistinct(points, { x: sourceStub.x, y: midY });
+    pushDistinct(points, { x: targetStub.x, y: midY });
+  }
+  pushDistinct(points, targetStub);
+  pushDistinct(points, target);
+  return points;
+}
+
 export function polylineMidpoint(points: FlowPoint[]): FlowPoint {
   if (points.length === 0) return { x: 0, y: 0 };
   if (points.length === 1) return points[0];
@@ -256,17 +339,24 @@ export interface RenderedArrowPath {
 }
 
 // Jalur akhir panah: pangkal asli, bentuk gambar yang diproyeksikan, ujung asli.
+// Jenis jalur menentukan apakah bentuk digambar mulus, patah tegas, atau dirutekan siku.
 export function buildArrowRenderPath(
   source: FlowPoint,
   target: FlowPoint,
   shape?: EdgeShapePoint[] | null,
+  pathType: EdgePathType = "round",
+  sourceSide: HandleSide = "right",
+  targetSide: HandleSide = "left",
 ): RenderedArrowPath {
   const interior = shape && shape.length > 0 ? projectChordShape(shape, source, target) : [];
-  const points = [source, ...interior, target];
+  const points =
+    pathType === "elbow"
+      ? buildElbowPoints(source, target, sourceSide, targetSide)
+      : [source, ...interior, target];
   const last = points[points.length - 1];
   const beforeLast = points[points.length - 2] ?? source;
   return {
-    path: buildSmoothPath(points),
+    path: pathType === "round" ? buildSmoothPath(points) : buildPolylinePath(points),
     mid: polylineMidpoint(points),
     points,
     endAngle: Math.atan2(last.y - beforeLast.y, last.x - beforeLast.x),

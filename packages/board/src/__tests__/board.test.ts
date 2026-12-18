@@ -188,6 +188,7 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(edge.strokeWidth).toBe(2);
     expect(edge.strokeStyle).toBe("solid");
     expect(edge.headType).toBe("closed");
+    expect(edge.pathType).toBe("round");
     expect(edge.opacity).toBe(1);
     expect(edge.strokeColor).toBeNull();
 
@@ -195,6 +196,7 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     board.updateEdgeField(edgeId, "strokeWidth", 4);
     board.updateEdgeField(edgeId, "strokeStyle", "dashed");
     board.updateEdgeField(edgeId, "headType", "open");
+    board.updateEdgeField(edgeId, "pathType", "elbow");
     board.updateEdgeField(edgeId, "opacity", 0.3);
     board.updateEdgeField(edgeId, "strokeColor", "#B45309");
 
@@ -202,6 +204,7 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(edge.strokeWidth).toBe(4);
     expect(edge.strokeStyle).toBe("dashed");
     expect(edge.headType).toBe("open");
+    expect(edge.pathType).toBe("elbow");
     expect(edge.opacity).toBe(0.3);
     expect(edge.strokeColor).toBe("#B45309");
 
@@ -211,6 +214,7 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(edge.strokeWidth).toBe(2);
     expect(edge.strokeStyle).toBe("solid");
     expect(edge.headType).toBe("closed");
+    expect(edge.pathType).toBe("round");
     expect(edge.strokeColor).toBeNull();
 
     // Nilai di luar rentang dijepit saat dibaca.

@@ -2102,3 +2102,96 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
 .sb-hypha-swatch:hover {
   transform: scale(1.12);
 }
+
+/* Panah bebas sebagai item kanvas */
+.sb-arrow-node {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sb-arrow-node-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sb-arrow-node-hit {
+  pointer-events: stroke;
+  cursor: grab;
+}
+
+.sb-arrow-node-hit:active {
+  cursor: grabbing;
+}
+
+/* Popover mode panah di atas tombol Panah pada dock */
+.sb-dock-mode-popover {
+  position: absolute;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  box-shadow: var(--sb-shadow-dock);
+  z-index: 21;
+  white-space: nowrap;
+}
+
+.sb-dock-mode-btn {
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sb-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--sb-ease),
+    color 120ms var(--sb-ease),
+    border-color 120ms var(--sb-ease);
+}
+
+.sb-dock-mode-btn:hover {
+  background: var(--sb-bg-elevated);
+}
+
+.sb-dock-mode-btn.is-active {
+  background: var(--sb-accent-sage-soft);
+  border-color: var(--sb-accent-sage);
+  color: var(--sb-accent-sage);
+}
+
+/* Highlight mode panah: titik sisi lebih terlihat dan target berdenyut halus */
+.sb-handle.is-connect-hint {
+  width: 14px !important;
+  height: 14px !important;
+  box-shadow: 0 0 0 3px var(--sb-accent-sage-soft);
+}
+
+.sb-handle.is-pending-target {
+  animation: sb-handle-pulse 1.6s var(--sb-ease) infinite;
+}
+
+@keyframes sb-handle-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--sb-accent-sage-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 6px var(--sb-accent-sage-soft);
+  }
+}
+
+.sb-no-motion .sb-handle.is-pending-target {
+  animation: none;
+}

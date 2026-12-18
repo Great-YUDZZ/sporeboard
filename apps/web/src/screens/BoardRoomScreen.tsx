@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   AgentChatPanel,
   applyNativeInboxUpdates,
+  arrowItemKind,
   BoardSyncProvider,
   classifyMediaItemType,
   codeItemKind,
@@ -65,6 +66,7 @@ export function buildBoardRegistry(): ItemKindRegistry {
   reg.register(imageItemKind);
   reg.register(videoItemKind);
   reg.register(fileItemKind);
+  reg.register(arrowItemKind);
   return reg;
 }
 

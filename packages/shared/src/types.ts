@@ -7,7 +7,8 @@ export type ItemType =
   | "shape"
   | "todo"
   | "kanban"
-  | "progress";
+  | "progress"
+  | "arrow";
 
 export type ProgressStatus = "idea" | "progress" | "blocker" | "resolved";
 

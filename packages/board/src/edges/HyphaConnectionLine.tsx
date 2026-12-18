@@ -134,9 +134,16 @@ export function PendingHyphaOverlay({
 }: PendingHyphaOverlayProps) {
   const { author } = useBoardContext();
   const lineColor = color ?? sanitizeHexColor(author.color);
-  const fixedNodeId = pendingConnection.fixedNodeId;
-  const fixedSide = pendingConnection.fixedHandle;
-  const movingSource = pendingConnection.movingEnd === "source";
+  const fixedNodeId =
+    pendingConnection.kind === "create"
+      ? pendingConnection.sourceId
+      : pendingConnection.fixedNodeId;
+  const fixedSide =
+    pendingConnection.kind === "create"
+      ? pendingConnection.sourceHandle
+      : pendingConnection.fixedHandle;
+  const movingSource =
+    pendingConnection.kind === "reconnect" && pendingConnection.movingEnd === "source";
 
   const fixedNode = nodes.find((n) => n.id === fixedNodeId);
   if (!fixedNode) return null;

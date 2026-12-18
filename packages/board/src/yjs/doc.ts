@@ -38,9 +38,13 @@ export type EdgeStrokeStyle = "solid" | "dashed" | "dotted";
 
 export type EdgeHeadType = "closed" | "open" | "none";
 
+// Jenis jalur panah: lengkung halus (bawaan), garis patah tegas, atau siku ortogonal.
+export type EdgePathType = "round" | "sharp" | "elbow";
+
 export const DEFAULT_EDGE_STROKE_WIDTH = 2;
 export const DEFAULT_EDGE_STROKE_STYLE: EdgeStrokeStyle = "solid";
 export const DEFAULT_EDGE_HEAD_TYPE: EdgeHeadType = "closed";
+export const DEFAULT_EDGE_PATH_TYPE: EdgePathType = "round";
 export const DEFAULT_EDGE_OPACITY = 1;
 
 export function readEdgeStrokeWidth(raw: unknown): number {
@@ -55,6 +59,10 @@ export function readEdgeStrokeStyle(raw: unknown): EdgeStrokeStyle {
 
 export function readEdgeHeadType(raw: unknown): EdgeHeadType {
   return raw === "open" || raw === "none" ? raw : DEFAULT_EDGE_HEAD_TYPE;
+}
+
+export function readEdgePathType(raw: unknown): EdgePathType {
+  return raw === "sharp" || raw === "elbow" ? raw : DEFAULT_EDGE_PATH_TYPE;
 }
 
 export function readEdgeOpacity(raw: unknown): number {
@@ -99,6 +107,7 @@ export interface BoardEdgeSnapshot {
   strokeWidth: number;
   strokeStyle: EdgeStrokeStyle;
   headType: EdgeHeadType;
+  pathType: EdgePathType;
   opacity: number;
   deleted: boolean;
   deletedWithItem: string;
@@ -531,6 +540,7 @@ export class SporeBoardDoc {
         strokeWidth: readEdgeStrokeWidth(rawMap.get("strokeWidth")),
         strokeStyle: readEdgeStrokeStyle(rawMap.get("strokeStyle")),
         headType: readEdgeHeadType(rawMap.get("headType")),
+        pathType: readEdgePathType(rawMap.get("pathType")),
         opacity: readEdgeOpacity(rawMap.get("opacity")),
         deleted,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
@@ -572,6 +582,7 @@ export class SporeBoardDoc {
         strokeWidth: readEdgeStrokeWidth(rawMap.get("strokeWidth")),
         strokeStyle: readEdgeStrokeStyle(rawMap.get("strokeStyle")),
         headType: readEdgeHeadType(rawMap.get("headType")),
+        pathType: readEdgePathType(rawMap.get("pathType")),
         opacity: readEdgeOpacity(rawMap.get("opacity")),
         deleted: false,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
