@@ -2289,3 +2289,36 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   font-weight: 600;
   color: var(--sb-text-muted);
 }
+
+/* Label teks panah hifa dan panah bebas */
+.sb-edge-label {
+  max-width: 220px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.sb-style-input {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-canvas);
+  color: var(--sb-text-primary);
+  font-size: 12px;
+}
+
+.sb-style-input:focus {
+  outline: none;
+  border-color: var(--sb-accent-sage);
+}

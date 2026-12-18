@@ -1,5 +1,5 @@
-import { memo, useMemo } from "react";
-import { type NodeProps } from "@xyflow/react";
+import { memo, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { type NodeProps, useReactFlow } from "@xyflow/react";
 import { motion } from "motion/react";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
@@ -7,7 +7,9 @@ import {
   buildArrowHeadPath,
   buildPolylinePath,
   buildSmoothPath,
+  nearestSegmentIndex,
   orthogonalizePoints,
+  polylineMidpoint,
   type FlowPoint,
 } from "../edges/arrowGeometry.js";
 import { dashArrayForStrokeStyle } from "../edges/ArrowStyleControls.js";
@@ -32,15 +34,26 @@ function readPoints(raw: unknown): FlowPoint[] {
   return out;
 }
 
+function serializePoints(points: FlowPoint[]): [number, number][] {
+  return points.map((p) => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100]);
+}
+
 // Panah bebas: bukan kartu, jadi tidak punya header atau isi. Hanya jalur SVG
-// dengan area interaksi tipis agar tetap bisa dipilih dan digeser.
+// dengan area interaksi tipis agar tetap bisa dipilih dan digeser, plus titik
+// kontrol yang bisa diseret, ditambah, dan dihapus saat panah dipilih.
 function ArrowNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
-  const { boardDoc, author } = useBoardContext();
+  const { boardDoc, author, readOnly } = useBoardContext();
+  const rf = useReactFlow();
+
+  const [draftPoints, setDraftPoints] = useState<FlowPoint[] | null>(null);
+  const draftPointsRef = useRef<FlowPoint[] | null>(null);
 
   const itemMap = nodeData.itemMap;
-  const points = useMemo(() => readPoints(itemMap.get("points")), [itemMap]);
+  // Dibaca langsung tiap render: Y.Map berubah di tempat tanpa ganti referensi.
+  const storedPoints = readPoints(itemMap.get("points"));
+  const points = draftPoints ?? storedPoints;
 
   const pathType = readEdgePathType(itemMap.get("pathType"));
   const headType = readEdgeHeadType(itemMap.get("headType"));
@@ -54,6 +67,7 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
     normalizeHexColor(typeof rawStroke === "string" ? rawStroke : null) ??
     normalizeHexColor(typeof rawColor === "string" ? rawColor : null) ??
     author.color;
+  const label = String(itemMap.get("label") ?? "");
 
   const renderPoints = pathType === "elbow" ? orthogonalizePoints(points) : points;
   const path = pathType === "round" ? buildSmoothPath(renderPoints) : buildPolylinePath(renderPoints);
@@ -61,6 +75,81 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
   const beforeTip = renderPoints[renderPoints.length - 2] ?? tip;
   const endAngle = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
   const headPath = buildArrowHeadPath(tip, endAngle, headType);
+  const mid = polylineMidpoint(points);
+
+  // Batasi jumlah dot tampilan agar panah panjang tetap enak diedit.
+  const dotIndices = useMemo(() => {
+    const count = points.length;
+    if (count <= 8) return points.map((_, i) => i);
+    const step = Math.ceil(count / 8);
+    const out: number[] = [];
+    for (let i = 0; i < count; i += step) out.push(i);
+    if (out[out.length - 1] !== count - 1) out.push(count - 1);
+    return out;
+  }, [points.length]);
+
+  // Konversi koordinat layar ke koordinat lokal node (relatif pojok kiri atas kartu).
+  const toLocalPoint = (clientX: number, clientY: number, element: Element): FlowPoint | null => {
+    const nodeEl = element.closest(".react-flow__node");
+    if (!nodeEl) return null;
+    const rect = nodeEl.getBoundingClientRect();
+    const zoom = rf.getZoom() || 1;
+    return { x: (clientX - rect.left) / zoom, y: (clientY - rect.top) / zoom };
+  };
+
+  const removePoint = (index: number) => {
+    if (readOnly) return;
+    if (points.length <= 2 || index < 0 || index >= points.length) return;
+    const next = points.filter((_, i) => i !== index);
+    boardDoc.updateItemField(id, "points", serializePoints(next));
+  };
+
+  const startPointDrag = (e: ReactPointerEvent<HTMLButtonElement>, index: number) => {
+    if (readOnly) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      removePoint(index);
+      return;
+    }
+    const dotEl = e.currentTarget;
+    const base = points;
+    draftPointsRef.current = base;
+    setDraftPoints(base);
+
+    const onMove = (ev: PointerEvent) => {
+      const local = toLocalPoint(ev.clientX, ev.clientY, dotEl);
+      if (!local) return;
+      const current = draftPointsRef.current ?? base;
+      const next = [...current];
+      next[index] = local;
+      draftPointsRef.current = next;
+      setDraftPoints(next);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      const finalPoints = draftPointsRef.current;
+      draftPointsRef.current = null;
+      setDraftPoints(null);
+      if (finalPoints) boardDoc.updateItemField(id, "points", serializePoints(finalPoints));
+    };
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+  };
+
+  // Klik dua kali di jalur menyisipkan titik baru pada segmen terdekat.
+  const handlePathDoubleClick = (e: ReactMouseEvent<SVGPathElement>) => {
+    if (readOnly) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const local = toLocalPoint(e.clientX, e.clientY, e.currentTarget);
+    if (!local) return;
+    const segment = nearestSegmentIndex(points, local);
+    const next = [...points];
+    next.splice(Math.min(segment + 1, points.length), 0, local);
+    boardDoc.updateItemField(id, "points", serializePoints(next));
+  };
 
   return (
     <motion.div className="sb-arrow-node" {...entryMotion}>
@@ -87,9 +176,58 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
           />
         )}
         {/* Area interaksi: memungkinkan panah dipilih dan kartu node digeser. */}
-        <path d={path} fill="none" stroke="transparent" strokeWidth={22} className="sb-arrow-node-hit" />
+        <path
+          d={path}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={22}
+          className="sb-arrow-node-hit"
+          onDoubleClick={handlePathDoubleClick}
+        />
       </svg>
 
+      {selected &&
+        !readOnly &&
+        dotIndices.map((index) => {
+          const point = points[index];
+          if (!point) return null;
+          return (
+            <button
+              key={index}
+              type="button"
+              className="sb-edge-point nodrag nopan"
+              aria-label={`Titik panah ${index + 1}`}
+              title="Seret untuk membentuk panah. Klik dua kali atau Ctrl+klik untuk menghapus."
+              style={{
+                position: "absolute",
+                left: point.x,
+                top: point.y,
+                transform: "translate(-50%, -50%)",
+              }}
+              onPointerDown={(e) => startPointDrag(e, index)}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                removePoint(index);
+              }}
+            />
+          );
+        })}
+
+      {label && (
+        <span
+          className="sb-edge-label"
+          style={{
+            position: "absolute",
+            left: mid.x,
+            top: mid.y,
+            transform: "translate(-50%, -50%)",
+            pointerEvents: "none",
+          }}
+        >
+          {label}
+        </span>
+      )}
     </motion.div>
   );
 }

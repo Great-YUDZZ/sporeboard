@@ -29,6 +29,7 @@ import {
 import { dashArrayForStrokeStyle } from "./ArrowStyleControls.js";
 
 interface HyphaEdgeData {
+  label?: string;
   color?: string;
   shape?: EdgeShapePoint[] | null;
   strokeWidth?: number;
@@ -117,6 +118,7 @@ function HyphaEdgeInner({
   });
 
   const edgeData = data as HyphaEdgeData | undefined;
+  const edgeLabel = edgeData?.label ?? "";
   const shape = edgeData?.shape ?? null;
   const activeShape = draftShape ?? shape;
   const pathType = edgeData?.pathType ?? "round";
@@ -339,6 +341,20 @@ function HyphaEdgeInner({
             pointerEvents: "none",
           }}
         />
+      )}
+
+      {edgeLabel && (
+        <EdgeLabelRenderer>
+          <div
+            className="sb-edge-label nodrag nopan"
+            style={{
+              position: "absolute",
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
+          >
+            {edgeLabel}
+          </div>
+        </EdgeLabelRenderer>
       )}
 
       {/* Jalur transparan untuk menambah titik lewat klik dua kali. */}

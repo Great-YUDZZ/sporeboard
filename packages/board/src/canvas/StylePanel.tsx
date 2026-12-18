@@ -56,6 +56,20 @@ export function StylePanel({ boardDoc, target, onClose }: StylePanelProps) {
           </button>
         </header>
         <div className="sb-style-panel-body">
+          <div className="sb-hypha-toolbar-group" aria-label="Label panah">
+            <span className="sb-style-label">Label</span>
+            <input
+              className="sb-style-input"
+              type="text"
+              value={String(first.get("label") ?? "")}
+              placeholder="Tulis label panah..."
+              maxLength={80}
+              aria-label="Label panah"
+              onChange={(e) =>
+                ids.forEach((edgeId) => boardDoc.updateEdgeLabel(edgeId, e.target.value))
+              }
+            />
+          </div>
           <ArrowStyleControls
             showLabels
             value={{
@@ -87,6 +101,18 @@ export function StylePanel({ boardDoc, target, onClose }: StylePanelProps) {
         </button>
       </header>
       <div className="sb-style-panel-body">
+        <div className="sb-hypha-toolbar-group" aria-label="Label panah">
+          <span className="sb-style-label">Label</span>
+          <input
+            className="sb-style-input"
+            type="text"
+            value={String(item.get("label") ?? "")}
+            placeholder="Tulis label panah..."
+            maxLength={80}
+            aria-label="Label panah"
+            onChange={(e) => boardDoc.updateItemField(target.id, "label", e.target.value)}
+          />
+        </div>
         <ArrowStyleControls
           showLabels
           value={{
