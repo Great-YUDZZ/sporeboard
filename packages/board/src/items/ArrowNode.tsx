@@ -10,7 +10,7 @@ import {
   orthogonalizePoints,
   type FlowPoint,
 } from "../edges/arrowGeometry.js";
-import { ArrowStyleControls, dashArrayForStrokeStyle } from "../edges/ArrowStyleControls.js";
+import { dashArrayForStrokeStyle } from "../edges/ArrowStyleControls.js";
 import {
   readEdgeHeadType,
   readEdgeOpacity,
@@ -37,7 +37,7 @@ function readPoints(raw: unknown): FlowPoint[] {
 function ArrowNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
-  const { boardDoc, author, readOnly } = useBoardContext();
+  const { boardDoc, author } = useBoardContext();
 
   const itemMap = nodeData.itemMap;
   const points = useMemo(() => readPoints(itemMap.get("points")), [itemMap]);
@@ -61,8 +61,6 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
   const beforeTip = renderPoints[renderPoints.length - 2] ?? tip;
   const endAngle = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
   const headPath = buildArrowHeadPath(tip, endAngle, headType);
-
-  const update = (key: string, value: unknown) => boardDoc.updateItemField(id, key, value);
 
   return (
     <motion.div className="sb-arrow-node" {...entryMotion}>
@@ -92,37 +90,6 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
         <path d={path} fill="none" stroke="transparent" strokeWidth={22} className="sb-arrow-node-hit" />
       </svg>
 
-      {selected && !readOnly && (
-        <div
-          className="sb-hypha-toolbar nodrag nopan"
-          role="toolbar"
-          aria-label="Gaya panah bebas"
-          style={{
-            position: "absolute",
-            bottom: "calc(100% + 10px)",
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 30,
-          }}
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <ArrowStyleControls
-            value={{
-              strokeWidth,
-              strokeStyle,
-              headType,
-              pathType,
-              opacity,
-            }}
-            color={strokeColor}
-            onColorAuto={() => update("strokeColor", null)}
-            onChange={update}
-            onDelete={() => boardDoc.softDeleteItem(id)}
-            deleteLabel="Hapus panah"
-          />
-        </div>
-      )}
     </motion.div>
   );
 }

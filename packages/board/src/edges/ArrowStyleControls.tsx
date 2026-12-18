@@ -19,6 +19,8 @@ export interface ArrowStyleControlsProps {
   onChange: (key: string, value: unknown) => void;
   onDelete: () => void;
   deleteLabel?: string;
+  // Label seksi terlihat, dipakai saat kontrol tampil di panel kiri (gaya Excalidraw).
+  showLabels?: boolean;
 }
 
 export const ARROW_COLORS = [
@@ -75,10 +77,14 @@ export function ArrowStyleControls({
   onChange,
   onDelete,
   deleteLabel = "Hapus",
+  showLabels = false,
 }: ArrowStyleControlsProps) {
+  const label = (text: string) =>
+    showLabels ? <span className="sb-style-label">{text}</span> : null;
   return (
     <>
       <div className="sb-hypha-toolbar-group" aria-label="Warna garis">
+        {label("Garis")}
         <button
           type="button"
           className="sb-hypha-swatch is-auto"
@@ -101,6 +107,7 @@ export function ArrowStyleControls({
       </div>
 
       <div className="sb-hypha-toolbar-group" aria-label="Lebar garis">
+        {label("Lebar")}
         {STROKE_WIDTH_OPTIONS.map((opt) => (
           <button
             key={opt.value}
@@ -118,6 +125,7 @@ export function ArrowStyleControls({
       </div>
 
       <div className="sb-hypha-toolbar-group" aria-label="Gaya garis">
+        {label("Gaya garis")}
         {STROKE_STYLE_OPTIONS.map((opt) => (
           <button
             key={opt.value}
@@ -135,6 +143,7 @@ export function ArrowStyleControls({
       </div>
 
       <div className="sb-hypha-toolbar-group" aria-label="Jenis jalur">
+        {label("Jenis jalur")}
         {PATH_TYPE_OPTIONS.map((opt) => (
           <button
             key={opt.value}
@@ -154,6 +163,7 @@ export function ArrowStyleControls({
       </div>
 
       <div className="sb-hypha-toolbar-group" aria-label="Mata panah">
+        {label("Mata panah")}
         {HEAD_TYPE_OPTIONS.map((opt) => (
           <button
             key={opt.value}
@@ -176,6 +186,7 @@ export function ArrowStyleControls({
       </div>
 
       <div className="sb-hypha-toolbar-group" aria-label="Opasitas">
+        {label("Opasitas")}
         {OPACITY_OPTIONS.map((opt) => (
           <button
             key={opt.value}

@@ -44,6 +44,7 @@ import {
   type PendingConnectionState,
 } from "./BoardContext.js";
 import { FloatingDock } from "./FloatingDock.js";
+import { StylePanel, type StylePanelTarget } from "./StylePanel.js";
 import { reconcileNodesFromYjs } from "./nodeReconcile.js";
 
 export interface SporeCanvasProps {
@@ -630,10 +631,12 @@ function SporeCanvasInner({
     if (pathLength(raw) < 16) return;
 
     const simplified = simplifyPath(raw, 2);
-    const points = isNearlyStraight(simplified)
+    // Simpan sedikit titik kontrol ala Excalidraw agar panah mudah diedit;
+    // kurva halusnya dibangun ulang dari titik itu saat render.
+    const controlPoints = isNearlyStraight(simplified)
       ? [simplified[0], simplified[simplified.length - 1]]
-      : chaikinSmooth(simplified, 2);
-    if (points.length < 2) return;
+      : simplifyPath(chaikinSmooth(simplified, 2), Math.max(10, pathLength(simplified) * 0.04));
+    const points = controlPoints.length >= 2 ? controlPoints : simplified;
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
     const pad = 8;
@@ -779,6 +782,20 @@ function SporeCanvasInner({
     [registry, author, boardDoc],
   );
 
+  // Panel gaya kiri tampil untuk panah hifa terpilih atau item panah bebas terpilih.
+  const styleTarget = useMemo<StylePanelTarget | null>(() => {
+    if (selectedEdgeIds.size > 0) {
+      return { kind: "edges", ids: [...selectedEdgeIds] };
+    }
+    const arrowNode = nodes.find((n) => n.selected && n.data.itemType === "arrow");
+    return arrowNode ? { kind: "arrow-item", id: arrowNode.id } : null;
+  }, [selectedEdgeIds, nodes]);
+
+  const handleCloseStylePanel = useCallback(() => {
+    setSelectedEdgeIds(new Set());
+    setNodes((prev) => prev.map((n) => (n.selected ? { ...n, selected: false } : n)));
+  }, []);
+
   const contextValue = useMemo(
     () => ({
       boardDoc,
@@ -837,8 +854,7 @@ function SporeCanvasInner({
     ],
   );
 
-  const shellClassName = [
-    "sb-canvas-shell",
+  const shellClassName = [    "sb-canvas-shell",
     reduceMotion ? "sb-no-motion" : "",
     selectionMode && !connectMode ? "is-selection-mode" : "",
     connectMode || pendingConnection ? "is-connect-mode" : "",
@@ -954,6 +970,8 @@ function SporeCanvasInner({
             )}
           </div>
         )}
+
+        <StylePanel boardDoc={boardDoc} target={styleTarget} onClose={handleCloseStylePanel} />
 
         {renderOverlay?.(rfInstanceRef.current)}
 

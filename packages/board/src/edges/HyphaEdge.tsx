@@ -18,13 +18,15 @@ import type {
 import {
   buildArrowHeadPath,
   buildArrowRenderPath,
-  chordShapeFromPoints,
   nearestSegmentIndex,
+  pathLength,
   projectChordShape,
   sampleBezierPoints,
+  shapeFromControlPoints,
+  simplifyPath,
   unprojectShapePoint,
 } from "./arrowGeometry.js";
-import { ArrowStyleControls, dashArrayForStrokeStyle } from "./ArrowStyleControls.js";
+import { dashArrayForStrokeStyle } from "./ArrowStyleControls.js";
 
 interface HyphaEdgeData {
   color?: string;
@@ -153,60 +155,69 @@ function HyphaEdgeInner({
   const sourceGrab = offsetEndpoint(sourceX, sourceY, sourcePosition, 16);
   const targetGrab = offsetEndpoint(targetX, targetY, targetPosition, 16);
 
-  const update = (key: string, value: unknown) => boardDoc.updateEdgeField(id, key, value);
+  // Bentuk yang dipakai saat edit. Bentuk rapat lama diringkas dulu sekali,
+  // sehingga indeks dot selalu cocok dengan bentuk yang disimpan dan tidak
+  // pernah ada penulisan ke indeks di luar panjang array.
+  const editShape = useMemo<EdgeShapePoint[] | null>(() => {
+    if (activeShape === null) return null;
+    if (activeShape.length <= 12) return activeShape;
+    const absolute = [
+      { x: sourceX, y: sourceY },
+      ...projectChordShape(activeShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }),
+      { x: targetX, y: targetY },
+    ];
+    const reduced = simplifyPath(absolute, Math.max(10, pathLength(absolute) * 0.04));
+    const compact = shapeFromControlPoints(reduced);
+    return compact.length >= 2 ? compact : activeShape;
+  }, [activeShape, sourceX, sourceY, targetX, targetY]);
 
-  // Titik tengah yang ditampilkan (tanpa sentinel ujung) dari bentuk aktif.
+  // Titik tengah yang ditampilkan (tanpa sentinel ujung) dari bentuk edit.
   const interior = useMemo(
     () =>
-      activeShape && activeShape.length > 1
-        ? projectChordShape(activeShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY })
+      editShape && editShape.length > 1
+        ? projectChordShape(editShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY })
         : [],
-    [activeShape, sourceX, sourceY, targetX, targetY],
+    [editShape, sourceX, sourceY, targetX, targetY],
   );
 
   // Batasi jumlah dot agar panah panjang tidak penuh titik.
   const dotIndices = useMemo(() => {
     const count = interior.length;
-    if (count <= 10) return interior.map((_, i) => i);
-    const step = Math.ceil(count / 10);
+    if (count <= 6) return interior.map((_, i) => i);
+    const step = Math.ceil(count / 6);
     const out: number[] = [];
     for (let i = 0; i < count; i += step) out.push(i);
     if (out[out.length - 1] !== count - 1) out.push(count - 1);
     return out;
   }, [interior.length]);
 
-  // Bentuk siap-edit: pakai yang ada, atau turunkan dari kurva yang tampil sekarang.
-  const ensureShape = useCallback((): EdgeShapePoint[] => {
+  // Bentuk awal untuk panah bezier yang belum punya bentuk tersimpan.
+  const initialShapeFromBezier = useCallback((): EdgeShapePoint[] => {
     const dx = targetX - sourceX;
     const dy = targetY - sourceY;
-    if (activeShape && activeShape.length >= 2) return activeShape;
-    if (activeShape && activeShape.length === 1) return [...activeShape, [dx, dy]];
-    if (activeShape && activeShape.length === 0) return [[dx, dy]];
-    const sampled = chordShapeFromPoints(
-      sampleBezierPoints(
-        { x: sourceX, y: sourceY },
-        { x: targetX, y: targetY },
-        sourceSide,
-        targetSide,
-        0.32,
-        18,
-      ),
-      14,
+    const samples = sampleBezierPoints(
+      { x: sourceX, y: sourceY },
+      { x: targetX, y: targetY },
+      sourceSide,
+      targetSide,
+      0.32,
+      18,
     );
+    const reduced = simplifyPath(samples, Math.max(10, Math.hypot(dx, dy) * 0.08));
+    const sampled = shapeFromControlPoints(reduced);
     return sampled.length >= 2 ? sampled : [[dx, dy]];
-  }, [activeShape, sourceX, sourceY, targetX, targetY, sourceSide, targetSide]);
+  }, [sourceX, sourceY, targetX, targetY, sourceSide, targetSide]);
 
   const removePoint = useCallback(
     (index: number) => {
-      if (readOnly) return;
-      const base = ensureShape();
+      if (readOnly || !editShape) return;
       // Sentinel ujung tidak boleh dihapus.
-      if (index < 0 || index >= base.length - 1) return;
-      const next = [...base];
+      if (index < 0 || index >= editShape.length - 1) return;
+      const next = [...editShape];
       next.splice(index, 1);
       boardDoc.updateEdgeField(id, "shape", next);
     },
-    [readOnly, ensureShape, boardDoc, id],
+    [readOnly, editShape, boardDoc, id],
   );
 
   const startPointDrag = useCallback(
@@ -218,7 +229,8 @@ function HyphaEdgeInner({
         removePoint(index);
         return;
       }
-      const base = ensureShape();
+      const base = editShape;
+      if (!base || !base[index]) return;
       draftShapeRef.current = base;
       setDraftShape(base);
 
@@ -248,7 +260,7 @@ function HyphaEdgeInner({
       window.addEventListener("pointermove", onMove, true);
       window.addEventListener("pointerup", onUp, true);
     },
-    [readOnly, ensureShape, rf, sourceX, sourceY, targetX, targetY, boardDoc, id, removePoint],
+    [readOnly, editShape, rf, sourceX, sourceY, targetX, targetY, boardDoc, id, removePoint],
   );
 
   // Klik dua kali di jalur menyisipkan titik baru pada segmen terdekat.
@@ -258,7 +270,7 @@ function HyphaEdgeInner({
       e.stopPropagation();
       e.preventDefault();
       const flow = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      const base = ensureShape();
+      const base = editShape ?? initialShapeFromBezier();
       const displayed = [
         { x: sourceX, y: sourceY },
         ...projectChordShape(base, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }),
@@ -277,7 +289,8 @@ function HyphaEdgeInner({
       readOnly,
       isReconnectingThis,
       rf,
-      ensureShape,
+      editShape,
+      initialShapeFromBezier,
       sourceX,
       sourceY,
       targetX,
@@ -342,29 +355,9 @@ function HyphaEdgeInner({
 
       {selected && !readOnly && !isReconnectingThis && (
         <EdgeLabelRenderer>
-          <div
-            className="sb-hypha-toolbar nodrag nopan"
-            role="toolbar"
-            aria-label="Gaya panah"
-            style={{
-              position: "absolute",
-              transform: `translate(-50%, -100%) translate(${labelX}px, ${labelY - 18}px)`,
-            }}
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            <ArrowStyleControls
-              value={{ strokeWidth, strokeStyle, headType, pathType, opacity }}
-              color={ownerColor}
-              onColorAuto={() => update("strokeColor", null)}
-              onChange={update}
-              onDelete={() => boardDoc.softDeleteEdge(id)}
-              deleteLabel="Hapus panah"
-            />
-          </div>
-
           {dotIndices.map((index) => {
             const point = interior[index];
+            if (!point) return null;
             return (
               <button
                 key={index}

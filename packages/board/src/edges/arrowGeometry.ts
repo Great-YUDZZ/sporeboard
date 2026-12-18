@@ -153,6 +153,20 @@ export function chordShapeFromPoints(points: FlowPoint[], maxPoints = 36): EdgeS
   return out;
 }
 
+// Mengubah titik kontrol absolut (pangkal ke ujung) jadi bentuk chord-relative
+// tanpa resampling, dipakai saat menyimpan titik kontrol ala Excalidraw.
+export function shapeFromControlPoints(points: FlowPoint[]): EdgeShapePoint[] {
+  if (points.length < 2) return [];
+  const start = points[0];
+  const end = points[points.length - 1];
+  const out: EdgeShapePoint[] = [];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    out.push([round(points[i].x - start.x, 2), round(points[i].y - start.y, 2)]);
+  }
+  out.push([round(end.x - start.x, 2), round(end.y - start.y, 2)]);
+  return out;
+}
+
 // Memproyeksikan bentuk tersimpan ke chord baru (posisi pangkal dan ujung terkini).
 // Diputar mengikuti arah chord baru dengan skala seragam yang dibatasi, sehingga
 // bentuk loop tidak melar liar saat jarak antar kartu berubah drastis.
@@ -282,49 +296,50 @@ export function nearestSegmentIndex(points: FlowPoint[], point: FlowPoint): numb
   return bestIndex;
 }
 
-// Satu lintasan penghalus bobot 1-2-1 dengan ujung tetap di place.
-function softenPoints(points: FlowPoint[]): FlowPoint[] {
-  if (points.length <= 2) return points;
-  return points.map((p, index) => {
-    if (index === 0 || index === points.length - 1) return p;
-    const prev = points[index - 1];
-    const next = points[index + 1];
-    return {
-      x: (prev.x + 2 * p.x + next.x) / 4,
-      y: (prev.y + 2 * p.y + next.y) / 4,
-    };
-  });
+// Buang titik yang tidak valid dari data Y.Map lama atau setengah jadi,
+// supaya fungsi kurva tidak pernah membaca properti dari nilai kosong.
+function sanitizePoints(points: FlowPoint[]): FlowPoint[] {
+  return points.filter(
+    (p): p is FlowPoint => Boolean(p) && Number.isFinite(p.x) && Number.isFinite(p.y),
+  );
 }
 
-// Kurva halus lewat titik tengah antar vertex (quadratic bezier). Metode ini
-// tidak pernah overshoot seperti Catmull-Rom, jadi loop tetap mengikuti bentuk
-// asli tanpa lonjakan aneh di sudut tajam.
+// Kurva halus melalui semua titik memakai konversi Catmull-Rom ke cubic bezier,
+// rumus yang sama dengan curveToBezier milik Excalidraw (packages/math/src/curveToBezier.ts).
+// Titik tetap dilewati persis, jadi bentuk hasil edit mengikuti titik kontrol user.
 export function buildSmoothPath(points: FlowPoint[]): string {
-  if (points.length === 0) return "";
-  const softened = softenPoints(points);
-  const first = softened[0];
-  if (softened.length === 1) return `M ${round(first.x)} ${round(first.y)}`;
-  if (softened.length === 2) {
-    const second = softened[1];
+  const safe = sanitizePoints(points);
+  if (safe.length === 0) return "";
+  const first = safe[0];
+  if (safe.length === 1) return `M ${round(first.x)} ${round(first.y)}`;
+  if (safe.length === 2) {
+    const second = safe[1];
     return `M ${round(first.x)} ${round(first.y)} L ${round(second.x)} ${round(second.y)}`;
   }
 
+  // Padding ujung ganda agar segmen pertama dan terakhir tetap mulus.
+  const padded = [first, ...safe, safe[safe.length - 1]];
   let d = `M ${round(first.x)} ${round(first.y)}`;
-  for (let i = 1; i < softened.length - 1; i += 1) {
-    const p = softened[i];
-    const next = softened[i + 1];
-    d += ` Q ${round(p.x)},${round(p.y)} ${round((p.x + next.x) / 2)},${round((p.y + next.y) / 2)}`;
+  for (let i = 1; i + 2 < padded.length; i += 1) {
+    const p0 = padded[i - 1];
+    const p1 = padded[i];
+    const p2 = padded[i + 1];
+    const p3 = padded[i + 2] ?? p2;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x + (p1.x - p3.x) / 6;
+    const cp2y = p2.y + (p1.y - p3.y) / 6;
+    d += ` C ${round(cp1x)},${round(cp1y)} ${round(cp2x)},${round(cp2y)} ${round(p2.x)},${round(p2.y)}`;
   }
-  const last = softened[softened.length - 1];
-  d += ` L ${round(last.x)} ${round(last.y)}`;
   return d;
 }
 
 export function buildPolylinePath(points: FlowPoint[]): string {
-  if (points.length === 0) return "";
-  let d = `M ${round(points[0].x)} ${round(points[0].y)}`;
-  for (let i = 1; i < points.length; i += 1) {
-    d += ` L ${round(points[i].x)} ${round(points[i].y)}`;
+  const safe = sanitizePoints(points);
+  if (safe.length === 0) return "";
+  let d = `M ${round(safe[0].x)} ${round(safe[0].y)}`;
+  for (let i = 1; i < safe.length; i += 1) {
+    d += ` L ${round(safe[i].x)} ${round(safe[i].y)}`;
   }
   return d;
 }
@@ -404,12 +419,13 @@ export function buildElbowPoints(
 }
 
 export function polylineMidpoint(points: FlowPoint[]): FlowPoint {
-  if (points.length === 0) return { x: 0, y: 0 };
-  if (points.length === 1) return points[0];
+  const safe = sanitizePoints(points);
+  if (safe.length === 0) return { x: 0, y: 0 };
+  if (safe.length === 1) return safe[0];
   let total = 0;
   const lengths: number[] = [];
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const len = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+  for (let i = 0; i < safe.length - 1; i += 1) {
+    const len = Math.hypot(safe[i + 1].x - safe[i].x, safe[i + 1].y - safe[i].y);
     lengths.push(len);
     total += len;
   }
@@ -418,13 +434,13 @@ export function polylineMidpoint(points: FlowPoint[]): FlowPoint {
     if (remaining <= lengths[i]) {
       const t = lengths[i] === 0 ? 0 : remaining / lengths[i];
       return {
-        x: points[i].x + (points[i + 1].x - points[i].x) * t,
-        y: points[i].y + (points[i + 1].y - points[i].y) * t,
+        x: safe[i].x + (safe[i + 1].x - safe[i].x) * t,
+        y: safe[i].y + (safe[i + 1].y - safe[i].y) * t,
       };
     }
     remaining -= lengths[i];
   }
-  return points[points.length - 1];
+  return safe[safe.length - 1];
 }
 
 export interface RenderedArrowPath {

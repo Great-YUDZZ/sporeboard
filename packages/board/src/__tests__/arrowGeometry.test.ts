@@ -14,9 +14,11 @@ import {
   projectChordShape,
   resamplePath,
   sampleBezierPoints,
+  shapeFromControlPoints,
   simplifyPath,
   trimPathBetweenRects,
   unprojectShapePoint,
+  type FlowPoint,
 } from "../edges/arrowGeometry.js";
 
 describe("Geometri panah gambar tangan", () => {
@@ -211,7 +213,7 @@ describe("Geometri panah gambar tangan", () => {
     expect(sharp.path).not.toContain("Q");
 
     const round = buildArrowRenderPath(source, target, shape, "round");
-    expect(round.path).toContain("Q");
+    expect(round.path).toContain("C");
 
     const elbow = buildArrowRenderPath(source, target, shape, "elbow", "right", "left");
     expect(elbow.points[0]).toEqual(source);
@@ -268,6 +270,13 @@ describe("Geometri panah gambar tangan", () => {
     expect(samples).toHaveLength(17);
   });
 
+  it("mengabaikan titik kosong pada jalur", () => {
+    const sparse = [{ x: 0, y: 0 }, undefined, { x: 10, y: 0 }] as unknown as FlowPoint[];
+    expect(() => polylineMidpoint(sparse)).not.toThrow();
+    expect(() => buildSmoothPath(sparse)).not.toThrow();
+    expect(buildSmoothPath(sparse)).toBe("M 0 0 L 10 0");
+  });
+
   it("menghitung panjang jalur dan titik tengah polilin", () => {
     const points = [
       { x: 0, y: 0 },
@@ -284,13 +293,38 @@ describe("Geometri panah gambar tangan", () => {
   it("membangun jalur mulus yang dimulai dan diakhiri di anchor", () => {
     const source = { x: 0, y: 0 };
     const target = { x: 100, y: 0 };
-    const shape: [number, number][] = [[0.5, -0.2]];
+    const shape: [number, number][] = [
+      [0.5, -0.2],
+      [1, 0],
+    ];
     const { path, mid } = buildArrowRenderPath(source, target, shape);
 
     expect(path.startsWith("M 0 0")).toBe(true);
-    expect(path.endsWith("L 100 0")).toBe(true);
+    expect(path.endsWith("100,0")).toBe(true);
     expect(mid.x).toBeGreaterThan(0);
     expect(mid.x).toBeLessThanOrEqual(100);
+  });
+
+  it("kurva Catmull-Rom melewati setiap titik kontrol", () => {
+    const path = buildSmoothPath([
+      { x: 0, y: 0 },
+      { x: 50, y: 40 },
+      { x: 120, y: 0 },
+    ]);
+    expect(path).toContain("50,40");
+    expect(path).toContain("120,0");
+  });
+
+  it("mengubah titik kontrol absolut menjadi bentuk chord tanpa resampling", () => {
+    const shape = shapeFromControlPoints([
+      { x: 10, y: 20 },
+      { x: 60, y: 0 },
+      { x: 110, y: 20 },
+    ]);
+    expect(shape).toEqual([
+      [50, -20],
+      [100, 0],
+    ]);
   });
 
   it("menghasilkan garis lurus untuk panah tanpa bentuk", () => {
