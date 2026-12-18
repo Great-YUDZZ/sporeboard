@@ -157,42 +157,6 @@ function HyphaEdgeInner({
   const sourceGrab = offsetEndpoint(sourceX, sourceY, sourcePosition, 16);
   const targetGrab = offsetEndpoint(targetX, targetY, targetPosition, 16);
 
-  // Bentuk yang dipakai saat edit. Bentuk rapat lama diringkas dulu sekali,
-  // sehingga indeks dot selalu cocok dengan bentuk yang disimpan dan tidak
-  // pernah ada penulisan ke indeks di luar panjang array.
-  const editShape = useMemo<EdgeShapePoint[] | null>(() => {
-    if (activeShape === null) return null;
-    if (activeShape.length <= 12) return activeShape;
-    const absolute = [
-      { x: sourceX, y: sourceY },
-      ...projectChordShape(activeShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }),
-      { x: targetX, y: targetY },
-    ];
-    const reduced = simplifyPath(absolute, Math.max(10, pathLength(absolute) * 0.04));
-    const compact = shapeFromControlPoints(reduced);
-    return compact.length >= 2 ? compact : activeShape;
-  }, [activeShape, sourceX, sourceY, targetX, targetY]);
-
-  // Titik tengah yang ditampilkan (tanpa sentinel ujung) dari bentuk edit.
-  const interior = useMemo(
-    () =>
-      editShape && editShape.length > 1
-        ? projectChordShape(editShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY })
-        : [],
-    [editShape, sourceX, sourceY, targetX, targetY],
-  );
-
-  // Batasi jumlah dot agar panah panjang tidak penuh titik.
-  const dotIndices = useMemo(() => {
-    const count = interior.length;
-    if (count <= 6) return interior.map((_, i) => i);
-    const step = Math.ceil(count / 6);
-    const out: number[] = [];
-    for (let i = 0; i < count; i += step) out.push(i);
-    if (out[out.length - 1] !== count - 1) out.push(count - 1);
-    return out;
-  }, [interior.length]);
-
   // Bentuk awal untuk panah bezier yang belum punya bentuk tersimpan.
   const initialShapeFromBezier = useCallback((): EdgeShapePoint[] => {
     const dx = targetX - sourceX;
@@ -210,9 +174,45 @@ function HyphaEdgeInner({
     return sampled.length >= 2 ? sampled : [[dx, dy]];
   }, [sourceX, sourceY, targetX, targetY, sourceSide, targetSide]);
 
+  // Bentuk yang dipakai saat edit. Panah tanpa bentuk tersimpan memakai turunan
+  // kurva yang tampil, bentuk rapat lama diringkas sekali, sehingga indeks dot
+  // selalu cocok dengan bentuk yang disimpan.
+  const editShape = useMemo<EdgeShapePoint[]>(() => {
+    if (activeShape === null) return initialShapeFromBezier();
+    if (activeShape.length <= 12) return activeShape;
+    const absolute = [
+      { x: sourceX, y: sourceY },
+      ...projectChordShape(activeShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }),
+      { x: targetX, y: targetY },
+    ];
+    const reduced = simplifyPath(absolute, Math.max(10, pathLength(absolute) * 0.04));
+    const compact = shapeFromControlPoints(reduced);
+    return compact.length >= 2 ? compact : activeShape;
+  }, [activeShape, sourceX, sourceY, targetX, targetY, initialShapeFromBezier]);
+
+  // Titik tengah yang ditampilkan (tanpa sentinel ujung) dari bentuk edit.
+  const interior = useMemo(
+    () =>
+      editShape.length > 1
+        ? projectChordShape(editShape, { x: sourceX, y: sourceY }, { x: targetX, y: targetY })
+        : [],
+    [editShape, sourceX, sourceY, targetX, targetY],
+  );
+
+  // Batasi jumlah dot agar panah panjang tidak penuh titik.
+  const dotIndices = useMemo(() => {
+    const count = interior.length;
+    if (count <= 6) return interior.map((_, i) => i);
+    const step = Math.ceil(count / 6);
+    const out: number[] = [];
+    for (let i = 0; i < count; i += step) out.push(i);
+    if (out[out.length - 1] !== count - 1) out.push(count - 1);
+    return out;
+  }, [interior.length]);
+
   const removePoint = useCallback(
     (index: number) => {
-      if (readOnly || !editShape) return;
+      if (readOnly) return;
       // Sentinel ujung tidak boleh dihapus.
       if (index < 0 || index >= editShape.length - 1) return;
       const next = [...editShape];
@@ -272,7 +272,7 @@ function HyphaEdgeInner({
       e.stopPropagation();
       e.preventDefault();
       const flow = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      const base = editShape ?? initialShapeFromBezier();
+      const base = editShape;
       const displayed = [
         { x: sourceX, y: sourceY },
         ...projectChordShape(base, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }),
@@ -292,7 +292,6 @@ function HyphaEdgeInner({
       isReconnectingThis,
       rf,
       editShape,
-      initialShapeFromBezier,
       sourceX,
       sourceY,
       targetX,
