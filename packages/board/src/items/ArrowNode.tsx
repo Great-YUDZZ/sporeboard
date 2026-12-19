@@ -7,10 +7,14 @@ import {
   buildArrowHeadPath,
   buildPolylinePath,
   buildSmoothPath,
+  findSnapTarget,
   nearestSegmentIndex,
   orthogonalizePoints,
   polylineMidpoint,
+  shapeFromControlPoints,
+  sideAnchor,
   type FlowPoint,
+  type NodeRect,
 } from "../edges/arrowGeometry.js";
 import { dashArrayForStrokeStyle } from "../edges/ArrowStyleControls.js";
 import { useActivePointKeys } from "../edges/useActivePointKeys.js";
@@ -20,6 +24,7 @@ import {
   readEdgePathType,
   readEdgeStrokeStyle,
   readEdgeStrokeWidth,
+  type HandleSide,
 } from "../yjs/doc.js";
 import { normalizeHexColor } from "../theme/cursorColor.js";
 
@@ -108,6 +113,88 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
 
   useActivePointKeys(activePoint, () => setActivePoint(null), removePoint);
 
+  // Saat ujung panah bebas dilepas di atas kartu: ujung menempel ke sisi kartu,
+  // dan bila kedua ujung berada di kartu berbeda, panah berubah jadi panah hifa.
+  const resolveAttachmentOnRelease = (finalPoints: FlowPoint[]): FlowPoint[] => {
+    const self = rf.getNode(id);
+    if (!self) return finalPoints;
+    const originX = self.position.x;
+    const originY = self.position.y;
+    const absolute = finalPoints.map((p) => ({ x: p.x + originX, y: p.y + originY }));
+    const rects: NodeRect[] = rf.getNodes().map((n) => ({
+      id: n.id,
+      x: n.position.x,
+      y: n.position.y,
+      width: n.measured?.width ?? Number(n.style?.width ?? 260),
+      height: n.measured?.height ?? Number(n.style?.height ?? 160),
+    }));
+    const startSnap = findSnapTarget(rects, absolute[0], 30, id);
+    const endSnap = findSnapTarget(rects, absolute[absolute.length - 1], 30, id);
+
+    if (startSnap && endSnap && startSnap.nodeId !== endSnap.nodeId) {
+      const startRect = rects.find((r) => r.id === startSnap.nodeId);
+      const endRect = rects.find((r) => r.id === endSnap.nodeId);
+      if (startRect && endRect) {
+        const startAnchor = sideAnchor(startRect, startSnap.side);
+        const endAnchor = sideAnchor(endRect, endSnap.side);
+        const shape = shapeFromControlPoints([
+          startAnchor,
+          ...absolute.slice(1, -1),
+          endAnchor,
+        ]);
+        boardDoc.transactLocal(() => {
+          const edgeId = boardDoc.createEdge(
+            startSnap.nodeId,
+            endSnap.nodeId,
+            "",
+            author.userId,
+            startSnap.side,
+            endSnap.side,
+            strokeColor,
+            shape,
+          );
+          const edgeMap = edgeId ? boardDoc.edges.get(edgeId) : null;
+          if (edgeMap) {
+            for (const key of [
+              "strokeWidth",
+              "strokeStyle",
+              "headType",
+              "pathType",
+              "opacity",
+              "strokeColor",
+              "layer",
+              "label",
+              "link",
+            ]) {
+              const value = itemMap.get(key);
+              if (value !== undefined && value !== null) edgeMap.set(key, value);
+            }
+          }
+          // Satu transaksi: undo mengembalikan panah bebas dan menghapus edge baru.
+          const item = boardDoc.items.get(id);
+          if (item) {
+            item.set("deleted", true);
+            item.set("deletedAt", Date.now());
+          }
+        });
+      }
+      return finalPoints;
+    }
+
+    // Hanya satu ujung yang dekat kartu: rekatkan ujung itu ke sisi terdekat.
+    const next = [...finalPoints];
+    const snapPoint = (snap: { nodeId: string; side: HandleSide } | null, index: number) => {
+      if (!snap) return;
+      const rect = rects.find((r) => r.id === snap.nodeId);
+      if (!rect) return;
+      const anchor = sideAnchor(rect, snap.side);
+      next[index] = { x: anchor.x - originX, y: anchor.y - originY };
+    };
+    snapPoint(startSnap, 0);
+    snapPoint(endSnap, next.length - 1);
+    return next;
+  };
+
   const startPointDrag = (e: ReactPointerEvent<HTMLButtonElement>, index: number) => {
     if (readOnly) return;
     e.stopPropagation();
@@ -136,7 +223,12 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
       const finalPoints = draftPointsRef.current;
       draftPointsRef.current = null;
       setDraftPoints(null);
-      if (finalPoints) boardDoc.updateItemField(id, "points", serializePoints(finalPoints));
+      if (!finalPoints) return;
+      const attached = resolveAttachmentOnRelease(finalPoints);
+      const item = boardDoc.items.get(id);
+      if (item && !item.get("deleted")) {
+        boardDoc.updateItemField(id, "points", serializePoints(attached));
+      }
     };
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerup", onUp, true);
