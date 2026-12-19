@@ -2441,3 +2441,21 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   margin: 0;
   max-width: 220px;
 }
+
+/* Indikator drop berkas dari OS */
+.sb-canvas-shell.is-drop-target::after {
+  content: "Lepas berkas untuk menambah ke kanvas";
+  position: absolute;
+  inset: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--sb-accent-sage);
+  border-radius: 16px;
+  background: var(--sb-accent-sage-soft);
+  color: var(--sb-accent-sage);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}

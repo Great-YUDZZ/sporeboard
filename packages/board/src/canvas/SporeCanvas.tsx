@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type DragEvent as ReactDragEvent,
   type ReactNode,
 } from "react";
 import {
@@ -791,6 +792,54 @@ function SporeCanvasInner({
     [registry, author, boardDoc],
   );
 
+  // Drag and drop berkas dari OS: web, IDE, dan desktop Tauri (dragDropEnabled dimatikan
+  // agar webview meneruskan event drop HTML5).
+  const [dropActive, setDropActive] = useState(false);
+
+  const handleCanvasDragOver = useCallback(
+    (e: ReactDragEvent<HTMLDivElement>) => {
+      if (readOnly) return;
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDropActive(true);
+    },
+    [readOnly],
+  );
+
+  const handleCanvasDragLeave = useCallback(() => {
+    setDropActive(false);
+  }, []);
+
+  const handleCanvasDrop = useCallback(
+    async (e: ReactDragEvent<HTMLDivElement>) => {
+      setDropActive(false);
+      if (readOnly) return;
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length === 0) return;
+      e.preventDefault();
+      if (!onUploadFileBlob) {
+        onNotify?.("Unggah berkas tidak didukung di tampilan ini.");
+        return;
+      }
+      const base = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      let index = 0;
+      for (const file of files.slice(0, 10)) {
+        try {
+          const uploaded = await onUploadFileBlob(file);
+          handleCreateFileCopy(
+            { x: base.x + index * 28, y: base.y + index * 24 },
+            uploaded,
+          );
+        } catch {
+          onNotify?.(`Gagal mengunggah ${file.name}.`);
+        }
+        index += 1;
+      }
+    },
+    [readOnly, onUploadFileBlob, onNotify, rf, handleCreateFileCopy],
+  );
+
   // Panel gaya kiri tampil untuk panah hifa terpilih atau item panah bebas terpilih.
   const styleTarget = useMemo<StylePanelTarget | null>(() => {
     if (selectedEdgeIds.size > 0) {
@@ -958,10 +1007,12 @@ function SporeCanvasInner({
     ],
   );
 
-  const shellClassName = [    "sb-canvas-shell",
+  const shellClassName = [
+    "sb-canvas-shell",
     reduceMotion ? "sb-no-motion" : "",
     selectionMode && !connectMode ? "is-selection-mode" : "",
     connectMode || pendingConnection ? "is-connect-mode" : "",
+    dropActive ? "is-drop-target" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -975,6 +1026,9 @@ function SporeCanvasInner({
         onPointerCancel={handleArrowPointerCancel}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
+        onDragOver={handleCanvasDragOver}
+        onDragLeave={handleCanvasDragLeave}
+        onDrop={(e) => void handleCanvasDrop(e)}
       >
         <ReactFlow
           nodes={nodes}
