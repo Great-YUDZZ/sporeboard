@@ -14,6 +14,8 @@ export * from "./items/ShapeNode.js";
 export * from "./items/ProgressNode.js";
 export * from "./items/KanbanNode.js";
 export * from "./items/ArrowNode.js";
+export * from "./items/FileTreeNode.js";
+export * from "./items/fileTreeModel.js";
 export * from "./components/VotePill.js";
 export * from "./media/chunkUploader.js";
 export * from "./panel/DeletedItemsPanel.js";

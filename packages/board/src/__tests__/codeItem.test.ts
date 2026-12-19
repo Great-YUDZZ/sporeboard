@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { codeItemKind } from "../items/CodeNode.js";
 import { ItemKindRegistry } from "../registry.js";
-import { codeLanguageExtension, normalizeCodeLanguage } from "../editor/codeLanguage.js";
+import { codeLanguageExtension, languageFromFileName, normalizeCodeLanguage } from "../editor/codeLanguage.js";
 import type { BoardAuthor } from "../yjs/doc.js";
 
 const author: BoardAuthor = {
@@ -57,6 +57,15 @@ describe("Item kode dan syntax highlighting", () => {
     expect(normalizeCodeLanguage("Rust")).toBe("rust");
     expect(normalizeCodeLanguage("kotlin")).toBe("plaintext");
     expect(normalizeCodeLanguage(undefined)).toBe("plaintext");
+  });
+
+  it("memetakan ekstensi berkas ke bahasa editor", () => {
+    expect(languageFromFileName("main.ts")).toBe("typescript");
+    expect(languageFromFileName("App.tsx")).toBe("tsx");
+    expect(languageFromFileName("server.go")).toBe("go");
+    expect(languageFromFileName("script.sh")).toBe("bash");
+    expect(languageFromFileName("catatan.md")).toBe("plaintext");
+    expect(languageFromFileName("tanpa-ekstensi")).toBe("plaintext");
   });
 
   it("menyediakan ekstensi grammar untuk semua bahasa terdaftar", () => {

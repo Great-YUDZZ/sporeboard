@@ -58,6 +58,8 @@ export interface BoardContextValue {
     uploaded: { sha256: string; name: string; mime: string; sizeBytes: number },
   ) => void;
   onNotify?: (message: string) => void;
+  // Membuat kartu Kode di kanvas dari berkas project yang dipilih.
+  onCreateCodeFromFile?: (file: File, position: { x: number; y: number }) => void;
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
   onOpenLightbox?: (url: string, title: string) => void;
   onKanbanHumanAction?: (

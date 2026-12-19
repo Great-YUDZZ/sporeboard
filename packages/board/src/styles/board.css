@@ -2357,3 +2357,87 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   border-color: var(--sb-accent-sage);
   color: var(--sb-accent-sage);
 }
+
+/* Kartu struktur project */
+.sb-filetree-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sb-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-filetree-body {
+  padding: 4px;
+}
+
+.sb-filetree-tree {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sb-filetree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sb-text-secondary);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sb-filetree-row:hover {
+  background: var(--sb-bg-elevated);
+  color: var(--sb-text-primary);
+}
+
+.sb-filetree-row.is-dir {
+  font-weight: 600;
+  color: var(--sb-text-primary);
+}
+
+.sb-filetree-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--sb-text-muted);
+}
+
+.sb-filetree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-filetree-size {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: var(--sb-font-mono);
+  font-size: 9.5px;
+  color: var(--sb-text-muted);
+}
+
+.sb-filetree-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 16px;
+  text-align: center;
+  color: var(--sb-text-secondary);
+  font-size: 12px;
+}
+
+.sb-filetree-empty p {
+  margin: 0;
+  max-width: 220px;
+}

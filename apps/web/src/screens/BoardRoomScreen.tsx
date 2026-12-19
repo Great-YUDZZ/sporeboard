@@ -13,6 +13,7 @@ import {
   DiscussionPanel,
   enqueueNativeOutboxUpdate,
   fileItemKind,
+  fileTreeItemKind,
   imageItemKind,
   ItemKindRegistry,
   kanbanItemKind,
@@ -67,6 +68,7 @@ export function buildBoardRegistry(): ItemKindRegistry {
   reg.register(videoItemKind);
   reg.register(fileItemKind);
   reg.register(arrowItemKind);
+  reg.register(fileTreeItemKind);
   return reg;
 }
 

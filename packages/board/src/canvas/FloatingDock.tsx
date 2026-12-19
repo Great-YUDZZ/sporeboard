@@ -220,8 +220,7 @@ export function FloatingDock({
             </button>
           )}
 
-          {has("kanban") && (
-            <button
+          {has("kanban") && (            <button
               type="button"
               className="sb-dock-btn"
               onClick={() => onAddItem("kanban")}
@@ -249,6 +248,22 @@ export function FloatingDock({
                 <path d="M8 10.5V3.5M5.2 6.2L8 3.5l2.8 2.7M3 11.5v1.2a.8.8 0 00.8.8h8.4a.8.8 0 00.8-.8v-1.2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <span className="sb-dock-label">Media</span>
+            </button>
+          )}
+
+          {has("filetree") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("filetree")}
+              title="Tambah kartu struktur project"
+              aria-label="Tambah struktur project"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M2 4.5a1 1 0 011-1h3l1.2 1.5H12a1 1 0 011 1v5.5a1 1 0 01-1 1H3a1 1 0 01-1-1V4.5z" strokeLinejoin="round" />
+                <path d="M5.5 8h5M5.5 10.5h3" strokeLinecap="round" />
+              </svg>
+              <span className="sb-dock-label">Struktur</span>
             </button>
           )}
 

@@ -35,6 +35,7 @@ import {
   type FlowPoint,
 } from "../edges/arrowGeometry.js";
 import { DocumentEditorModal } from "../editor/DocumentEditorModal.js";
+import { languageFromFileName } from "../editor/codeLanguage.js";
 import type { ItemKindRegistry, SporeNodeData } from "../registry.js";
 import { normalizeHexColor } from "../theme/cursorColor.js";
 import { normalizeHandleSide, type BoardAuthor, type HandleSide, type SporeBoardDoc } from "../yjs/doc.js";
@@ -835,6 +836,25 @@ function SporeCanvasInner({
     [boardDoc, registry, author],
   );
 
+  // Kartu kode baru dari berkas project yang diklik di kartu file tree.
+  const handleCreateCodeFromFile = useCallback(
+    async (file: File, position: { x: number; y: number }) => {
+      if (readOnly) return;
+      const raw = await file.text();
+      const text = raw.length > 200_000 ? raw.slice(0, 200_000) : raw;
+      const { id, map } = registry.createItemYMap("code", position, author, {
+        title: file.name,
+        language: languageFromFileName(file.name),
+        text,
+      });
+      boardDoc.insertItemMap(id, map);
+      if (raw.length > text.length) {
+        onNotify?.("Isi berkas dipotong sampai 200 ribu karakter.");
+      }
+    },
+    [readOnly, registry, author, boardDoc, onNotify],
+  );
+
   // Clipboard panah dalam memori sesi: Ctrl+C menyalin panah hifa dan panah bebas terpilih.
   const arrowClipboardRef = useRef<{ edgeIds: string[]; arrowItemIds: string[] } | null>(null);
 
@@ -901,6 +921,7 @@ function SporeCanvasInner({
       onOpenDocumentEditor: setEditingDocItemId,
       onUploadFileBlob,
       onCreateFileCopy: handleCreateFileCopy,
+      onCreateCodeFromFile: handleCreateCodeFromFile,
       onNotify,
       onRequestUploadMedia,
       onOpenLightbox,
@@ -927,6 +948,7 @@ function SporeCanvasInner({
       handleOpenComments,
       onUploadFileBlob,
       handleCreateFileCopy,
+      handleCreateCodeFromFile,
       onNotify,
       onRequestUploadMedia,
       onOpenLightbox,

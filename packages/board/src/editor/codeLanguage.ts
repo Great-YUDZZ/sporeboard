@@ -55,3 +55,34 @@ export function codeLanguageExtension(id: string): Extension {
   const lang = findCodeLanguage(id) ?? CODE_LANGUAGES[0];
   return lang.extension();
 }
+
+// Pemetaan ekstensi berkas ke bahasa yang sudah terdaftar, dipakai saat
+// membuat kartu Kode dari file project pada kartu file tree.
+const LANGUAGE_BY_EXTENSION: Record<string, string> = {
+  ts: "typescript",
+  mts: "typescript",
+  cts: "typescript",
+  tsx: "tsx",
+  js: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  jsx: "jsx",
+  py: "python",
+  go: "go",
+  rs: "rust",
+  sql: "sql",
+  sh: "bash",
+  bash: "bash",
+  zsh: "bash",
+  html: "html",
+  htm: "html",
+  css: "css",
+  scss: "css",
+  json: "json",
+};
+
+export function languageFromFileName(fileName: string): string {
+  const extension = fileName.toLowerCase().split(".").pop() ?? "";
+  const candidate = LANGUAGE_BY_EXTENSION[extension] ?? "plaintext";
+  return findCodeLanguage(candidate)?.id ?? "plaintext";
+}
