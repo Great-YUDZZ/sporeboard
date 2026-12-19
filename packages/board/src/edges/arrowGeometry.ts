@@ -360,8 +360,6 @@ export function orthogonalizePoints(points: FlowPoint[]): FlowPoint[] {
   return out;
 }
 
-const ELBOW_STUB = 24;
-
 function outwardVector(side: HandleSide): FlowPoint {
   switch (side) {
     case "top":
@@ -375,19 +373,61 @@ function outwardVector(side: HandleSide): FlowPoint {
   }
 }
 
+const ELBOW_STUB = 24;
+
+export interface ElbowObstacle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function segmentHitsRect(a: FlowPoint, b: FlowPoint, rect: ElbowObstacle, margin = 4): boolean {
+  const minX = Math.min(a.x, b.x) - margin;
+  const maxX = Math.max(a.x, b.x) + margin;
+  const minY = Math.min(a.y, b.y) - margin;
+  const maxY = Math.max(a.y, b.y) + margin;
+  return (
+    maxX > rect.x &&
+    minX < rect.x + rect.width &&
+    maxY > rect.y &&
+    minY < rect.y + rect.height
+  );
+}
+
 function pushDistinct(points: FlowPoint[], point: FlowPoint): void {
   const last = points[points.length - 1];
   if (last && Math.abs(last.x - point.x) < 0.5 && Math.abs(last.y - point.y) < 0.5) return;
   points.push(point);
 }
 
-// Rute siku ortogonal dengan stub keluar-masuk kartu, sehingga setiap segmen
-// hanya horizontal atau vertikal.
+function dedupeRoute(points: FlowPoint[]): FlowPoint[] {
+  const deduped: FlowPoint[] = [];
+  for (const point of points) pushDistinct(deduped, point);
+  if (deduped.length < 3) return deduped;
+  // Buang titik kolinear agar tidak ada segmen mikro bolak-balik.
+  const out: FlowPoint[] = [deduped[0]];
+  for (let i = 1; i < deduped.length - 1; i += 1) {
+    const prev = out[out.length - 1];
+    const curr = deduped[i];
+    const next = deduped[i + 1];
+    const cross = (curr.x - prev.x) * (next.y - curr.y) - (curr.y - prev.y) * (next.x - curr.x);
+    if (Math.abs(cross) < 0.5) continue;
+    out.push(curr);
+  }
+  out.push(deduped[deduped.length - 1]);
+  return out;
+}
+
+// Rute siku ortogonal dengan stub keluar-masuk kartu. Beberapa koridor kandidat
+// (garis tengah plus tepi setiap kartu) dinilai: utamakan rute yang tidak
+// menembus kartu lain, lalu yang paling pendek dan paling sedikit belokan.
 export function buildElbowPoints(
   source: FlowPoint,
   target: FlowPoint,
   sourceSide: HandleSide,
   targetSide: HandleSide,
+  obstacles: ElbowObstacle[] = [],
 ): FlowPoint[] {
   const sourceDir = outwardVector(sourceSide);
   const targetDir = outwardVector(targetSide);
@@ -400,22 +440,55 @@ export function buildElbowPoints(
     y: target.y + targetDir.y * ELBOW_STUB,
   };
 
-  const points: FlowPoint[] = [];
-  pushDistinct(points, source);
-  pushDistinct(points, sourceStub);
-  const sourceHorizontal = sourceSide === "left" || sourceSide === "right";
-  if (sourceHorizontal) {
-    const midX = (sourceStub.x + targetStub.x) / 2;
-    pushDistinct(points, { x: midX, y: sourceStub.y });
-    pushDistinct(points, { x: midX, y: targetStub.y });
-  } else {
-    const midY = (sourceStub.y + targetStub.y) / 2;
-    pushDistinct(points, { x: sourceStub.x, y: midY });
-    pushDistinct(points, { x: targetStub.x, y: midY });
+  const midXs = [(sourceStub.x + targetStub.x) / 2];
+  const midYs = [(sourceStub.y + targetStub.y) / 2];
+  for (const obstacle of obstacles) {
+    midXs.push(obstacle.x - 16, obstacle.x + obstacle.width + 16);
+    midYs.push(obstacle.y - 16, obstacle.y + obstacle.height + 16);
   }
-  pushDistinct(points, targetStub);
-  pushDistinct(points, target);
-  return points;
+
+  const candidates: FlowPoint[][] = [];
+  for (const midX of midXs) {
+    candidates.push([
+      source,
+      sourceStub,
+      { x: midX, y: sourceStub.y },
+      { x: midX, y: targetStub.y },
+      targetStub,
+      target,
+    ]);
+  }
+  for (const midY of midYs) {
+    candidates.push([
+      source,
+      sourceStub,
+      { x: sourceStub.x, y: midY },
+      { x: targetStub.x, y: midY },
+      targetStub,
+      target,
+    ]);
+  }
+
+  let best = dedupeRoute(candidates[0]);
+  let bestScore = Infinity;
+  for (const candidate of candidates) {
+    const route = dedupeRoute(candidate);
+    let hits = 0;
+    let length = 0;
+    for (let i = 1; i < route.length; i += 1) {
+      length += Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
+      for (const obstacle of obstacles) {
+        if (segmentHitsRect(route[i - 1], route[i], obstacle)) hits += 1;
+      }
+    }
+    const bends = Math.max(0, route.length - 2);
+    const score = hits * 1000 + length + bends * 8;
+    if (score < bestScore) {
+      bestScore = score;
+      best = route;
+    }
+  }
+  return best;
 }
 
 export function polylineMidpoint(points: FlowPoint[]): FlowPoint {
@@ -459,11 +532,12 @@ export function buildArrowRenderPath(
   pathType: EdgePathType = "round",
   sourceSide: HandleSide = "right",
   targetSide: HandleSide = "left",
+  obstacles: ElbowObstacle[] = [],
 ): RenderedArrowPath {
   const interior = shape && shape.length > 0 ? projectChordShape(shape, source, target) : [];
   const points =
     pathType === "elbow"
-      ? buildElbowPoints(source, target, sourceSide, targetSide)
+      ? buildElbowPoints(source, target, sourceSide, targetSide, obstacles)
       : [source, ...interior, target];
   const last = points[points.length - 1];
   const beforeLast = points[points.length - 2] ?? source;

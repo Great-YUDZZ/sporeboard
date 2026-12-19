@@ -127,6 +127,16 @@ function HyphaEdgeInner({
   const pathType = edgeData?.pathType ?? "round";
   const sourceSide = positionToSide(sourcePosition);
   const targetSide = positionToSide(targetPosition);
+  // Rute siku memakai kotak kartu lain sebagai penghalang agar tidak menembusnya.
+  const obstacleRects =
+    pathType === "elbow"
+      ? rf.getNodes().map((n) => ({
+          x: n.position.x,
+          y: n.position.y,
+          width: n.measured?.width ?? Number(n.style?.width ?? 260),
+          height: n.measured?.height ?? Number(n.style?.height ?? 160),
+        }))
+      : [];
   // Panah hasil gambar tangan mengikuti bentuk tersimpan; panah lama tetap bezier
   // kecuali user memilih jenis jalur tegas atau siku.
   const drawn =
@@ -138,6 +148,7 @@ function HyphaEdgeInner({
           pathType,
           sourceSide,
           targetSide,
+          obstacleRects,
         )
       : null;
   const edgePath = drawn?.path ?? bezierPath;

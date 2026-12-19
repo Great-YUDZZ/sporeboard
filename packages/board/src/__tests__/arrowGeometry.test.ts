@@ -200,6 +200,31 @@ describe("Geometri panah gambar tangan", () => {
     }
   });
 
+  it("merutekan siku menghindari kartu yang menghalangi", () => {
+    const source = { x: 0, y: 100 };
+    const target = { x: 400, y: 100 };
+    const obstacle = { x: 150, y: 40, width: 100, height: 120 };
+    const points = buildElbowPoints(source, target, "right", "left", [obstacle]);
+
+    expect(points[0]).toEqual(source);
+    expect(points[points.length - 1]).toEqual(target);
+    for (let i = 1; i < points.length; i += 1) {
+      const a = points[i - 1];
+      const b = points[i];
+      // ortogonal
+      const sameX = Math.abs(a.x - b.x) < 0.6;
+      const sameY = Math.abs(a.y - b.y) < 0.6;
+      expect(sameX || sameY).toBe(true);
+      // tidak menembus kartu penghalang
+      const hit =
+        Math.max(a.x, b.x) > obstacle.x &&
+        Math.min(a.x, b.x) < obstacle.x + obstacle.width &&
+        Math.max(a.y, b.y) > obstacle.y &&
+        Math.min(a.y, b.y) < obstacle.y + obstacle.height;
+      expect(hit).toBe(false);
+    }
+  });
+
   it("memilih render patah tegas, lengkung, dan siku sesuai jenis jalur", () => {
     const source = { x: 0, y: 0 };
     const target = { x: 200, y: 100 };
