@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { memo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
@@ -63,13 +63,6 @@ function FileTreeCardInner({ id, data, selected }: NodeProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const fileObjectsRef = useRef<Map<string, File>>(new Map());
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-
-  // Input folder memakai atribut non-standar yang tidak ada di tipe React.
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.webkitdirectory = true;
-    }
-  }, []);
 
   const openPicker = () => inputRef.current?.click();
 
@@ -215,6 +208,8 @@ function FileTreeCardInner({ id, data, selected }: NodeProps) {
         ref={inputRef}
         type="file"
         multiple
+        // Atribut non-standar pemilih folder, didukung Chromium dan WebKit.
+        {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
         style={{ display: "none" }}
         onChange={handlePick}
         aria-label="Pilih folder project"
