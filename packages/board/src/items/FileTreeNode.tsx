@@ -2,6 +2,7 @@ import { memo, useRef, useState, type ChangeEvent, type ReactNode } from "react"
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
@@ -65,6 +66,8 @@ function FileTreeCardInner({ id, data, selected }: NodeProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const fileObjectsRef = useRef<Map<string, File>>(new Map());
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Scroll langsung di kartu saat kursor di atasnya, tanpa ikut zoom kanvas.
+  const bodyScrollRef = useHoverScrollRef();
 
   const openPicker = () => {
     if (onPickProjectFolder) {
@@ -230,7 +233,7 @@ function FileTreeCardInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body sb-filetree-body">
+      <div ref={bodyScrollRef} className="sb-node-body sb-filetree-body">
         {rootName ? (
           <div className="sb-filetree-tree">{renderNodes(tree, 0)}</div>
         ) : (
