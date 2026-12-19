@@ -2322,3 +2322,10 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   outline: none;
   border-color: var(--sb-accent-sage);
 }
+
+/* Titik panah aktif: bisa dihapus dengan Delete atau selesai dengan Enter/Esc */
+.sb-edge-point.is-active {
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 4px var(--sb-accent-sage-soft), 0 1px 3px rgba(0, 0, 0, 0.2);
+}

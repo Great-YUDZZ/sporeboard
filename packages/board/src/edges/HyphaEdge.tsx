@@ -27,6 +27,7 @@ import {
   unprojectShapePoint,
 } from "./arrowGeometry.js";
 import { dashArrayForStrokeStyle } from "./ArrowStyleControls.js";
+import { useActivePointKeys } from "./useActivePointKeys.js";
 
 interface HyphaEdgeData {
   label?: string;
@@ -103,6 +104,8 @@ function HyphaEdgeInner({
 
   const [draftShape, setDraftShape] = useState<EdgeShapePoint[] | null>(null);
   const draftShapeRef = useRef<EdgeShapePoint[] | null>(null);
+  const [activePoint, setActivePoint] = useState<number | null>(null);
+  const clearActivePoint = useCallback(() => setActivePoint(null), []);
 
   const isReconnectingThis =
     pendingConnection?.kind === "reconnect" && pendingConnection.edgeId === id;
@@ -171,7 +174,13 @@ function HyphaEdgeInner({
     );
     const reduced = simplifyPath(samples, Math.max(10, Math.hypot(dx, dy) * 0.08));
     const sampled = shapeFromControlPoints(reduced);
-    return sampled.length >= 2 ? sampled : [[dx, dy]];
+    if (sampled.length >= 2) return sampled;
+    // Jalur yang hampir lurus tetap butuh satu titik tengah agar bisa diedit.
+    const middle = samples[Math.floor(samples.length / 2)];
+    return [
+      [middle.x - sourceX, middle.y - sourceY],
+      [dx, dy],
+    ];
   }, [sourceX, sourceY, targetX, targetY, sourceSide, targetSide]);
 
   // Bentuk yang dipakai saat edit. Panah tanpa bentuk tersimpan memakai turunan
@@ -221,6 +230,8 @@ function HyphaEdgeInner({
     },
     [readOnly, editShape, boardDoc, id],
   );
+
+  useActivePointKeys(activePoint, clearActivePoint, removePoint);
 
   const startPointDrag = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>, index: number) => {
@@ -377,14 +388,17 @@ function HyphaEdgeInner({
               <button
                 key={index}
                 type="button"
-                className="sb-edge-point nodrag nopan"
+                className={`sb-edge-point nodrag nopan ${activePoint === index ? "is-active" : ""}`}
                 aria-label={`Titik panah ${index + 1}`}
                 title="Seret untuk membentuk panah. Klik dua kali atau Ctrl+klik untuk menghapus."
                 style={{
                   position: "absolute",
                   transform: `translate(-50%, -50%) translate(${point.x}px, ${point.y}px)`,
                 }}
-                onPointerDown={(e) => startPointDrag(e, index)}
+                onPointerDown={(e) => {
+                  setActivePoint(index);
+                  startPointDrag(e, index);
+                }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();

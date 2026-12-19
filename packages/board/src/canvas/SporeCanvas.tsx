@@ -234,6 +234,13 @@ function SporeCanvasInner({
             document.activeElement.blur();
           }
         }
+        // Esc juga menutup mode edit panah: batalkan seleksi panah dan kartu.
+        setSelectedEdgeIds((prev) => (prev.size > 0 ? new Set() : prev));
+        setNodes((prev) =>
+          prev.some((n) => n.selected)
+            ? prev.map((n) => (n.selected ? { ...n, selected: false } : n))
+            : prev,
+        );
         return;
       }
 

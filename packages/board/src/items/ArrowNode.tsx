@@ -13,6 +13,7 @@ import {
   type FlowPoint,
 } from "../edges/arrowGeometry.js";
 import { dashArrayForStrokeStyle } from "../edges/ArrowStyleControls.js";
+import { useActivePointKeys } from "../edges/useActivePointKeys.js";
 import {
   readEdgeHeadType,
   readEdgeOpacity,
@@ -49,6 +50,7 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
 
   const [draftPoints, setDraftPoints] = useState<FlowPoint[] | null>(null);
   const draftPointsRef = useRef<FlowPoint[] | null>(null);
+  const [activePoint, setActivePoint] = useState<number | null>(null);
 
   const itemMap = nodeData.itemMap;
   // Dibaca langsung tiap render: Y.Map berubah di tempat tanpa ganti referensi.
@@ -103,6 +105,8 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
     const next = points.filter((_, i) => i !== index);
     boardDoc.updateItemField(id, "points", serializePoints(next));
   };
+
+  useActivePointKeys(activePoint, () => setActivePoint(null), removePoint);
 
   const startPointDrag = (e: ReactPointerEvent<HTMLButtonElement>, index: number) => {
     if (readOnly) return;
@@ -195,7 +199,7 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
             <button
               key={index}
               type="button"
-              className="sb-edge-point nodrag nopan"
+              className={`sb-edge-point nodrag nopan ${activePoint === index ? "is-active" : ""}`}
               aria-label={`Titik panah ${index + 1}`}
               title="Seret untuk membentuk panah. Klik dua kali atau Ctrl+klik untuk menghapus."
               style={{
@@ -204,7 +208,10 @@ function ArrowNodeInner({ id, data, selected }: NodeProps) {
                 top: point.y,
                 transform: "translate(-50%, -50%)",
               }}
-              onPointerDown={(e) => startPointDrag(e, index)}
+              onPointerDown={(e) => {
+                setActivePoint(index);
+                startPointDrag(e, index);
+              }}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
