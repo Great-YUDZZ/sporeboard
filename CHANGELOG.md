@@ -4,6 +4,35 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.3.2] - 2026-12-19
+
+Rilis penyempurnaan panah: pintasan keyboard titik panah, lapisan dan tautan, snap panah bebas ke kartu, rute siku yang menghindari kartu, serta copy/paste panah.
+
+### Fitur Baru & Peningkatan
+- **Pintasan Titik Panah (`useActivePointKeys.ts`)**:
+  - Titik panah aktif bisa dihapus dengan `Delete`/`Backspace`, sedangkan `Enter`/`Escape` menyelesaikan edit.
+  - `Escape` di kanvas juga membatalkan seleksi panah dan kartu.
+- **Lapisan, Duplikat, dan Tautan Panah (`StylePanel.tsx`, `nodeReconcile.ts`)**:
+  - Kontrol naik/turun lapisan untuk panah hifa dan panah bebas, diterapkan ke z-index edge dan node.
+  - Tombol duplikat untuk panah bebas.
+  - Field tautan per panah dengan tombol buka tautan.
+- **Snap dan Konversi Panah Bebas (`ArrowNode.tsx`)**:
+  - Ujung panah bebas yang dilepas di atas kartu menempel ke sisi terdekat.
+  - Bila kedua ujung berada di kartu berbeda, panah bebas otomatis berubah menjadi panah hifa dengan bentuk dan gaya yang dipertahankan, dalam satu langkah undo.
+- **Rute Siku Menghindari Kartu (`arrowGeometry.ts`)**:
+  - Beberapa koridor kandidat dinilai berdasarkan tabrakan dengan kartu, panjang jalur, dan jumlah belokan.
+- **Copy/Paste Panah (`SporeCanvas.tsx`, `doc.ts`)**:
+  - `Ctrl+C` menyalin panah hifa dan panah bebas terpilih, `Ctrl+V` menempelkannya dengan offset dan lapisan baru.
+
+### Perbaikan
+- Titik edit panah selalu tersedia, termasuk untuk panah tanpa bentuk tersimpan.
+- Guard target keyboard agar event non-elemen tidak memicu error.
+
+### Versi
+- Nomor versi diselaraskan ke `1.3.2` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.3.1] - 2026-12-18
 
 Rilis besar kanvas dokumentasi: template papan dokumentasi, panah dua mode (Hifa dan Bebas), panel gaya di sisi kiri, titik panah yang bisa diedit, serta kurva panah ala Excalidraw.
