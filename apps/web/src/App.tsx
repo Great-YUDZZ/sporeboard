@@ -76,6 +76,27 @@ export function App() {
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("benchmark") === "300";
 
+  // Cegah webview membuka berkas yang dijatuhkan di luar kanvas. Tanpa ini,
+  // drop foto atau dokumen akan menavigasi jendela ke berkas tersebut.
+  useEffect(() => {
+    const preventFileOpen = (event: DragEvent) => {
+      const types = event.dataTransfer?.types;
+      if (!types || !Array.from(types).includes("Files")) return;
+      event.preventDefault();
+      if (event.dataTransfer && event.type === "dragover") {
+        const insideCanvas =
+          event.target instanceof Element && Boolean(event.target.closest(".sb-canvas-shell"));
+        event.dataTransfer.dropEffect = insideCanvas ? "copy" : "none";
+      }
+    };
+    window.addEventListener("dragover", preventFileOpen);
+    window.addEventListener("drop", preventFileOpen);
+    return () => {
+      window.removeEventListener("dragover", preventFileOpen);
+      window.removeEventListener("drop", preventFileOpen);
+    };
+  }, []);
+
   useEffect(() => {
     document.title = APP_NAME;
     saveThemeMode(theme);

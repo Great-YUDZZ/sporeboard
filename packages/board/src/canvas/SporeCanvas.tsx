@@ -803,9 +803,9 @@ function SporeCanvasInner({
 
   const handleCanvasDragOver = useCallback(
     (e: ReactDragEvent<HTMLDivElement>) => {
-      if (readOnly) return;
       if (!e.dataTransfer?.types.includes("Files")) return;
       e.preventDefault();
+      if (readOnly) return;
       e.dataTransfer.dropEffect = "copy";
       setDropActive(true);
     },
@@ -819,10 +819,11 @@ function SporeCanvasInner({
   const handleCanvasDrop = useCallback(
     async (e: ReactDragEvent<HTMLDivElement>) => {
       setDropActive(false);
-      if (readOnly) return;
       const files = Array.from(e.dataTransfer?.files ?? []);
       if (files.length === 0) return;
+      // Selalu cegah navigasi webview ke berkas, termasuk saat read-only.
       e.preventDefault();
+      if (readOnly) return;
       if (!onUploadFileBlob) {
         onNotify?.("Unggah berkas tidak didukung di tampilan ini.");
         return;
