@@ -210,6 +210,39 @@ export async function discoverLanServers(timeoutMs = 1200): Promise<DiscoveredLa
   return invokeDesktop<DiscoveredLanServer[]>("discover_lan_servers", { timeoutMs });
 }
 
+export interface ProjectTreeEntry {
+  path: string;
+  size: number;
+}
+
+export interface ProjectTree {
+  rootName: string;
+  rootPath: string;
+  entries: ProjectTreeEntry[];
+  skipped: number;
+  truncated: boolean;
+}
+
+// Folder project lokal hanya tersedia di aplikasi desktop Tauri.
+export async function pickProjectFolder(): Promise<string | null> {
+  if (!isTauriDesktop()) return null;
+  return invokeDesktop<string | null>("pick_project_folder");
+}
+
+export async function scanProjectTree(root: string): Promise<ProjectTree> {
+  if (!isTauriDesktop()) {
+    throw new Error("Folder project hanya bisa dibaca di aplikasi desktop.");
+  }
+  return invokeDesktop<ProjectTree>("scan_project_tree", { root });
+}
+
+export async function readProjectFile(root: string, relPath: string): Promise<string> {
+  if (!isTauriDesktop()) {
+    throw new Error("Berkas project hanya bisa dibaca di aplikasi desktop.");
+  }
+  return invokeDesktop<string>("read_project_file", { root, relPath });
+}
+
 export async function listenDesktopEvent<T>(
   eventName: string,
   handler: (payload: T) => void,

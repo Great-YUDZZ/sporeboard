@@ -31,6 +31,7 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Rust | `tauri`, `tauri-build` | `2.x` | Apache-2.0 OR MIT | Kompatibel | Pembungkus native Linux, Windows, dan Android beserta System Tray |
 | Rust | `serde`, `serde_json`, `base64` | `1.x`, `0.22` | Apache-2.0 OR MIT | Kompatibel | Serialisasi payload command Tauri outbox/inbox |
 | Rust | `reqwest`, `getrandom`, `url` | `0.12`, `0.2`, `2` | Apache-2.0 OR MIT | Kompatibel | Client HTTP desktop untuk health check sidecar, secret acak, dan unduhan `cloudflared` |
+| Rust | `tauri-plugin-dialog` | `2.x` | Apache-2.0 OR MIT | Kompatibel | Dialog folder native untuk memilih folder project lokal di desktop |
 | Android / Kotlin | `androidx.work:work-runtime-ktx`, `androidx.security:security-crypto` | AndroidX | Apache-2.0 | Kompatibel | Sinkronisasi latar belakang WorkManager dan EncryptedSharedPreferences |
 
 ## Kode Pihak Ketiga yang Diadaptasi (Bukan Dependensi)

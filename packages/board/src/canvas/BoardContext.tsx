@@ -23,6 +23,15 @@ export interface HandleTargetRef {
   handleId: HandleSide;
 }
 
+// Struktur folder project lokal yang dikirim shell desktop ke kanvas.
+export interface ProjectTreeData {
+  rootName: string;
+  rootPath: string;
+  entries: { path: string; size: number }[];
+  skipped: number;
+  truncated: boolean;
+}
+
 export interface BoardContextValue {
   boardDoc: SporeBoardDoc;
   awareness: Awareness | null;
@@ -58,8 +67,11 @@ export interface BoardContextValue {
     uploaded: { sha256: string; name: string; mime: string; sizeBytes: number },
   ) => void;
   onNotify?: (message: string) => void;
-  // Membuat kartu Kode di kanvas dari berkas project yang dipilih.
-  onCreateCodeFromFile?: (file: File, position: { x: number; y: number }) => void;
+  // Membuat kartu Kode di kanvas dari nama dan isi berkas project.
+  onCreateCodeFromText?: (name: string, text: string, position: { x: number; y: number }) => void;
+  // Folder project lokal, hanya diisi shell desktop Tauri.
+  onPickProjectFolder?: () => Promise<ProjectTreeData | null>;
+  onReadProjectFile?: (rootPath: string, relPath: string) => Promise<string>;
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
   onOpenLightbox?: (url: string, title: string) => void;
   onKanbanHumanAction?: (

@@ -6,7 +6,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 mod discovery;
-
+#[cfg(desktop)]
+mod project_files;
 #[cfg(desktop)]
 mod sidecar;
 #[cfg(desktop)]
@@ -444,6 +445,7 @@ async fn discover_lan_servers(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             enqueue_outbox_update,
             drain_inbox_updates,
@@ -459,7 +461,10 @@ pub fn run() {
             get_app_version_info,
             check_for_app_update,
             download_and_install_update,
-            open_release_url
+            open_release_url,
+            project_files::pick_project_folder,
+            project_files::scan_project_tree,
+            project_files::read_project_file
         ])
         .setup(|app| {
             #[cfg(desktop)]
@@ -468,6 +473,7 @@ pub fn run() {
                     sidecar: SidecarManager::new(),
                     tunnel: TunnelManager::new(),
                 });
+                app.manage(project_files::ProjectRootState::default());
                 setup_desktop_tray(app)?;
                 let app_handle = app.handle().clone();
                 std::thread::spawn(move || {

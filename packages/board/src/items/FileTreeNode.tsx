@@ -52,10 +52,12 @@ function FileIcon() {
 function FileTreeCardInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
-  const { boardDoc, readOnly, onCreateCodeFromFile, onNotify } = useBoardContext();
+  const { boardDoc, readOnly, onCreateCodeFromText, onPickProjectFolder, onReadProjectFile, onNotify } =
+    useBoardContext();
 
   const itemMap = nodeData.itemMap;
   const rootName = String(itemMap.get("rootName") ?? "");
+  const rootPath = String(itemMap.get("rootPath") ?? "");
   const files = readFiles(itemMap.get("files"));
   const tree = buildFileTree(files.map(([path, size]) => ({ path, size })));
   const totalFiles = countTreeFiles(tree);
@@ -64,7 +66,37 @@ function FileTreeCardInner({ id, data, selected }: NodeProps) {
   const fileObjectsRef = useRef<Map<string, File>>(new Map());
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
-  const openPicker = () => inputRef.current?.click();
+  const openPicker = () => {
+    if (onPickProjectFolder) {
+      void handlePickNative();
+      return;
+    }
+    inputRef.current?.click();
+  };
+
+  // Desktop: dialog folder native lalu scan lewat Rust (WebKitGTK tidak mendukung folder picker HTML).
+  const handlePickNative = async () => {
+    if (!onPickProjectFolder) return;
+    try {
+      const tree = await onPickProjectFolder();
+      if (!tree) return;
+      boardDoc.transactLocal(() => {
+        itemMap.set("rootName", tree.rootName);
+        itemMap.set("rootPath", tree.rootPath);
+        itemMap.set(
+          "files",
+          tree.entries.map((entry) => [entry.path, entry.size]),
+        );
+        itemMap.set("updatedAt", Date.now());
+      });
+      setCollapsed(new Set());
+      if (tree.truncated) {
+        onNotify?.("Sebagian berkas tidak ditampilkan karena batas entri.");
+      }
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : "Gagal membaca folder project.");
+    }
+  };
 
   const handlePick = (e: ChangeEvent<HTMLInputElement>) => {
     // Salin dulu: mengosongkan value input ikut mengosongkan FileList aslinya.
@@ -104,16 +136,32 @@ function FileTreeCardInner({ id, data, selected }: NodeProps) {
     });
   };
 
-  const handleFileClick = (path: string) => {
-    const file = fileObjectsRef.current.get(path);
-    if (!file) {
-      onNotify?.("Isi berkas hanya bisa dibuka di perangkat yang memilih folder ini.");
-      return;
-    }
+  const handleFileClick = async (path: string) => {
     const x = Number(itemMap.get("x") ?? 0);
     const y = Number(itemMap.get("y") ?? 0);
     const width = Number(itemMap.get("width") ?? 320);
-    onCreateCodeFromFile?.(file, { x: x + width + 48, y });
+    const position = { x: x + width + 48, y };
+    const name = path.split("/").pop() ?? path;
+
+    const file = fileObjectsRef.current.get(path);
+    if (file) {
+      try {
+        onCreateCodeFromText?.(file.name, await file.text(), position);
+      } catch {
+        onNotify?.(`Gagal membaca ${file.name}.`);
+      }
+      return;
+    }
+    if (rootPath && onReadProjectFile) {
+      try {
+        const text = await onReadProjectFile(rootPath, path);
+        onCreateCodeFromText?.(name, text, position);
+      } catch (err) {
+        onNotify?.(err instanceof Error ? err.message : `Gagal membaca ${name}.`);
+      }
+      return;
+    }
+    onNotify?.("Isi berkas hanya bisa dibuka di perangkat yang memilih folder ini.");
   };
 
   const renderNodes = (nodes: TreeNode[], depth: number): ReactNode[] =>

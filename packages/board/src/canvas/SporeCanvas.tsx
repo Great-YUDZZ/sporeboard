@@ -44,6 +44,7 @@ import {
   BoardProvider,
   type HandleTargetRef,
   type PendingConnectionState,
+  type ProjectTreeData,
 } from "./BoardContext.js";
 import { FloatingDock } from "./FloatingDock.js";
 import { StylePanel, type StylePanelTarget } from "./StylePanel.js";
@@ -80,6 +81,8 @@ export interface SporeCanvasProps {
     payload: Record<string, unknown>,
   ) => Promise<void>;
   resolveFileUrl?: (hash: string) => string;
+  onPickProjectFolder?: () => Promise<ProjectTreeData | null>;
+  onReadProjectFile?: (rootPath: string, relPath: string) => Promise<string>;
   renderOverlay?: (rf: ReactFlowInstance<Node<SporeNodeData>, Edge> | null) => ReactNode;
   emptyState?: ReactNode;
 }
@@ -110,6 +113,8 @@ function SporeCanvasInner({
   onOpenLightbox,
   onKanbanHumanAction,
   resolveFileUrl,
+  onPickProjectFolder,
+  onReadProjectFile,
   renderOverlay,
   emptyState,
 }: SporeCanvasProps) {
@@ -886,18 +891,17 @@ function SporeCanvasInner({
   );
 
   // Kartu kode baru dari berkas project yang diklik di kartu file tree.
-  const handleCreateCodeFromFile = useCallback(
-    async (file: File, position: { x: number; y: number }) => {
+  const handleCreateCodeFromText = useCallback(
+    (name: string, rawText: string, position: { x: number; y: number }) => {
       if (readOnly) return;
-      const raw = await file.text();
-      const text = raw.length > 200_000 ? raw.slice(0, 200_000) : raw;
+      const text = rawText.length > 200_000 ? rawText.slice(0, 200_000) : rawText;
       const { id, map } = registry.createItemYMap("code", position, author, {
-        title: file.name,
-        language: languageFromFileName(file.name),
+        title: name,
+        language: languageFromFileName(name),
         text,
       });
       boardDoc.insertItemMap(id, map);
-      if (raw.length > text.length) {
+      if (rawText.length > text.length) {
         onNotify?.("Isi berkas dipotong sampai 200 ribu karakter.");
       }
     },
@@ -970,7 +974,9 @@ function SporeCanvasInner({
       onOpenDocumentEditor: setEditingDocItemId,
       onUploadFileBlob,
       onCreateFileCopy: handleCreateFileCopy,
-      onCreateCodeFromFile: handleCreateCodeFromFile,
+      onCreateCodeFromText: handleCreateCodeFromText,
+      onPickProjectFolder,
+      onReadProjectFile,
       onNotify,
       onRequestUploadMedia,
       onOpenLightbox,
@@ -997,7 +1003,9 @@ function SporeCanvasInner({
       handleOpenComments,
       onUploadFileBlob,
       handleCreateFileCopy,
-      handleCreateCodeFromFile,
+      handleCreateCodeFromText,
+      onPickProjectFolder,
+      onReadProjectFile,
       onNotify,
       onRequestUploadMedia,
       onOpenLightbox,
