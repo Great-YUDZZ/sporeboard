@@ -4,6 +4,37 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.4.0] - 2026-12-19
+
+Rilis fitur dokumentasi project: kartu struktur project, pemilih folder native di desktop, dan drag and drop berkas dari OS ke kanvas.
+
+### Fitur Baru & Peningkatan
+- **Kartu Struktur Project (`packages/board/src/items/FileTreeNode.tsx`, `fileTreeModel.ts`)**:
+  - Tombol **Struktur** di dock menambah kartu file tree project.
+  - Folder dipilih lewat input folder di web/IDE atau dialog folder native di desktop.
+  - Tree bisa dibuka-tutup, ukuran berkas ditampilkan, folder build/dependency (`node_modules`, `.git`, `dist`, `target`, `build`, dan sejenisnya) dilewati, dan jumlah entri dibatasi 1200.
+  - Klik berkas membuat kartu **Kode** berisi isinya dengan syntax highlighting sesuai ekstensi.
+  - Struktur tersimpan di `Y.Map`, jadi kolaborator lain tetap bisa melihatnya.
+  - Scroll di atas kartu langsung menggulir tree tanpa men-zoom kanvas.
+- **Pemilih Folder Native Desktop (`apps/desktop/src-tauri/src/project_files.rs`)**:
+  - Command Rust `pick_project_folder`, `scan_project_tree`, dan `read_project_file` dengan allowlist folder pilihan user serta validasi canonical path (anti path traversal).
+  - Dipakai otomatis di desktop karena WebKitGTK tidak mendukung pemilih folder lewat HTML.
+- **Drag and Drop Berkas dari OS**:
+  - Di desktop, drop ditangkap Tauri lalu path dan posisinya dikirim ke frontend; bytes dibaca lewat Rust `read_dropped_file` (allowlist path hasil drop, maks 100 MB). Webview tidak lagi membuka berkas yang dijatuhkan.
+  - Di web/IDE memakai drop HTML5 biasa.
+  - Berkas yang dijatuhkan otomatis diunggah dan muncul sebagai kartu gambar, video, atau berkas di posisi drop, dengan indikator saat berkas diseret di atas kanvas.
+
+### Perbaikan
+- Titik sisi panah menerima pointer di atas isi kartu dan kontrol resize, sehingga tidak lagi menggeser kartu.
+- Popover mode panah tepat berada di atas tombol Panah.
+- Drop berkas di luar kanvas tidak lagi membuka berkas penuh layar.
+
+### Lisensi & Versi
+- `tauri-plugin-dialog` (Apache-2.0 OR MIT) dicatat di `docs/LICENSE_AUDIT.md`.
+- Nomor versi diselaraskan ke `1.4.0` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.3.2] - 2026-12-19
 
 Rilis penyempurnaan panah: pintasan keyboard titik panah, lapisan dan tautan, snap panah bebas ke kartu, rute siku yang menghindari kartu, serta copy/paste panah.
