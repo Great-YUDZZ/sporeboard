@@ -225,6 +225,36 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(edge.opacity).toBe(1);
   });
 
+  it("menduplikasi panah dengan offset bentuk dan lapisan baru", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+
+    const board = new SporeBoardDoc("board-edge-duplicate");
+    const n1 = registry.createItemYMap("note", { x: 0, y: 0 }, authorA, { title: "1" });
+    const n2 = registry.createItemYMap("note", { x: 320, y: 0 }, authorA, { title: "2" });
+    board.insertItemMap(n1.id, n1.map);
+    board.insertItemMap(n2.id, n2.map);
+
+    const shape: [number, number][] = [
+      [20, -10],
+      [60, 8],
+      [100, 0],
+    ];
+    const edgeId = board.createEdge(n1.id, n2.id, "asli", authorA.userId, "right", "left", authorA.color, shape)!;
+    board.updateEdgeField(edgeId, "layer", 2);
+
+    const duplicateId = board.duplicateEdge(edgeId, 20);
+    expect(duplicateId).toBeTruthy();
+    expect(duplicateId).not.toBe(edgeId);
+
+    const edges = board.listActiveEdges();
+    expect(edges).toHaveLength(2);
+    const duplicate = edges.find((e) => e.id === duplicateId)!;
+    expect(duplicate.layer).toBe(3);
+    expect(duplicate.label).toBe("asli");
+    expect(duplicate.shape).toEqual(shape.map(([x, y]) => [x + 20, y + 20]));
+  });
+
   it("reconcileNodesFromYjs selalu menjaga measured/width/height saat drag agar tidak flicker visibility:hidden", () => {
     const registry = new ItemKindRegistry();
     registry.register(noteItemKind);

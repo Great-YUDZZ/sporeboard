@@ -244,9 +244,9 @@ function SporeCanvasInner({
         return;
       }
 
-      const target = e.target as HTMLElement | null;
+      const target = e.target;
       const inEditable =
-        target &&
+        target instanceof HTMLElement &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.isContentEditable ||
@@ -834,6 +834,49 @@ function SporeCanvasInner({
     },
     [boardDoc, registry, author],
   );
+
+  // Clipboard panah dalam memori sesi: Ctrl+C menyalin panah hifa dan panah bebas terpilih.
+  const arrowClipboardRef = useRef<{ edgeIds: string[]; arrowItemIds: string[] } | null>(null);
+
+  const copyArrowSelection = useCallback(() => {
+    const edgeIds = [...selectedEdgeIds];
+    const arrowItemIds = nodes
+      .filter((n) => n.selected && n.data.itemType === "arrow")
+      .map((n) => n.id);
+    if (edgeIds.length === 0 && arrowItemIds.length === 0) return;
+    arrowClipboardRef.current = { edgeIds, arrowItemIds };
+  }, [selectedEdgeIds, nodes]);
+
+  const pasteArrowSelection = useCallback(() => {
+    const clip = arrowClipboardRef.current;
+    if (!clip) return;
+    for (const edgeId of clip.edgeIds) boardDoc.duplicateEdge(edgeId, 24);
+    for (const itemId of clip.arrowItemIds) handleDuplicateArrowItem(itemId);
+  }, [boardDoc, handleDuplicateArrowItem]);
+
+  useEffect(() => {
+    if (readOnly) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const target = e.target;
+      const inEditable =
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          Boolean(target.closest(".cm-editor")));
+      if (inEditable) return;
+      const key = e.key.toLowerCase();
+      if (key === "c") {
+        copyArrowSelection();
+      } else if (key === "v") {
+        e.preventDefault();
+        pasteArrowSelection();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [readOnly, copyArrowSelection, pasteArrowSelection]);
 
   const contextValue = useMemo(
     () => ({

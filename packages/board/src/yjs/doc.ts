@@ -400,6 +400,37 @@ export class SporeBoardDoc {
     });
   }
 
+  // Menduplikasi panah hifa beserta gayanya. Bentuk jalur digeser agar salinan
+  // tidak menumpuk persis di atas aslinya, dan lapisannya naik satu tingkat.
+  duplicateEdge(edgeId: string, offset = 24): string | null {
+    const sourceEdge = this.edges.get(edgeId);
+    if (!sourceEdge) return null;
+    const from = String(sourceEdge.get("from") ?? "");
+    const to = String(sourceEdge.get("to") ?? "");
+    if (!from || !to) return null;
+
+    const id = generateClientId("edge");
+    this.undoManager.stopCapturing();
+    this.transactLocal(() => {
+      const copy = new Y.Map<unknown>();
+      sourceEdge.forEach((value, key) => copy.set(key, value));
+      copy.set("id", id);
+      copy.set("deleted", false);
+      copy.set("deletedAt", 0);
+      copy.set("deletedWithItem", "");
+      copy.set("layer", Number(sourceEdge.get("layer") ?? 0) + 1);
+      const shape = readEdgeShape(sourceEdge.get("shape"));
+      if (shape && shape.length > 0) {
+        copy.set(
+          "shape",
+          shape.map(([x, y]) => [x + offset, y + offset]),
+        );
+      }
+      this.edges.set(id, copy);
+    });
+    return id;
+  }
+
   // Mengubah gaya tampilan panah (lebar, garis, mata panah, opacity, warna).
   updateEdgeField(edgeId: string, key: string, value: unknown): void {
     const edge = this.edges.get(edgeId);
