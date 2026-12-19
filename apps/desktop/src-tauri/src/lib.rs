@@ -464,7 +464,8 @@ pub fn run() {
             open_release_url,
             project_files::pick_project_folder,
             project_files::scan_project_tree,
-            project_files::read_project_file
+            project_files::read_project_file,
+            project_files::read_dropped_file
         ])
         .setup(|app| {
             #[cfg(desktop)]
@@ -474,6 +475,7 @@ pub fn run() {
                     tunnel: TunnelManager::new(),
                 });
                 app.manage(project_files::ProjectRootState::default());
+                app.manage(project_files::DroppedPathsState::default());
                 setup_desktop_tray(app)?;
                 let app_handle = app.handle().clone();
                 std::thread::spawn(move || {
@@ -486,10 +488,29 @@ pub fn run() {
 
     #[cfg(desktop)]
     let builder = builder.on_window_event(|window, event| {
-        // Menutup jendela utama menyembunyikan ke system tray agar sinkronisasi tetap berjalan.
-        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            let _ = window.hide();
-            api.prevent_close();
+        use tauri::Emitter;
+        match event {
+            // Menutup jendela utama menyembunyikan ke system tray agar sinkronisasi tetap berjalan.
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                let _ = window.hide();
+                api.prevent_close();
+            }
+            // Drop berkas dari OS: daftarkan path di allowlist lalu kirim ke frontend.
+            // Webview tidak pernah menerima drop ini, jadi berkas tidak terbuka penuh layar.
+            tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, position }) => {
+                if let Some(state) = window.app_handle().try_state::<project_files::DroppedPathsState>() {
+                    state.allow_paths(paths);
+                }
+                let payload = serde_json::json!({
+                    "paths": paths
+                        .iter()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .collect::<Vec<_>>(),
+                    "position": { "x": position.x, "y": position.y },
+                });
+                let _ = window.emit("desktop://file-drop", payload);
+            }
+            _ => {}
         }
     });
 

@@ -59,6 +59,53 @@ pub struct ProjectTree {
 
 // Dialog folder native: satu-satunya cara di Linux WebKitGTK yang tidak
 // mendukung pemilih folder lewat input HTML.
+#[derive(Default)]
+pub struct DroppedPathsState(pub Mutex<HashSet<PathBuf>>);
+
+impl DroppedPathsState {
+    pub fn allow_paths(&self, paths: &[PathBuf]) {
+        if let Ok(mut guard) = self.0.lock() {
+            for path in paths {
+                if let Ok(canonical) = path.canonicalize() {
+                    guard.insert(canonical);
+                }
+            }
+        }
+    }
+
+    pub fn is_allowed(&self, path: &PathBuf) -> Result<bool, String> {
+        let guard = self.0.lock().map_err(|_| "State berkas rusak".to_string())?;
+        Ok(guard.contains(path))
+    }
+}
+
+const MAX_DROP_BYTES: u64 = 100 * 1024 * 1024;
+
+// Membaca bytes berkas yang dijatuhkan ke jendela aplikasi. Hanya path hasil
+// drop yang didaftarkan Rust yang boleh dibaca, jadi webview tidak bisa
+// membuka berkas sembarang.
+#[tauri::command]
+pub fn read_dropped_file(
+    path: String,
+    state: tauri::State<'_, DroppedPathsState>,
+) -> Result<tauri::ipc::Response, String> {
+    let path_buf = PathBuf::from(&path)
+        .canonicalize()
+        .map_err(|e| format!("Berkas tidak bisa dibuka: {e}"))?;
+    if !state.is_allowed(&path_buf)? {
+        return Err("Berkas tidak berasal dari drop".to_string());
+    }
+    let metadata = std::fs::metadata(&path_buf).map_err(|e| e.to_string())?;
+    if !metadata.is_file() {
+        return Err("Bukan berkas".to_string());
+    }
+    if metadata.len() > MAX_DROP_BYTES {
+        return Err("Berkas terlalu besar (maks 100 MB)".to_string());
+    }
+    let bytes = std::fs::read(&path_buf).map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 pub async fn pick_project_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {

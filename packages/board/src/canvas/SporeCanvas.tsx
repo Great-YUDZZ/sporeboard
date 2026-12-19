@@ -37,6 +37,8 @@ import {
 } from "../edges/arrowGeometry.js";
 import { DocumentEditorModal } from "../editor/DocumentEditorModal.js";
 import { languageFromFileName } from "../editor/codeLanguage.js";
+import { classifyMediaItemType } from "../media/chunkUploader.js";
+import { mimeFromFileName } from "../media/mimeGuess.js";
 import type { ItemKindRegistry, SporeNodeData } from "../registry.js";
 import { normalizeHexColor } from "../theme/cursorColor.js";
 import { normalizeHandleSide, type BoardAuthor, type HandleSide, type SporeBoardDoc } from "../yjs/doc.js";
@@ -83,6 +85,11 @@ export interface SporeCanvasProps {
   resolveFileUrl?: (hash: string) => string;
   onPickProjectFolder?: () => Promise<ProjectTreeData | null>;
   onReadProjectFile?: (rootPath: string, relPath: string) => Promise<string>;
+  // Drop berkas dari OS lewat jendela desktop: langganan event dan pembacaan bytes.
+  onSubscribeFileDrop?: (
+    handler: (payload: { paths: string[]; position: { x: number; y: number } }) => void,
+  ) => Promise<() => void>;
+  onReadDroppedFile?: (path: string) => Promise<ArrayBuffer>;
   renderOverlay?: (rf: ReactFlowInstance<Node<SporeNodeData>, Edge> | null) => ReactNode;
   emptyState?: ReactNode;
 }
@@ -115,6 +122,8 @@ function SporeCanvasInner({
   resolveFileUrl,
   onPickProjectFolder,
   onReadProjectFile,
+  onSubscribeFileDrop,
+  onReadDroppedFile,
   renderOverlay,
   emptyState,
 }: SporeCanvasProps) {
@@ -783,8 +792,9 @@ function SporeCanvasInner({
     (
       position: { x: number; y: number },
       uploaded: { sha256: string; name: string; mime: string; sizeBytes: number },
+      mediaKind: "file" | "image" | "video" = "file",
     ) => {
-      const { id, map } = registry.createItemYMap("file", position, author, {
+      const { id, map } = registry.createItemYMap(mediaKind, position, author, {
         fileHash: uploaded.sha256,
         fileName: uploaded.name,
         fileSize: uploaded.sizeBytes,
@@ -836,6 +846,7 @@ function SporeCanvasInner({
           handleCreateFileCopy(
             { x: base.x + index * 28, y: base.y + index * 24 },
             uploaded,
+            classifyMediaItemType(file),
           );
         } catch {
           onNotify?.(`Gagal mengunggah ${file.name}.`);
@@ -845,6 +856,52 @@ function SporeCanvasInner({
     },
     [readOnly, onUploadFileBlob, onNotify, rf, handleCreateFileCopy],
   );
+
+  // Drop berkas dari OS di jendela desktop: path dibaca lewat Rust lalu diunggah.
+  const handleDesktopFileDrop = useCallback(
+    async (payload: { paths: string[]; position: { x: number; y: number } }) => {
+      if (readOnly || !onUploadFileBlob || !onReadDroppedFile) return;
+      const dpr = window.devicePixelRatio || 1;
+      const base = rf.screenToFlowPosition({
+        x: payload.position.x / dpr,
+        y: payload.position.y / dpr,
+      });
+      let index = 0;
+      for (const path of payload.paths.slice(0, 10)) {
+        try {
+          const buffer = await onReadDroppedFile(path);
+          const name = path.split(/[\\/]/).pop() || "berkas";
+          const file = new File([buffer], name, { type: mimeFromFileName(name) });
+          const uploaded = await onUploadFileBlob(file);
+          handleCreateFileCopy(
+            { x: base.x + index * 28, y: base.y + index * 24 },
+            uploaded,
+            classifyMediaItemType(file),
+          );
+        } catch {
+          onNotify?.(`Gagal membaca berkas ${path}.`);
+        }
+        index += 1;
+      }
+    },
+    [readOnly, onUploadFileBlob, onReadDroppedFile, rf, handleCreateFileCopy, onNotify],
+  );
+
+  useEffect(() => {
+    if (!onSubscribeFileDrop) return;
+    let unlisten: (() => void) | null = null;
+    let cancelled = false;
+    void onSubscribeFileDrop((payload) => {
+      void handleDesktopFileDrop(payload);
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [onSubscribeFileDrop, handleDesktopFileDrop]);
 
   // Panel gaya kiri tampil untuk panah hifa terpilih atau item panah bebas terpilih.
   const styleTarget = useMemo<StylePanelTarget | null>(() => {

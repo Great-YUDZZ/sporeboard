@@ -36,7 +36,7 @@ import {
 } from "@sporeboard/board";
 import type { AgentMessage } from "@sporeboard/shared";
 import { apiClient, type BoardDTO } from "../lib/api.js";
-import { pickProjectFolder, readProjectFile, scanProjectTree } from "../lib/desktopBridge.js";
+import { onDesktopFileDrop, pickProjectFolder, readDroppedFile, readProjectFile, scanProjectTree } from "../lib/desktopBridge.js";
 import type { StoredSession } from "../lib/storage.js";
 import { renameLocalBoard } from "../lib/localBoards.js";
 import { getLocalFileUrl, loadLocalFileUrls, putLocalFile } from "../lib/localMedia.js";
@@ -665,6 +665,8 @@ export function BoardRoomScreen({
             return scanProjectTree(root);
           }}
           onReadProjectFile={(rootPath, relPath) => readProjectFile(rootPath, relPath)}
+          onSubscribeFileDrop={onDesktopFileDrop}
+          onReadDroppedFile={readDroppedFile}
           renderOverlay={renderCursorOverlay}
           emptyState={emptyStateNode}
         />

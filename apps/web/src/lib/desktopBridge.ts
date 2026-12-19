@@ -243,6 +243,26 @@ export async function readProjectFile(root: string, relPath: string): Promise<st
   return invokeDesktop<string>("read_project_file", { root, relPath });
 }
 
+export interface DesktopFileDropPayload {
+  paths: string[];
+  position: { x: number; y: number };
+}
+
+// Event drop berkas dari OS. Di desktop, Tauri menangkap drop sehingga webview
+// tidak pernah membuka berkasnya; frontend menerima daftar path lewat event ini.
+export function onDesktopFileDrop(
+  handler: (payload: DesktopFileDropPayload) => void,
+): Promise<() => void> {
+  return listenDesktopEvent<DesktopFileDropPayload>("desktop://file-drop", handler);
+}
+
+export async function readDroppedFile(path: string): Promise<ArrayBuffer> {
+  if (!isTauriDesktop()) {
+    throw new Error("Berkas dari OS hanya bisa dibaca di aplikasi desktop.");
+  }
+  return invokeDesktop<ArrayBuffer>("read_dropped_file", { path });
+}
+
 export async function listenDesktopEvent<T>(
   eventName: string,
   handler: (payload: T) => void,
