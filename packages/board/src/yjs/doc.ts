@@ -71,6 +71,12 @@ export function readEdgeOpacity(raw: unknown): number {
   return Math.min(1, Math.max(0.2, value));
 }
 
+// Lapisan panah untuk urutan tampil (z-index); nilai lebih besar tampil di atas.
+export function readEdgeLayer(raw: unknown): number {
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.round(value) : 0;
+}
+
 export function readEdgeShape(raw: unknown): EdgeShapePoint[] | null {
   if (!Array.isArray(raw)) return null;
   const out: EdgeShapePoint[] = [];
@@ -109,6 +115,7 @@ export interface BoardEdgeSnapshot {
   headType: EdgeHeadType;
   pathType: EdgePathType;
   opacity: number;
+  layer: number;
   deleted: boolean;
   deletedWithItem: string;
   // Waktu soft-delete panah (epoch ms); 0 saat aktif.
@@ -542,6 +549,7 @@ export class SporeBoardDoc {
         headType: readEdgeHeadType(rawMap.get("headType")),
         pathType: readEdgePathType(rawMap.get("pathType")),
         opacity: readEdgeOpacity(rawMap.get("opacity")),
+        layer: readEdgeLayer(rawMap.get("layer")),
         deleted,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
         deletedAt:
@@ -584,6 +592,7 @@ export class SporeBoardDoc {
         headType: readEdgeHeadType(rawMap.get("headType")),
         pathType: readEdgePathType(rawMap.get("pathType")),
         opacity: readEdgeOpacity(rawMap.get("opacity")),
+        layer: readEdgeLayer(rawMap.get("layer")),
         deleted: false,
         deletedWithItem: String(rawMap.get("deletedWithItem") ?? ""),
         deletedAt: 0,

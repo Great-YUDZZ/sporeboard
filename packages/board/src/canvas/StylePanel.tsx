@@ -17,6 +17,7 @@ export interface StylePanelProps {
   boardDoc: SporeBoardDoc;
   target: StylePanelTarget | null;
   onClose: () => void;
+  onDuplicate?: (itemId: string) => void;
 }
 
 function readColor(map: { get: (key: string) => unknown }): string | null {
@@ -28,6 +29,20 @@ function readColor(map: { get: (key: string) => unknown }): string | null {
   );
 }
 
+function readLink(map: { get: (key: string) => unknown }): string {
+  const raw = map.get("link");
+  return typeof raw === "string" ? raw : "";
+}
+
+function readLayer(map: { get: (key: string) => unknown }): number {
+  const value = Number(map.get("layer"));
+  return Number.isFinite(value) ? Math.round(value) : 0;
+}
+
+function isSafeLink(link: string): boolean {
+  return /^https?:\/\//i.test(link.trim());
+}
+
 function CloseIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -36,9 +51,87 @@ function CloseIcon() {
   );
 }
 
+function LayerIcon({ direction }: { direction: "up" | "down" }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <path d={direction === "up" ? "M8 12V4M4.5 7.5L8 4l3.5 3.5" : "M8 4v8M4.5 8.5L8 12l3.5-3.5"} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function OpenLinkIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <path d="M6.5 3.5H4a1 1 0 00-1 1V13a1 1 0 001 1h8.5a1 1 0 001-1V10.5M9 3h4v4M12.5 3.5L7 9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+interface SharedSectionProps {
+  layer: number;
+  link: string;
+  onLayer: (next: number) => void;
+  onLink: (next: string) => void;
+}
+
+// Kontrol lapisan dan tautan, sama untuk panah hifa maupun panah bebas.
+function LayerAndLinkSections({ layer, link, onLayer, onLink }: SharedSectionProps) {
+  return (
+    <>
+      <div className="sb-hypha-toolbar-group" aria-label="Lapisan panah">
+        <span className="sb-style-label">Lapisan</span>
+        <button
+          type="button"
+          className="sb-hypha-tool-btn"
+          aria-label="Turunkan lapisan"
+          title="Turunkan lapisan"
+          onClick={() => onLayer(layer - 1)}
+        >
+          <LayerIcon direction="down" />
+        </button>
+        <button
+          type="button"
+          className="sb-hypha-tool-btn"
+          aria-label="Naikkan lapisan"
+          title="Naikkan lapisan"
+          onClick={() => onLayer(layer + 1)}
+        >
+          <LayerIcon direction="up" />
+        </button>
+        <span className="sb-style-meta">z {layer}</span>
+      </div>
+
+      <div className="sb-hypha-toolbar-group" aria-label="Tautan panah">
+        <span className="sb-style-label">Tautan</span>
+        <input
+          className="sb-style-input"
+          type="url"
+          value={link}
+          placeholder="https://..."
+          maxLength={300}
+          aria-label="Tautan panah"
+          onChange={(e) => onLink(e.target.value)}
+        />
+        {isSafeLink(link) && (
+          <a
+            className="sb-hypha-tool-btn"
+            href={link.trim()}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Buka tautan"
+            title="Buka tautan"
+          >
+            <OpenLinkIcon />
+          </a>
+        )}
+      </div>
+    </>
+  );
+}
+
 // Panel gaya di sisi kiri kanvas, muncul saat panah hifa atau panah bebas dipilih.
 // Nilai dibaca langsung dari Y.Map sehingga selalu mengikuti perubahan terbaru.
-export function StylePanel({ boardDoc, target, onClose }: StylePanelProps) {
+export function StylePanel({ boardDoc, target, onClose, onDuplicate }: StylePanelProps) {
   if (!target) return null;
 
   if (target.kind === "edges") {
@@ -85,6 +178,12 @@ export function StylePanel({ boardDoc, target, onClose }: StylePanelProps) {
             onDelete={() => boardDoc.softDeleteEdges(ids)}
             deleteLabel="Hapus panah"
           />
+          <LayerAndLinkSections
+            layer={readLayer(first)}
+            link={readLink(first)}
+            onLayer={(next) => ids.forEach((edgeId) => boardDoc.updateEdgeField(edgeId, "layer", next))}
+            onLink={(next) => ids.forEach((edgeId) => boardDoc.updateEdgeField(edgeId, "link", next))}
+          />
         </div>
       </aside>
     );
@@ -128,6 +227,21 @@ export function StylePanel({ boardDoc, target, onClose }: StylePanelProps) {
           onDelete={() => boardDoc.softDeleteItem(target.id)}
           deleteLabel="Hapus panah"
         />
+        <LayerAndLinkSections
+          layer={readLayer(item)}
+          link={readLink(item)}
+          onLayer={(next) => boardDoc.updateItemField(target.id, "layer", next)}
+          onLink={(next) => boardDoc.updateItemField(target.id, "link", next)}
+        />
+        {onDuplicate && (
+          <button
+            type="button"
+            className="sb-style-action"
+            onClick={() => onDuplicate(target.id)}
+          >
+            Duplikat panah
+          </button>
+        )}
       </div>
     </aside>
   );

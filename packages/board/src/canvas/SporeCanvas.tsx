@@ -312,6 +312,7 @@ function SporeCanvasInner({
         targetHandle: edge.targetHandle,
         type: "hypha",
         selected: isSelected,
+        zIndex: edge.layer,
         data: {
           label: edge.label,
           color: ownerColor ?? undefined,
@@ -803,6 +804,37 @@ function SporeCanvasInner({
     setNodes((prev) => prev.map((n) => (n.selected ? { ...n, selected: false } : n)));
   }, []);
 
+  // Duplikat panah bebas: salin titik dan gayanya dengan offset kecil.
+  const handleDuplicateArrowItem = useCallback(
+    (itemId: string) => {
+      const item = boardDoc.items.get(itemId);
+      if (!item) return;
+      const x = Number(item.get("x") ?? 0) + 24;
+      const y = Number(item.get("y") ?? 0) + 20;
+      const { id, map } = registry.createItemYMap("arrow", { x, y }, author, {
+        points: item.get("points"),
+        width: Number(item.get("width") ?? 280),
+        height: Number(item.get("height") ?? 40),
+        pathType: item.get("pathType"),
+        label: item.get("label"),
+      });
+      for (const key of [
+        "strokeWidth",
+        "strokeStyle",
+        "headType",
+        "opacity",
+        "strokeColor",
+        "link",
+        "layer",
+      ]) {
+        const value = item.get(key);
+        if (value !== undefined && value !== null) map.set(key, value);
+      }
+      boardDoc.insertItemMap(id, map);
+    },
+    [boardDoc, registry, author],
+  );
+
   const contextValue = useMemo(
     () => ({
       boardDoc,
@@ -978,7 +1010,12 @@ function SporeCanvasInner({
           </div>
         )}
 
-        <StylePanel boardDoc={boardDoc} target={styleTarget} onClose={handleCloseStylePanel} />
+        <StylePanel
+          boardDoc={boardDoc}
+          target={styleTarget}
+          onClose={handleCloseStylePanel}
+          onDuplicate={handleDuplicateArrowItem}
+        />
 
         {renderOverlay?.(rfInstanceRef.current)}
 

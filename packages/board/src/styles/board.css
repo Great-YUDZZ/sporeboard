@@ -2329,3 +2329,31 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   height: 12px;
   box-shadow: 0 0 0 4px var(--sb-accent-sage-soft), 0 1px 3px rgba(0, 0, 0, 0.2);
 }
+
+/* Metadata dan aksi tambahan di panel gaya */
+.sb-style-meta {
+  margin-left: auto;
+  font-family: var(--sb-font-mono);
+  font-size: 10px;
+  color: var(--sb-text-muted);
+}
+
+.sb-style-action {
+  width: 100%;
+  min-height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-canvas);
+  color: var(--sb-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 120ms var(--sb-ease),
+    color 120ms var(--sb-ease);
+}
+
+.sb-style-action:hover {
+  border-color: var(--sb-accent-sage);
+  color: var(--sb-accent-sage);
+}

@@ -30,6 +30,8 @@ export function reconcileNodesFromYjs(
       const nextX = isDragging ? prev.position.x : item.x;
       const nextY = isDragging ? prev.position.y : item.y;
       const samePos = prev.position.x === nextX && prev.position.y === nextY;
+      const layer = Number(item.rawMap.get("layer") ?? 0) || 0;
+      const sameLayer = (prev.zIndex ?? 0) === layer;
       const sameSize =
         prev.width === item.width &&
         prev.height === item.height &&
@@ -43,7 +45,7 @@ export function reconcileNodesFromYjs(
       const hasMeasured =
         prev.measured?.width !== undefined && prev.measured?.height !== undefined;
 
-      if (samePos && sameSize && sameType && sameData && hasMeasured) {
+      if (samePos && sameSize && sameType && sameData && sameLayer && hasMeasured) {
         nextNodes[i] = prev;
         if (prevNodes[i] !== prev) {
           changed = true;
@@ -68,6 +70,7 @@ export function reconcileNodesFromYjs(
         initialWidth: item.width,
         initialHeight: item.height,
         measured: preservedMeasured,
+        zIndex: layer,
         style: sameSize ? prev.style : { ...prev.style, width: item.width, height: item.height },
         data: sameData
           ? prev.data
@@ -80,6 +83,7 @@ export function reconcileNodesFromYjs(
       };
     } else {
       changed = true;
+      const layer = Number(item.rawMap.get("layer") ?? 0) || 0;
       nextNodes[i] = {
         id: item.id,
         type: item.type,
@@ -89,6 +93,7 @@ export function reconcileNodesFromYjs(
         initialWidth: item.width,
         initialHeight: item.height,
         measured: { width: item.width, height: item.height },
+        zIndex: layer,
         style: { width: item.width, height: item.height },
         selected: false,
         data: {
