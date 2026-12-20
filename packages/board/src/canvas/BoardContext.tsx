@@ -106,6 +106,8 @@ export interface BoardContextValue {
     itemId: string,
     payload: Record<string, unknown>,
   ) => Promise<void>;
+  // Melepas seluruh child dari frame lalu menghapus frame-nya.
+  onUngroupFrame?: (frameId: string) => void;
   resolveFileUrl?: (hash: string) => string;
   onAddItem?: (type: ItemType) => void;
 }

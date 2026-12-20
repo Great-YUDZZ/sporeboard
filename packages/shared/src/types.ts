@@ -10,7 +10,8 @@ export type ItemType =
   | "progress"
   | "arrow"
   | "filetree"
-  | "git";
+  | "git"
+  | "frame";
 
 export type ProgressStatus = "idea" | "progress" | "blocker" | "resolved";
 

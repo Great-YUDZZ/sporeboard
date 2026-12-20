@@ -14,6 +14,7 @@ import {
   enqueueNativeOutboxUpdate,
   fileItemKind,
   fileTreeItemKind,
+  frameItemKind,
   gitItemKind,
   imageItemKind,
   ItemKindRegistry,
@@ -72,6 +73,7 @@ export function buildBoardRegistry(): ItemKindRegistry {
   reg.register(arrowItemKind);
   reg.register(fileTreeItemKind);
   reg.register(gitItemKind);
+  reg.register(frameItemKind);
   return reg;
 }
 

@@ -2787,3 +2787,55 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   background: var(--sb-bg-surface);
   box-shadow: var(--sb-shadow-dock);
 }
+
+/* Frame pengelompok item */
+.sb-frame-node {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1.5px dashed var(--sb-border-strong);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sb-accent-sage) 4%, transparent);
+  pointer-events: none;
+}
+
+.sb-frame-node.is-selected {
+  border-color: var(--sb-accent-sage);
+}
+
+.sb-frame-header {
+  position: absolute;
+  top: -14px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  box-shadow: var(--sb-shadow-card);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.sb-frame-header:active {
+  cursor: grabbing;
+}
+
+.sb-frame-title-input {
+  width: 120px;
+  border: none;
+  background: transparent;
+  color: var(--sb-text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.sb-frame-title-input:focus {
+  outline: none;
+}
+
+.sb-frame-title-input:not([readonly]) {
+  width: 150px;
+}

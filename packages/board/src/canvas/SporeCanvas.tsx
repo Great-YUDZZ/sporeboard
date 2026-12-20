@@ -382,8 +382,9 @@ function SporeCanvasInner({
               let dragPosition = ch.position;
               // Smart guides hanya saat satu item digeser agar posisi grup tidak kacau.
               const singleSelected = nodesRef.current.filter((n) => n.selected).length === 1;
-              if (!readOnly && singleSelected) {
-                const dragged = nodesRef.current.find((n) => n.id === ch.id);
+              const dragged = nodesRef.current.find((n) => n.id === ch.id);
+              // Child frame memakai koordinat relatif, jadi tidak ikut smart guides.
+              if (!readOnly && singleSelected && !dragged?.parentId) {
                 const rect = {
                   x: ch.position.x,
                   y: ch.position.y,
@@ -1005,7 +1006,19 @@ function SporeCanvasInner({
       if (!node) return;
       const width = node.measured?.width ?? Number(node.style?.width ?? 260);
       const height = node.measured?.height ?? Number(node.style?.height ?? 160);
-      rf.setCenter(node.position.x + width / 2, node.position.y + height / 2, {
+      // Child frame menyimpan posisi relatif, jadi jumlahkan posisi parent-nya.
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      let absoluteX = node.position.x;
+      let absoluteY = node.position.y;
+      let parentId = node.parentId;
+      while (parentId) {
+        const parent = byId.get(parentId);
+        if (!parent) break;
+        absoluteX += parent.position.x;
+        absoluteY += parent.position.y;
+        parentId = parent.parentId;
+      }
+      rf.setCenter(absoluteX + width / 2, absoluteY + height / 2, {
         zoom: 1,
         duration: reduceMotion ? 0 : 220,
       });
@@ -1089,7 +1102,7 @@ function SporeCanvasInner({
   const selectedNodeRects = useMemo(
     () =>
       nodes
-        .filter((n) => n.selected)
+        .filter((n) => n.selected && !n.parentId)
         .map((n) => ({
           id: n.id,
           x: n.position.x,
@@ -1157,6 +1170,63 @@ function SporeCanvasInner({
       });
     },
     [selectedNodeRects, boardDoc],
+  );
+
+  // Kelompokkan item terpilih ke dalam frame baru (parent-child React Flow).
+  const groupSelectedNodes = useCallback(() => {
+    const selected = nodesRef.current.filter((n) => n.selected && !n.parentId);
+    if (selected.length < 2) return;
+    const rects = selected.map((n) => ({
+      node: n,
+      width: n.measured?.width ?? Number(n.style?.width ?? 260),
+      height: n.measured?.height ?? Number(n.style?.height ?? 160),
+    }));
+    const minX = Math.min(...rects.map((r) => r.node.position.x));
+    const minY = Math.min(...rects.map((r) => r.node.position.y));
+    const maxX = Math.max(...rects.map((r) => r.node.position.x + r.width));
+    const maxY = Math.max(...rects.map((r) => r.node.position.y + r.height));
+    const padding = 28;
+    const headerHeight = 38;
+    const frameX = minX - padding;
+    const frameY = minY - headerHeight - padding / 2;
+    const frameWidth = maxX - minX + padding * 2;
+    const frameHeight = maxY - minY + headerHeight + padding * 1.5;
+
+    const { id, map } = registry.createItemYMap("frame", { x: frameX, y: frameY }, author, {
+      title: "Frame baru",
+      width: frameWidth,
+      height: frameHeight,
+    });
+    boardDoc.transactLocal(() => {
+      boardDoc.items.set(id, map);
+      for (const rect of rects) {
+        const item = boardDoc.items.get(rect.node.id);
+        if (!item) continue;
+        item.set("parentId", id);
+        item.set("x", Math.round(rect.node.position.x - frameX));
+        item.set("y", Math.round(rect.node.position.y - frameY));
+      }
+    });
+  }, [registry, author, boardDoc]);
+
+  // Lepas semua child dari frame lalu hapus frame-nya.
+  const ungroupFrame = useCallback(
+    (frameId: string) => {
+      const frame = boardDoc.items.get(frameId);
+      if (!frame) return;
+      const frameX = Number(frame.get("x") ?? 0);
+      const frameY = Number(frame.get("y") ?? 0);
+      boardDoc.transactLocal(() => {
+        boardDoc.items.forEach((item, key) => {
+          if (String(item.get("parentId") ?? "") !== frameId) return;
+          item.set("x", Math.round(Number(item.get("x") ?? 0) + frameX));
+          item.set("y", Math.round(Number(item.get("y") ?? 0) + frameY));
+          item.delete("parentId");
+        });
+        boardDoc.items.delete(frameId);
+      });
+    },
+    [boardDoc],
   );
 
   // Clipboard panah dalam memori sesi: Ctrl+C menyalin panah hifa dan panah bebas terpilih.
@@ -1303,6 +1373,7 @@ function SporeCanvasInner({
       onRequestUploadMedia,
       onOpenLightbox,
       onKanbanHumanAction,
+      onUngroupFrame: ungroupFrame,
       resolveFileUrl,
       onAddItem: handleAddItem,
     }),
@@ -1334,6 +1405,7 @@ function SporeCanvasInner({
       onRequestUploadMedia,
       onOpenLightbox,
       onKanbanHumanAction,
+      ungroupFrame,
       resolveFileUrl,
       handleAddItem,
     ],
@@ -1608,6 +1680,19 @@ function SporeCanvasInner({
                 </button>
               </>
             )}
+            <span className="sb-dock-sep" aria-hidden="true" />
+            <button
+              type="button"
+              className="sb-hypha-tool-btn"
+              aria-label="Kelompokkan ke frame"
+              title="Kelompokkan ke frame"
+              onClick={groupSelectedNodes}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <rect x="2" y="2" width="8" height="8" rx="1.5" />
+                <rect x="6" y="6" width="8" height="8" rx="1.5" />
+              </svg>
+            </button>
           </div>
         )}
 
