@@ -241,6 +241,17 @@ pub fn read_project_file(
     String::from_utf8(bytes).map_err(|_| "Berkas bukan teks UTF-8".to_string())
 }
 
+#[derive(Default, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct GitCommitEntry {
+    // Prefix graf ASCII dari git, mis. "* " atau "| * ".
+    pub graph: String,
+    pub hash: String,
+    pub message: String,
+    pub author: String,
+    pub date: String,
+}
+
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitStatus {
@@ -254,6 +265,8 @@ pub struct GitStatus {
     pub untracked_files: u32,
     pub ahead: u32,
     pub behind: u32,
+    // Riwayat terbaru (maks 60) lengkap dengan graf branch.
+    pub history: Vec<GitCommitEntry>,
 }
 
 fn run_git(root: &std::path::Path, args: &[&str]) -> Option<String> {
@@ -321,7 +334,47 @@ fn read_git_status_inner(root: &std::path::Path) -> GitStatus {
         untracked_files,
         ahead,
         behind,
+        history: read_history(root),
     }
+}
+
+// Riwayat commit dengan graf ASCII bawaan git (menampilkan cabang dan merge).
+fn read_history(root: &std::path::Path) -> Vec<GitCommitEntry> {
+    let text = run_git(
+        root,
+        &[
+            "log",
+            "--graph",
+            "--max-count=60",
+            "--date=short",
+            "--pretty=format:%x1f%h%x1f%s%x1f%an%x1f%ad",
+        ],
+    )
+    .unwrap_or_default();
+
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let mut parts = line.splitn(5, '\u{1f}');
+        let graph = parts.next().unwrap_or("").to_string();
+        let Some(hash) = parts.next() else {
+            // Baris konektor graf tanpa commit.
+            if !graph.trim().is_empty() {
+                out.push(GitCommitEntry {
+                    graph,
+                    ..Default::default()
+                });
+            }
+            continue;
+        };
+        out.push(GitCommitEntry {
+            graph,
+            hash: hash.to_string(),
+            message: parts.next().unwrap_or("").to_string(),
+            author: parts.next().unwrap_or("").to_string(),
+            date: parts.next().unwrap_or("").to_string(),
+        });
+    }
+    out
 }
 
 // Ringkasan Git untuk kartu Git. Folder harus sudah dipilih user di perangkat ini.
@@ -352,5 +405,11 @@ mod tests {
         assert!(status.is_repo, "src-tauri berada di dalam repo git");
         assert!(!status.branch.is_empty(), "branch terbaca");
         assert!(!status.last_commit_hash.is_empty(), "commit terakhir terbaca");
+        assert!(!status.history.is_empty(), "riwayat commit terbaca");
+        assert!(
+            status.history.iter().any(|entry| entry.hash == status.last_commit_hash),
+            "commit terakhir ada di riwayat"
+        );
+        assert!(status.history.iter().any(|entry| !entry.author.is_empty()));
     }
 }

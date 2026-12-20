@@ -661,8 +661,8 @@ export function BoardRoomScreen({
           onOpenLightbox={handleOpenLightbox}
           onKanbanHumanAction={localMode ? undefined : handleKanbanHumanAction}
           resolveFileUrl={resolveFileUrl}
-          onPickProjectFolder={async () => {
-            const root = await pickProjectFolder();
+          onPickProjectFolder={async (rootPath) => {
+            const root = rootPath ?? (await pickProjectFolder());
             if (!root) return null;
             return scanProjectTree(root);
           }}

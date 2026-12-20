@@ -2655,3 +2655,61 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   font-size: 11.5px;
   color: var(--sb-text-muted);
 }
+
+/* Riwayat commit di kartu Git */
+.sb-git-history {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 6px;
+  border-top: 1px solid var(--sb-border-hairline);
+}
+
+.sb-git-history-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.sb-git-history-connector {
+  display: flex;
+  min-height: 10px;
+}
+
+.sb-git-graph {
+  flex-shrink: 0;
+  margin: 0;
+  font-family: var(--sb-font-mono);
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--sb-text-muted);
+  white-space: pre;
+}
+
+.sb-git-graph-dot {
+  font-weight: 700;
+}
+
+.sb-git-history-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sb-git-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--sb-text-muted);
+}
+
+.sb-git-author {
+  color: var(--sb-text-secondary);
+  font-weight: 500;
+}

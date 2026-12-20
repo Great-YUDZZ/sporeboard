@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
-import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
+import { useBoardContext, useNodeEntryMotion, type GitCommitEntryData } from "../canvas/BoardContext.js";
+import { useHoverScrollRef } from "../canvas/useHoverScroll.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
@@ -18,6 +19,26 @@ const STATUS_FIELDS = [
   "ahead",
   "behind",
 ] as const;
+
+// Warna garis cabang pada graf riwayat, dipakai bergiliran per kolom.
+const LANE_COLORS = ["#26684E", "#1D4ED8", "#B45309", "#B91C1C", "#7C3AED", "#0F766E"];
+
+function readHistory(raw: unknown): GitCommitEntryData[] {
+  if (!Array.isArray(raw)) return [];
+  const out: GitCommitEntryData[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    out.push({
+      graph: String(record.graph ?? ""),
+      hash: String(record.hash ?? ""),
+      message: String(record.message ?? ""),
+      author: String(record.author ?? ""),
+      date: String(record.date ?? ""),
+    });
+  }
+  return out;
+}
 
 function GitBranchIcon() {
   return (
@@ -52,7 +73,9 @@ function GitNodeInner({ id, data, selected }: NodeProps) {
   const untracked = Number(itemMap.get("untrackedFiles") ?? 0);
   const ahead = Number(itemMap.get("ahead") ?? 0);
   const behind = Number(itemMap.get("behind") ?? 0);
+  const history = readHistory(itemMap.get("history"));
   const [busy, setBusy] = useState(false);
+  const bodyScrollRef = useHoverScrollRef();
 
   const writeStatus = useCallback(
     (rootPathValue: string, rootNameValue: string, status: Awaited<ReturnType<NonNullable<typeof onReadGitStatus>>>) => {
@@ -62,6 +85,7 @@ function GitNodeInner({ id, data, selected }: NodeProps) {
         for (const field of STATUS_FIELDS) {
           itemMap.set(field, status[field]);
         }
+        itemMap.set("history", status.history);
         itemMap.set("fetchedAt", Date.now());
         itemMap.set("updatedAt", Date.now());
       });
@@ -165,7 +189,7 @@ function GitNodeInner({ id, data, selected }: NodeProps) {
         )}
       </div>
 
-      <div className="sb-node-body">
+      <div ref={bodyScrollRef} className="sb-node-body">
         {!isDesktopHost ? (
           <p className="sb-git-hint">Kartu Git hanya tersedia di aplikasi desktop.</p>
         ) : !rootPath ? (
@@ -200,6 +224,51 @@ function GitNodeInner({ id, data, selected }: NodeProps) {
                 {ahead} naik / {behind} turun
               </span>
             </div>
+
+            {history.length > 0 && (
+              <div className="sb-git-history" aria-label="Riwayat commit">
+                {history.map((entry, index) => {
+                  if (!entry.hash) {
+                    return (
+                      <div key={`connector-${index}`} className="sb-git-history-connector">
+                        <span className="sb-git-graph">{entry.graph || " "}</span>
+                      </div>
+                    );
+                  }
+                  const characters = [...entry.graph];
+                  const starIndex = characters.indexOf("*");
+                  const dotColor =
+                    starIndex >= 0
+                      ? LANE_COLORS[starIndex % LANE_COLORS.length]
+                      : "var(--sb-accent-sage)";
+                  return (
+                    <div key={`${entry.hash}-${index}`} className="sb-git-history-row">
+                      <span className="sb-git-graph" aria-hidden="true">
+                        {characters.map((ch, i) =>
+                          ch === "*" ? (
+                            <span key={i} className="sb-git-graph-dot" style={{ color: dotColor }}>
+                              *
+                            </span>
+                          ) : (
+                            <span key={i}>{ch}</span>
+                          ),
+                        )}
+                      </span>
+                      <span className="sb-git-history-main">
+                        <span className="sb-git-message" title={entry.message}>
+                          {entry.message}
+                        </span>
+                        <span className="sb-git-history-meta">
+                          <span className="sb-git-hash">{entry.hash}</span>
+                          <span className="sb-git-author">{entry.author}</span>
+                          <span className="sb-git-date">{entry.date}</span>
+                        </span>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -219,7 +288,7 @@ export const GitNode = memo(GitNodeInner);
 export const gitItemKind: ItemKindDefinition = {
   type: "git",
   label: "Status Git",
-  defaultSize: { width: 320, height: 220 },
+  defaultSize: { width: 360, height: 460 },
   Component: GitNode,
   createDefault: (position, createdBy) => ({
     type: "git",
@@ -234,7 +303,7 @@ export const gitItemKind: ItemKindDefinition = {
       id,
       "git",
       position,
-      { width: 320, height: 220 },
+      { width: 360, height: 460 },
       author,
       String(extra?.title ?? "Status Git"),
     );

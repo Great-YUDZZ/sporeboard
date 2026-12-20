@@ -33,6 +33,14 @@ export interface ProjectTreeData {
 }
 
 // Ringkasan Git untuk kartu Git ringkas.
+export interface GitCommitEntryData {
+  graph: string;
+  hash: string;
+  message: string;
+  author: string;
+  date: string;
+}
+
 export interface GitStatusData {
   isRepo: boolean;
   branch: string;
@@ -44,6 +52,7 @@ export interface GitStatusData {
   untrackedFiles: number;
   ahead: number;
   behind: number;
+  history: GitCommitEntryData[];
 }
 
 export interface BoardContextValue {
@@ -84,7 +93,8 @@ export interface BoardContextValue {
   // Membuat kartu Kode di kanvas dari nama dan isi berkas project.
   onCreateCodeFromText?: (name: string, text: string, position: { x: number; y: number }) => void;
   // Folder project lokal, hanya diisi shell desktop Tauri.
-  onPickProjectFolder?: () => Promise<ProjectTreeData | null>;
+  // rootPath opsional: isi untuk memindai ulang folder tanpa membuka dialog.
+  onPickProjectFolder?: (rootPath?: string) => Promise<ProjectTreeData | null>;
   onReadProjectFile?: (rootPath: string, relPath: string) => Promise<string>;
   // Status Git ringkas untuk kartu Git, desktop only.
   isDesktopHost?: boolean;

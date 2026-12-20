@@ -85,7 +85,7 @@ export interface SporeCanvasProps {
     payload: Record<string, unknown>,
   ) => Promise<void>;
   resolveFileUrl?: (hash: string) => string;
-  onPickProjectFolder?: () => Promise<ProjectTreeData | null>;
+  onPickProjectFolder?: (rootPath?: string) => Promise<ProjectTreeData | null>;
   onReadProjectFile?: (rootPath: string, relPath: string) => Promise<string>;
   // Drop berkas dari OS lewat jendela desktop: langganan event dan pembacaan bytes.
   onSubscribeFileDrop?: (

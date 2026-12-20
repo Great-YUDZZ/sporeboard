@@ -263,6 +263,14 @@ export async function readDroppedFile(path: string): Promise<ArrayBuffer> {
   return invokeDesktop<ArrayBuffer>("read_dropped_file", { path });
 }
 
+export interface GitCommitEntry {
+  graph: string;
+  hash: string;
+  message: string;
+  author: string;
+  date: string;
+}
+
 export interface GitStatus {
   isRepo: boolean;
   branch: string;
@@ -274,6 +282,7 @@ export interface GitStatus {
   untrackedFiles: number;
   ahead: number;
   behind: number;
+  history: GitCommitEntry[];
 }
 
 export async function readGitStatus(root: string): Promise<GitStatus> {
