@@ -36,7 +36,7 @@ if (sets.length === 0) {
 
 function parseAttributes(text) {
   const attrs = {};
-  for (const match of text.matchAll(/([a-zA-Z-]+)="([^"]*)"/g)) {
+  for (const match of text.matchAll(/([a-zA-Z0-9-]+)="([^"]*)"/g)) {
     attrs[match[1]] = match[2];
   }
   return attrs;

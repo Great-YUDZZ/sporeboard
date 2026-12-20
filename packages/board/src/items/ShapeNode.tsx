@@ -117,16 +117,16 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const isArrowShape = shapeDefinition.category === "Panah";
 
   // Bentuk Panah hanya punya titik di ujung depan dan belakang (dua sisi
-  // sepanjang sumbu panah); bentuk lain memakai empat titik simetris.
+  // sepanjang sumbu panah); bentuk lain memakai empat titik yang mengikuti outline.
   const baseAnchors = useMemo<Partial<Record<HandleSide, { x: number; y: number }>>>(() => {
-    if (!isArrowShape || !extremes) {
-      return {
-        top: { x: 50, y: 0 },
-        right: { x: 100, y: 50 },
-        bottom: { x: 50, y: 100 },
-        left: { x: 0, y: 50 },
-      };
-    }
+    const symmetric: Partial<Record<HandleSide, { x: number; y: number }>> = {
+      top: { x: 50, y: 0 },
+      right: { x: 100, y: 50 },
+      bottom: { x: 50, y: 100 },
+      left: { x: 0, y: 50 },
+    };
+    if (!extremes) return symmetric;
+    if (!isArrowShape) return extremes.anchors;
     return extremes.spanX >= extremes.spanY
       ? { left: extremes.anchors.left, right: extremes.anchors.right }
       : { top: extremes.anchors.top, bottom: extremes.anchors.bottom };
@@ -176,7 +176,13 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       const pointerAngle = Math.atan2(ev.clientY - center.y, ev.clientX - center.x);
       let degrees = startRotation + ((pointerAngle - startPointerAngle) * 180) / Math.PI;
       degrees = ((degrees % 360) + 360) % 360;
-      if (ev.shiftKey) degrees = Math.round(degrees / 15) * 15;
+      if (ev.shiftKey) {
+        degrees = Math.round(degrees / 15) * 15;
+      } else {
+        // Grid magnet: menempel ke kelipatan 90 derajat saat sudah dekat.
+        const nearest90 = Math.round(degrees / 90) * 90;
+        if (Math.abs(degrees - nearest90) <= 5) degrees = nearest90;
+      }
       const rounded = Math.round(degrees);
       draftRotationRef.current = rounded;
       setDraftRotation(rounded);
@@ -220,7 +226,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
           type="button"
           className="sb-rotate-knob nodrag"
           aria-label="Rotasi bentuk"
-          title="Seret untuk memutar (Shift untuk kelipatan 15 derajat)"
+          title="Seret untuk memutar (menempel ke 90 derajat, Shift untuk kelipatan 15 derajat)"
           onPointerDown={startRotate}
         >
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
