@@ -16,6 +16,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  ViewportPortal,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -52,6 +53,7 @@ import {
 } from "./BoardContext.js";
 import { FloatingDock } from "./FloatingDock.js";
 import { StylePanel, type StylePanelTarget } from "./StylePanel.js";
+import { computeAlignmentSnap, type AlignmentGuide } from "./alignment.js";
 import { reconcileNodesFromYjs } from "./nodeReconcile.js";
 
 export interface SporeCanvasProps {
@@ -170,6 +172,10 @@ function SporeCanvasInner({
   const [nodes, setNodes] = useState<Node<SporeNodeData>[]>(() =>
     reconcileNodesFromYjs([], boardDoc.listItems(false), 0, draggingIdsRef.current),
   );
+  const nodesRef = useRef<Node<SporeNodeData>[]>([]);
+  nodesRef.current = nodes;
+  // Garis bantu smart guides saat item digeser.
+  const [alignmentGuides, setAlignmentGuides] = useState<AlignmentGuide[]>([]);
 
   // Pantau warna kursor peer aktif di Awareness agar warna panah kolaborator ikut berubah real-time.
   useEffect(() => {
@@ -369,20 +375,48 @@ function SporeCanvasInner({
 
       for (const ch of changes) {
         if (ch.type === "position") {
+          let nextChange = ch;
           if (ch.dragging) {
             draggingIdsRef.current.add(ch.id);
             if (ch.position) {
-              lastDragPosRef.current.set(ch.id, ch.position);
+              let dragPosition = ch.position;
+              // Smart guides hanya saat satu item digeser agar posisi grup tidak kacau.
+              const singleSelected = nodesRef.current.filter((n) => n.selected).length === 1;
+              if (!readOnly && singleSelected) {
+                const dragged = nodesRef.current.find((n) => n.id === ch.id);
+                const rect = {
+                  x: ch.position.x,
+                  y: ch.position.y,
+                  width: dragged?.measured?.width ?? Number(dragged?.style?.width ?? 260),
+                  height: dragged?.measured?.height ?? Number(dragged?.style?.height ?? 160),
+                };
+                const others = nodesRef.current
+                  .filter((n) => n.id !== ch.id)
+                  .map((n) => ({
+                    x: n.position.x,
+                    y: n.position.y,
+                    width: n.measured?.width ?? Number(n.style?.width ?? 260),
+                    height: n.measured?.height ?? Number(n.style?.height ?? 160),
+                  }));
+                const snap = computeAlignmentSnap(rect, others);
+                setAlignmentGuides(snap.guides);
+                dragPosition = { x: ch.position.x + snap.dx, y: ch.position.y + snap.dy };
+                nextChange = { ...ch, position: dragPosition };
+              } else {
+                setAlignmentGuides([]);
+              }
+              lastDragPosRef.current.set(ch.id, dragPosition);
             }
           } else {
             draggingIdsRef.current.delete(ch.id);
+            setAlignmentGuides([]);
             const finalPos = ch.position ?? lastDragPosRef.current.get(ch.id);
             lastDragPosRef.current.delete(ch.id);
             if (finalPos && !readOnly) {
               boardDoc.moveItem(ch.id, finalPos.x, finalPos.y);
             }
           }
-          nonRemoveChanges.push(ch);
+          nonRemoveChanges.push(nextChange);
         } else if (ch.type === "select") {
           if (!ch.selected) {
             setActiveEditItemId((prev) => (prev === ch.id ? null : prev));
@@ -413,6 +447,7 @@ function SporeCanvasInner({
 
   const handleNodeDragStop = useCallback(
     (_ev: unknown, node: Node<SporeNodeData>) => {
+      setAlignmentGuides([]);
       const hadPending = lastDragPosRef.current.delete(node.id);
       draggingIdsRef.current.delete(node.id);
       if (hadPending && !readOnly && node.position) {
@@ -1049,7 +1084,151 @@ function SporeCanvasInner({
     [readOnly, registry, author, boardDoc, onNotify],
   );
 
+  type AlignMode = "left" | "center-x" | "right" | "top" | "center-y" | "bottom";
+
+  const selectedNodeRects = useMemo(
+    () =>
+      nodes
+        .filter((n) => n.selected)
+        .map((n) => ({
+          id: n.id,
+          x: n.position.x,
+          y: n.position.y,
+          width: n.measured?.width ?? Number(n.style?.width ?? 260),
+          height: n.measured?.height ?? Number(n.style?.height ?? 160),
+        })),
+    [nodes],
+  );
+
+  const applyAlign = useCallback(
+    (mode: AlignMode) => {
+      const rects = selectedNodeRects;
+      if (rects.length < 2) return;
+      const minX = Math.min(...rects.map((r) => r.x));
+      const maxX = Math.max(...rects.map((r) => r.x + r.width));
+      const minY = Math.min(...rects.map((r) => r.y));
+      const maxY = Math.max(...rects.map((r) => r.y + r.height));
+      boardDoc.transactLocal(() => {
+        for (const rect of rects) {
+          const item = boardDoc.items.get(rect.id);
+          if (!item) continue;
+          let { x, y } = rect;
+          if (mode === "left") x = minX;
+          else if (mode === "center-x") x = (minX + maxX) / 2 - rect.width / 2;
+          else if (mode === "right") x = maxX - rect.width;
+          else if (mode === "top") y = minY;
+          else if (mode === "center-y") y = (minY + maxY) / 2 - rect.height / 2;
+          else y = maxY - rect.height;
+          item.set("x", Math.round(x));
+          item.set("y", Math.round(y));
+        }
+      });
+    },
+    [selectedNodeRects, boardDoc],
+  );
+
+  // Sebar merata: jarak antar tepi kartu dibuat sama.
+  const applyDistribute = useCallback(
+    (axis: "x" | "y") => {
+      const rects = [...selectedNodeRects].sort((a, b) => (axis === "x" ? a.x - b.x : a.y - b.y));
+      if (rects.length < 3) return;
+      const first = rects[0];
+      const last = rects[rects.length - 1];
+      const spanStart = axis === "x" ? first.x : first.y;
+      const spanEnd = axis === "x" ? last.x + last.width : last.y + last.height;
+      const totalSize = rects.reduce(
+        (sum, r) => sum + (axis === "x" ? r.width : r.height),
+        0,
+      );
+      const gap = (spanEnd - spanStart - totalSize) / (rects.length - 1);
+      boardDoc.transactLocal(() => {
+        let cursor = spanStart;
+        for (const rect of rects) {
+          const item = boardDoc.items.get(rect.id);
+          if (!item) continue;
+          if (axis === "x") {
+            item.set("x", Math.round(cursor));
+            cursor += rect.width + gap;
+          } else {
+            item.set("y", Math.round(cursor));
+            cursor += rect.height + gap;
+          }
+        }
+      });
+    },
+    [selectedNodeRects, boardDoc],
+  );
+
   // Clipboard panah dalam memori sesi: Ctrl+C menyalin panah hifa dan panah bebas terpilih.
+  const alignActions: ReadonlyArray<{ mode: AlignMode; label: string; icon: ReactNode }> = [
+    {
+      mode: "left",
+      label: "Rata kiri",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M3 2.5v11" strokeLinecap="round" />
+          <rect x="5.5" y="4" width="8" height="3" rx="1" />
+          <rect x="5.5" y="9" width="5" height="3" rx="1" />
+        </svg>
+      ),
+    },
+    {
+      mode: "center-x",
+      label: "Rata tengah horizontal",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M8 2.5v11" strokeLinecap="round" />
+          <rect x="3" y="4" width="10" height="3" rx="1" />
+          <rect x="5" y="9" width="6" height="3" rx="1" />
+        </svg>
+      ),
+    },
+    {
+      mode: "right",
+      label: "Rata kanan",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M13 2.5v11" strokeLinecap="round" />
+          <rect x="2.5" y="4" width="8" height="3" rx="1" />
+          <rect x="5.5" y="9" width="5" height="3" rx="1" />
+        </svg>
+      ),
+    },
+    {
+      mode: "top",
+      label: "Rata atas",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M2.5 3h11" strokeLinecap="round" />
+          <rect x="4" y="5.5" width="3" height="8" rx="1" />
+          <rect x="9" y="5.5" width="3" height="5" rx="1" />
+        </svg>
+      ),
+    },
+    {
+      mode: "center-y",
+      label: "Rata tengah vertikal",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M2.5 8h11" strokeLinecap="round" />
+          <rect x="4" y="3" width="3" height="10" rx="1" />
+          <rect x="9" y="5" width="3" height="6" rx="1" />
+        </svg>
+      ),
+    },
+    {
+      mode: "bottom",
+      label: "Rata bawah",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M2.5 13h11" strokeLinecap="round" />
+          <rect x="4" y="2.5" width="3" height="8" rx="1" />
+          <rect x="9" y="5.5" width="3" height="5" rx="1" />
+        </svg>
+      ),
+    },
+  ];
+
   const arrowClipboardRef = useRef<{ edgeIds: string[]; arrowItemIds: string[] } | null>(null);
 
   const copyArrowSelection = useCallback(() => {
@@ -1244,6 +1423,47 @@ function SporeCanvasInner({
             />
           )}
           {arrowDraft && <ArrowDraftOverlay points={arrowDraft} />}
+          {alignmentGuides.length > 0 && (
+            <ViewportPortal>
+              <svg
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  overflow: "visible",
+                  pointerEvents: "none",
+                  zIndex: 14,
+                }}
+              >
+                {alignmentGuides.map((guide, index) =>
+                  guide.axis === "x" ? (
+                    <line
+                      key={index}
+                      x1={guide.position}
+                      y1={guide.start}
+                      x2={guide.position}
+                      y2={guide.end}
+                      stroke="var(--sb-accent-sage)"
+                      strokeWidth={1}
+                      strokeDasharray="4 4"
+                    />
+                  ) : (
+                    <line
+                      key={index}
+                      x1={guide.start}
+                      y1={guide.position}
+                      x2={guide.end}
+                      y2={guide.position}
+                      stroke="var(--sb-accent-sage)"
+                      strokeWidth={1}
+                      strokeDasharray="4 4"
+                    />
+                  ),
+                )}
+              </svg>
+            </ViewportPortal>
+          )}
         </ReactFlow>
 
         {nodes.length === 0 && emptyState}
@@ -1342,6 +1562,54 @@ function SporeCanvasInner({
           onClose={handleCloseStylePanel}
           onDuplicate={handleDuplicateArrowItem}
         />
+
+        {selectedNodeRects.length >= 2 && (
+          <div className="sb-align-bar" role="toolbar" aria-label="Ratakan item">
+            {alignActions.map((action) => (
+              <button
+                key={action.mode}
+                type="button"
+                className="sb-hypha-tool-btn"
+                aria-label={action.label}
+                title={action.label}
+                onClick={() => applyAlign(action.mode)}
+              >
+                {action.icon}
+              </button>
+            ))}
+            {selectedNodeRects.length >= 3 && (
+              <>
+                <span className="sb-dock-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="sb-hypha-tool-btn"
+                  aria-label="Sebar merata horizontal"
+                  title="Sebar merata horizontal"
+                  onClick={() => applyDistribute("x")}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <rect x="2" y="5" width="3" height="6" rx="1" />
+                    <rect x="6.5" y="5" width="3" height="6" rx="1" />
+                    <rect x="11" y="5" width="3" height="6" rx="1" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="sb-hypha-tool-btn"
+                  aria-label="Sebar merata vertikal"
+                  title="Sebar merata vertikal"
+                  onClick={() => applyDistribute("y")}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <rect x="5" y="2" width="6" height="3" rx="1" />
+                    <rect x="5" y="6.5" width="6" height="3" rx="1" />
+                    <rect x="5" y="11" width="6" height="3" rx="1" />
+                  </svg>
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {renderOverlay?.(rfInstanceRef.current)}
 
