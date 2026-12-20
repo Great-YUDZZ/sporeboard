@@ -24,11 +24,12 @@ describe("Smart guides alignment", () => {
     const snap = computeAlignmentSnap(
       { x: 100, y: 100, width: 50, height: 50 },
       [
-        { x: 104, y: 0, width: 20, height: 20 },
-        { x: 101, y: 0, width: 20, height: 20 },
+        { x: 300, y: 0, width: 20, height: 20 },
+        { x: 103, y: 0, width: 10, height: 10 },
       ],
     );
-    expect(snap.dx).toBeCloseTo(1);
+    // Hanya kartu di x=103 yang dalam radius snap; tepi kirinya berjarak 3.
+    expect(snap.dx).toBeCloseTo(3);
   });
 
   it("tidak menyentak jika semua jauh", () => {
