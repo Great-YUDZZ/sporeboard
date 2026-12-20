@@ -14,6 +14,7 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Node / TS | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/lang-markdown`, `y-codemirror.next` | `^6.x`, `^0.3.5` | MIT | Kompatibel | Editor kolaboratif ringan terikat `Y.Text` di dalam kartu Note |
 | Node / TS | `@codemirror/language`, `@codemirror/lang-javascript`, `@codemirror/lang-python`, `@codemirror/lang-html`, `@codemirror/lang-css`, `@codemirror/lang-json`, `@codemirror/lang-rust`, `@codemirror/lang-sql`, `@codemirror/legacy-modes`, `@lezer/highlight` | `^6.x` | MIT | Kompatibel | Grammar dan syntax highlighting untuk item kode (JS/TS, Python, HTML, CSS, JSON, Rust, SQL, Go, Bash) |
 | Node / TS | `motion` | `^12.12.0` | MIT | Kompatibel | Transisi antarmuka dan animasi spora tumbuh |
+| Node / TS | `modern-screenshot` | `^4.7.0` | MIT | Kompatibel | Render kanvas (node dan panah) menjadi PNG untuk export papan |
 | Node / TS | `mammoth` | `^1.13.0` | BSD-2-Clause | Kompatibel | Konversi dokumen `.docx` ke HTML ter-sanitasi untuk pratinjau dan sumber awal editor di kanvas |
 | Node / TS | `docx` | `^9.16.2` | MIT | Kompatibel | Generator berkas `.docx` biner dari struktur rich-text editor |
 | Node / TS | `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extension-underline`, `@tiptap/extension-link`, `@tiptap/extension-table`, `@tiptap/extension-table-row`, `@tiptap/extension-table-cell`, `@tiptap/extension-table-header` | `^3.35.1` | MIT | Kompatibel | Editor rich-text WYSIWYG untuk penyuntingan dokumen `.docx` |

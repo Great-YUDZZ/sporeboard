@@ -17,6 +17,7 @@ export interface FloatingDockProps {
   onToggleSnapToGrid: () => void;
   onAddItem: (type: ItemType) => void;
   onTriggerUpload?: () => void;
+  onExportPng?: () => void;
   onUndo: () => void;
   onRedo: () => void;
 }
@@ -37,6 +38,7 @@ export function FloatingDock({
   onToggleSnapToGrid,
   onAddItem,
   onTriggerUpload,
+  onExportPng,
   onUndo,
   onRedo,
 }: FloatingDockProps) {
@@ -282,6 +284,21 @@ export function FloatingDock({
                 <path d="M5 5.1v5.8M11 8.1c0 2-1.4 2.6-3.2 3.2" strokeLinecap="round" />
               </svg>
               <span className="sb-dock-label">Git</span>
+            </button>
+          )}
+
+          {onExportPng && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={onExportPng}
+              title="Ekspor seluruh papan sebagai PNG"
+              aria-label="Ekspor PNG"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M8 2.5v7M5.2 6.7L8 9.5l2.8-2.8M3 11.5v1.2a.8.8 0 00.8.8h8.4a.8.8 0 00.8-.8v-1.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="sb-dock-label">Ekspor</span>
             </button>
           )}
 

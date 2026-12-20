@@ -30,6 +30,7 @@ import type { ItemType, PresenceState } from "@sporeboard/shared";
 import { ArrowDraftOverlay, PendingHyphaOverlay } from "../edges/HyphaConnectionLine.js";
 import { HyphaEdge } from "../edges/HyphaEdge.js";
 import * as Y from "yjs";
+import { domToPng } from "modern-screenshot";
 import {
   chaikinSmooth,
   isNearlyStraight,
@@ -96,6 +97,8 @@ export interface SporeCanvasProps {
   onReadDroppedFile?: (path: string) => Promise<ArrayBuffer>;
   isDesktopHost?: boolean;
   onReadGitStatus?: (rootPath: string) => Promise<GitStatusData>;
+  // Menyimpan hasil export PNG; tanpa ini, browser mengunduh lewat anchor.
+  onSaveExport?: (fileName: string, dataUrl: string) => Promise<void>;
   renderOverlay?: (rf: ReactFlowInstance<Node<SporeNodeData>, Edge> | null) => ReactNode;
   emptyState?: ReactNode;
 }
@@ -103,6 +106,24 @@ export interface SporeCanvasProps {
 const edgeTypes = {
   hypha: HyphaEdge,
 };
+
+// Posisi absolut node, menjumlahkan posisi parent frame.
+function absolutePositionOf(
+  node: Node<SporeNodeData>,
+  byId: Map<string, Node<SporeNodeData>>,
+): { x: number; y: number } {
+  let x = node.position.x;
+  let y = node.position.y;
+  let parentId = node.parentId;
+  while (parentId) {
+    const parent = byId.get(parentId);
+    if (!parent) break;
+    x += parent.position.x;
+    y += parent.position.y;
+    parentId = parent.parentId;
+  }
+  return { x, y };
+}
 
 function SporeCanvasInner({
   boardDoc,
@@ -132,6 +153,7 @@ function SporeCanvasInner({
   onReadDroppedFile,
   isDesktopHost = false,
   onReadGitStatus,
+  onSaveExport,
   renderOverlay,
   emptyState,
 }: SporeCanvasProps) {
@@ -1299,6 +1321,69 @@ function SporeCanvasInner({
     },
   ];
 
+  // Export seluruh isi papan menjadi PNG, bukan hanya bagian yang terlihat.
+  const handleExportPng = useCallback(async () => {
+    const viewport = document.querySelector<HTMLElement>(".react-flow__viewport");
+    if (!viewport) return;
+    if (nodes.length === 0) {
+      onNotify?.("Papan kosong, tidak ada yang diekspor.");
+      return;
+    }
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const rects = nodes.map((n) => {
+      const absolute = absolutePositionOf(n, byId);
+      return {
+        x: absolute.x,
+        y: absolute.y,
+        width: n.measured?.width ?? Number(n.style?.width ?? 260),
+        height: n.measured?.height ?? Number(n.style?.height ?? 160),
+      };
+    });
+    const minX = Math.min(...rects.map((r) => r.x));
+    const minY = Math.min(...rects.map((r) => r.y));
+    const maxX = Math.max(...rects.map((r) => r.x + r.width));
+    const maxY = Math.max(...rects.map((r) => r.y + r.height));
+    const padding = 48;
+    const width = Math.max(320, Math.ceil(maxX - minX + padding * 2));
+    const height = Math.max(240, Math.ceil(maxY - minY + padding * 2));
+    const backgroundColor =
+      getComputedStyle(document.documentElement).getPropertyValue("--sb-bg-canvas").trim() ||
+      "#ffffff";
+
+    try {
+      const dataUrl = await domToPng(viewport, {
+        width,
+        height,
+        scale: 2,
+        backgroundColor,
+        style: {
+          width: `${width}px`,
+          height: `${height}px`,
+          transform: `translate(${padding - minX}px, ${padding - minY}px) scale(1)`,
+        },
+        // Kontrol edit (titik, ujung, toolbar) tidak ikut masuk gambar.
+        filter: (element) =>
+          !(element instanceof Element) ||
+          (!element.classList.contains("sb-edge-point") &&
+            !element.classList.contains("sb-edge-endpoint") &&
+            !element.classList.contains("sb-hypha-toolbar")),
+      });
+      const fileName = `sporeboard-${new Date().toISOString().slice(0, 10)}.png`;
+      if (onSaveExport) {
+        await onSaveExport(fileName, dataUrl);
+      } else {
+        const anchor = document.createElement("a");
+        anchor.href = dataUrl;
+        anchor.download = fileName;
+        anchor.click();
+      }
+      onNotify?.("Papan diekspor sebagai PNG.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      onNotify?.(`Gagal mengekspor papan sebagai PNG. ${message}`.trim());
+    }
+  }, [nodes, onSaveExport, onNotify]);
+
   const clipboardRef = useRef<{ edgeIds: string[]; itemIds: string[] } | null>(null);
 
   const copySelection = useCallback(() => {
@@ -1727,6 +1812,7 @@ function SporeCanvasInner({
           onToggleSnapToGrid={() => setSnapToGrid((prev) => !prev)}
           onAddItem={handleAddItem}
           onTriggerUpload={onTriggerUpload}
+          onExportPng={() => void handleExportPng()}
           onUndo={() => boardDoc.undo()}
           onRedo={() => boardDoc.redo()}
         />

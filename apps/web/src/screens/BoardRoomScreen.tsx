@@ -38,7 +38,7 @@ import {
 } from "@sporeboard/board";
 import type { AgentMessage } from "@sporeboard/shared";
 import { apiClient, type BoardDTO } from "../lib/api.js";
-import { onDesktopFileDrop, isTauriDesktop, pickProjectFolder, readDroppedFile, readGitStatus, readProjectFile, scanProjectTree } from "../lib/desktopBridge.js";
+import { onDesktopFileDrop, isTauriDesktop, pickProjectFolder, readDroppedFile, readGitStatus, readProjectFile, saveExportFile, scanProjectTree } from "../lib/desktopBridge.js";
 import type { StoredSession } from "../lib/storage.js";
 import { renameLocalBoard } from "../lib/localBoards.js";
 import { getLocalFileUrl, loadLocalFileUrls, putLocalFile } from "../lib/localMedia.js";
@@ -673,6 +673,13 @@ export function BoardRoomScreen({
           onReadDroppedFile={readDroppedFile}
           isDesktopHost={isTauriDesktop()}
           onReadGitStatus={(root) => readGitStatus(root)}
+          onSaveExport={
+            isTauriDesktop()
+              ? async (fileName, dataUrl) => {
+                  await saveExportFile(fileName, dataUrl.split(",")[1] ?? "");
+                }
+              : undefined
+          }
           renderOverlay={renderCursorOverlay}
           emptyState={emptyStateNode}
         />

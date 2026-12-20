@@ -413,3 +413,30 @@ mod tests {
         assert!(status.history.iter().any(|entry| !entry.author.is_empty()));
     }
 }
+
+// Menyimpan hasil export (mis. PNG) ke lokasi pilihan user lewat dialog simpan.
+#[tauri::command]
+pub async fn save_export_file(
+    app: tauri::AppHandle,
+    file_name: String,
+    data_base64: String,
+) -> Result<Option<String>, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let bytes = STANDARD
+        .decode(data_base64.as_bytes())
+        .map_err(|e| format!("Data export tidak valid: {e}"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = app
+            .dialog()
+            .file()
+            .set_file_name(&file_name)
+            .blocking_save_file();
+        let Some(path) = target.and_then(|p| p.into_path().ok()) else {
+            return Ok(None);
+        };
+        std::fs::write(&path, bytes).map_err(|e| format!("Gagal menyimpan: {e}"))?;
+        Ok(Some(path.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|e| format!("Dialog simpan gagal: {e}"))?
+}

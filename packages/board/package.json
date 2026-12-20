@@ -43,6 +43,7 @@
     "lib0": "^0.2.104",
     "mammoth": "^1.13.0",
     "marked": "^18.4.0",
+    "modern-screenshot": "^4.7.0",
     "motion": "^12.12.0",
     "read-excel-file": "^9.3.20",
     "write-excel-file": "^4.1.3",

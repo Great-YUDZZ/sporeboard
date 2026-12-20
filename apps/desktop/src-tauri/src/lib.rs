@@ -465,7 +465,8 @@ pub fn run() {
             project_files::scan_project_tree,
             project_files::read_project_file,
             project_files::read_dropped_file,
-            project_files::read_git_status
+            project_files::read_git_status,
+            project_files::save_export_file
         ])
         .setup(|app| {
             // State folder project dipakai command di semua target; isinya hanya

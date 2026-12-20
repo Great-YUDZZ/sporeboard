@@ -292,6 +292,12 @@ export async function readGitStatus(root: string): Promise<GitStatus> {
   return invokeDesktop<GitStatus>("read_git_status", { root });
 }
 
+// Simpan hasil export lewat dialog native desktop; null jika user membatalkan.
+export async function saveExportFile(fileName: string, dataBase64: string): Promise<string | null> {
+  if (!isTauriDesktop()) return null;
+  return invokeDesktop<string | null>("save_export_file", { fileName, dataBase64 });
+}
+
 export async function listenDesktopEvent<T>(
   eventName: string,
   handler: (payload: T) => void,
