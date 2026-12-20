@@ -11,11 +11,13 @@ const HANDLE_SIDES: ReadonlyArray<{ id: HandleSide; position: Position; label: s
 
 export interface NodeHandlesProps {
   nodeId: string;
+  // Posisi persen tiap sisi; dipakai bentuk agar titik panah mengikuti outline.
+  anchors?: Partial<Record<HandleSide, { x: number; y: number }>>;
 }
 
 // Empat titik sisi kartu sebagai penanda target snap dan tujuan saat memindahkan
 // ujung panah. Pembuatan panah kini lewat gesture gambar, bukan klik titik sisi.
-export function NodeHandles({ nodeId }: NodeHandlesProps) {
+export function NodeHandles({ nodeId, anchors }: NodeHandlesProps) {
   const {
     readOnly,
     connectMode,
@@ -54,6 +56,8 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
           .filter(Boolean)
           .join(" ");
 
+        const anchor = anchors?.[h.id];
+
         return (
           <Handle
             key={h.id}
@@ -62,6 +66,17 @@ export function NodeHandles({ nodeId }: NodeHandlesProps) {
             position={h.position}
             className={cls}
             isConnectable={false}
+            style={
+              anchor
+                ? {
+                    left: `${anchor.x}%`,
+                    top: `${anchor.y}%`,
+                    right: "auto",
+                    bottom: "auto",
+                    transform: "translate(-50%, -50%)",
+                  }
+                : undefined
+            }
             data-sb-node={nodeId}
             data-sb-handle={h.id}
             role="button"

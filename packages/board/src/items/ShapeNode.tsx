@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ShapeKind } from "@sporeboard/shared";
@@ -8,6 +8,7 @@ import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { findShapeDefinition, shapeViewBox, SHAPE_CATALOG, SHAPE_CATEGORIES } from "./shapeCatalog.js";
+import type { HandleSide } from "../yjs/doc.js";
 
 function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
@@ -31,6 +32,54 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const labelPlacement = shapeDefinition.labelPlacement ?? "center";
   const label = String(itemMap.get("label") ?? itemMap.get("title") ?? "Bentuk");
 
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [anchors, setAnchors] = useState<Partial<Record<HandleSide, { x: number; y: number }>> | null>(
+    null,
+  );
+
+  // Ukur outline asli bentuk lalu pasang 4 titik panah di titik ekstremnya
+  // (paling kiri, kanan, atas, bawah), bukan di tengah kotak bounding box.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const paths = Array.from(svg.querySelectorAll("path"));
+    const points: Array<{ x: number; y: number }> = [];
+    for (const path of paths) {
+      const length = path.getTotalLength();
+      if (!Number.isFinite(length) || length <= 0) continue;
+      const steps = Math.max(24, Math.min(300, Math.round(length)));
+      for (let i = 0; i <= steps; i += 1) {
+        const point = path.getPointAtLength((i / steps) * length);
+        points.push({ x: point.x, y: point.y });
+      }
+    }
+    if (points.length === 0) {
+      setAnchors(null);
+      return;
+    }
+    const minX = Math.min(...points.map((p) => p.x));
+    const maxX = Math.max(...points.map((p) => p.x));
+    const minY = Math.min(...points.map((p) => p.y));
+    const maxY = Math.max(...points.map((p) => p.y));
+    const tolerance = Math.max(0.5, Math.min(maxX - minX, maxY - minY) * 0.02);
+    const median = (values: number[]): number => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)] ?? 0;
+    };
+    const left = points.filter((p) => p.x <= minX + tolerance);
+    const right = points.filter((p) => p.x >= maxX - tolerance);
+    const top = points.filter((p) => p.y <= minY + tolerance);
+    const bottom = points.filter((p) => p.y >= maxY - tolerance);
+    const toPercent = (value: number, total: number) => Math.min(100, Math.max(0, (value / total) * 100));
+
+    setAnchors({
+      left: { x: toPercent(minX, viewBox.width), y: toPercent(median(left.map((p) => p.y)), viewBox.height) },
+      right: { x: toPercent(maxX, viewBox.width), y: toPercent(median(right.map((p) => p.y)), viewBox.height) },
+      top: { x: toPercent(median(top.map((p) => p.x)), viewBox.width), y: toPercent(minY, viewBox.height) },
+      bottom: { x: toPercent(median(bottom.map((p) => p.x)), viewBox.width), y: toPercent(maxY, viewBox.height) },
+    });
+  }, [shapeKind, viewBox.width, viewBox.height]);
+
   const stroke = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
 
   return (
@@ -53,9 +102,10 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
-      <NodeHandles nodeId={id} />
+      <NodeHandles nodeId={id} anchors={anchors ?? undefined} />
 
       <svg
+        ref={svgRef}
         className="sb-shape-node-svg"
         width="100%"
         height="100%"
