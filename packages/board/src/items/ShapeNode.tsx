@@ -39,13 +39,15 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const effectiveRotation = draftRotation ?? rotation;
 
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const [anchors, setAnchors] = useState<Partial<Record<HandleSide, { x: number; y: number }>> | null>(
-    null,
-  );
+  const [extremes, setExtremes] = useState<{
+    anchors: Partial<Record<HandleSide, { x: number; y: number }>>;
+    spanX: number;
+    spanY: number;
+  } | null>(null);
   const [textAnchor, setTextAnchor] = useState({ x: 50, y: 50 });
 
-  // Ukur outline asli bentuk: titik panah diletakkan di titik ekstrem tiap sisi
-  // dan label diletakkan di titik yang benar-benar berada di dalam bentuk.
+  // Ukur outline bentuk: titik ekstrem tiap sisi untuk titik panah bentuk Panah,
+  // dan titik yang benar-benar berada di dalam bentuk untuk label.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -69,7 +71,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       }
     }
     if (points.length === 0) {
-      setAnchors(null);
+      setExtremes(null);
       return;
     }
     const minX = Math.min(...points.map((p) => p.x));
@@ -87,11 +89,15 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
     const bottom = points.filter((p) => p.y >= maxY - tolerance);
     const toPercent = (value: number, total: number) => Math.min(100, Math.max(0, (value / total) * 100));
 
-    setAnchors({
-      left: { x: toPercent(minX, viewBox.width), y: toPercent(median(left.map((p) => p.y)), viewBox.height) },
-      right: { x: toPercent(maxX, viewBox.width), y: toPercent(median(right.map((p) => p.y)), viewBox.height) },
-      top: { x: toPercent(median(top.map((p) => p.x)), viewBox.width), y: toPercent(minY, viewBox.height) },
-      bottom: { x: toPercent(median(bottom.map((p) => p.x)), viewBox.width), y: toPercent(maxY, viewBox.height) },
+    setExtremes({
+      anchors: {
+        left: { x: toPercent(minX, viewBox.width), y: toPercent(median(left.map((p) => p.y)), viewBox.height) },
+        right: { x: toPercent(maxX, viewBox.width), y: toPercent(median(right.map((p) => p.y)), viewBox.height) },
+        top: { x: toPercent(median(top.map((p) => p.x)), viewBox.width), y: toPercent(minY, viewBox.height) },
+        bottom: { x: toPercent(median(bottom.map((p) => p.x)), viewBox.width), y: toPercent(maxY, viewBox.height) },
+      },
+      spanX: maxX - minX,
+      spanY: maxY - minY,
     });
 
     // Label: posisi khusus penulis stencil dipakai apa adanya, selain itu cari
@@ -108,32 +114,49 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
     });
   }, [shapeKind, viewBox.width, viewBox.height, shapeDefinition]);
 
+  const isArrowShape = shapeDefinition.category === "Panah";
+
+  // Bentuk Panah hanya punya titik di ujung depan dan belakang (dua sisi
+  // sepanjang sumbu panah); bentuk lain memakai empat titik simetris.
+  const baseAnchors = useMemo<Partial<Record<HandleSide, { x: number; y: number }>>>(() => {
+    if (!isArrowShape || !extremes) {
+      return {
+        top: { x: 50, y: 0 },
+        right: { x: 100, y: 50 },
+        bottom: { x: 50, y: 100 },
+        left: { x: 0, y: 50 },
+      };
+    }
+    return extremes.spanX >= extremes.spanY
+      ? { left: extremes.anchors.left, right: extremes.anchors.right }
+      : { top: extremes.anchors.top, bottom: extremes.anchors.bottom };
+  }, [isArrowShape, extremes]);
+
+  const visibleSides = useMemo(() => Object.keys(baseAnchors) as HandleSide[], [baseAnchors]);
+
   // Titik panah ikut berputar bersama bentuk (rotasi dihitung di ruang piksel kartu).
   const rotatedAnchors = useMemo(() => {
-    if (!anchors) return undefined;
-    if (!effectiveRotation) return anchors;
+    if (!effectiveRotation) return baseAnchors;
     const radians = (effectiveRotation * Math.PI) / 180;
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
     const centerX = nodeWidth / 2;
     const centerY = nodeHeight / 2;
-    const rotate = (anchor: { x: number; y: number }) => {
+    const out: Partial<Record<HandleSide, { x: number; y: number }>> = {};
+    for (const side of Object.keys(baseAnchors) as HandleSide[]) {
+      const anchor = baseAnchors[side];
+      if (!anchor) continue;
       const px = (anchor.x / 100) * nodeWidth;
       const py = (anchor.y / 100) * nodeHeight;
       const rx = centerX + (px - centerX) * cos - (py - centerY) * sin;
       const ry = centerY + (px - centerX) * sin + (py - centerY) * cos;
-      return {
+      out[side] = {
         x: Math.min(100, Math.max(0, (rx / nodeWidth) * 100)),
         y: Math.min(100, Math.max(0, (ry / nodeHeight) * 100)),
       };
-    };
-    const out: Partial<Record<HandleSide, { x: number; y: number }>> = {};
-    for (const side of ["top", "right", "bottom", "left"] as HandleSide[]) {
-      const anchor = anchors[side];
-      if (anchor) out[side] = rotate(anchor);
     }
     return out;
-  }, [anchors, effectiveRotation, nodeWidth, nodeHeight]);
+  }, [baseAnchors, effectiveRotation, nodeWidth, nodeHeight]);
 
   // Seret knob untuk memutar bentuk; Shift mengunci ke kelipatan 15 derajat.
   const startRotate = (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -200,14 +223,13 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
           title="Seret untuk memutar (Shift untuk kelipatan 15 derajat)"
           onPointerDown={startRotate}
         >
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
             <path d="M13 8a5 5 0 11-1.5-3.5M13 3v3h-3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span>{Math.round(effectiveRotation)}°</span>
         </button>
       )}
 
-      <NodeHandles nodeId={id} anchors={rotatedAnchors} />
+      <NodeHandles nodeId={id} anchors={rotatedAnchors} sides={visibleSides} />
 
       <svg
         ref={svgRef}

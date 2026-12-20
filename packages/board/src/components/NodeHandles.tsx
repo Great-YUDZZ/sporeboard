@@ -13,11 +13,13 @@ export interface NodeHandlesProps {
   nodeId: string;
   // Posisi persen tiap sisi; dipakai bentuk agar titik panah mengikuti outline.
   anchors?: Partial<Record<HandleSide, { x: number; y: number }>>;
+  // Sisi yang ditampilkan; default keempat sisi.
+  sides?: HandleSide[];
 }
 
 // Empat titik sisi kartu sebagai penanda target snap dan tujuan saat memindahkan
 // ujung panah. Pembuatan panah kini lewat gesture gambar, bukan klik titik sisi.
-export function NodeHandles({ nodeId, anchors }: NodeHandlesProps) {
+export function NodeHandles({ nodeId, anchors, sides }: NodeHandlesProps) {
   const {
     readOnly,
     connectMode,
@@ -40,7 +42,7 @@ export function NodeHandles({ nodeId, anchors }: NodeHandlesProps) {
 
   return (
     <>
-      {HANDLE_SIDES.map((h) => {
+      {HANDLE_SIDES.filter((h) => !sides || sides.includes(h.id)).map((h) => {
         const isPendingSource = lockedNodeId === nodeId && lockedHandleId === h.id;
         const isPendingTarget = Boolean(pendingConnection) && lockedNodeId !== nodeId;
         const isHoveredTarget =

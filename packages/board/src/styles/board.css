@@ -2993,3 +2993,13 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
 .sb-rotate-knob:active {
   cursor: grabbing;
 }
+
+/* Knob rotasi ringkas: ikon saja, di bawah bentuk */
+.sb-rotate-knob {
+  top: auto;
+  bottom: -34px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+}
