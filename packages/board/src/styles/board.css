@@ -2713,3 +2713,60 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   color: var(--sb-text-secondary);
   font-weight: 500;
 }
+
+/* Katalog bentuk diagram */
+.sb-shape-picker {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 12;
+  width: 268px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  box-shadow: var(--sb-shadow-card);
+}
+
+.sb-shape-picker-section + .sb-shape-picker-section {
+  margin-top: 8px;
+}
+
+.sb-shape-picker-cat {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--sb-text-muted);
+}
+
+.sb-shape-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.sb-shape-picker-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: var(--sb-bg-canvas);
+  color: var(--sb-text-secondary);
+  cursor: pointer;
+}
+
+.sb-shape-picker-item:hover {
+  border-color: var(--sb-border-strong);
+  color: var(--sb-text-primary);
+}
+
+.sb-shape-picker-item.is-active {
+  border-color: var(--sb-accent-sage);
+  background: var(--sb-accent-sage-soft);
+  color: var(--sb-accent-sage);
+}

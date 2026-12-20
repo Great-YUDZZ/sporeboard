@@ -14,7 +14,21 @@ export type ItemType =
 
 export type ProgressStatus = "idea" | "progress" | "blocker" | "resolved";
 
-export type ShapeKind = "rectangle" | "ellipse" | "diamond";
+export type ShapeKind =
+  | "rectangle"
+  | "ellipse"
+  | "diamond"
+  | "terminator"
+  | "data"
+  | "document"
+  | "database"
+  | "connector"
+  | "actor"
+  | "usecase"
+  | "class"
+  | "component"
+  | "entity"
+  | "relationship";
 
 export type TaskStatus = "todo" | "doing" | "review" | "done";
 

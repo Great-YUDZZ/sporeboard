@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ShapeKind } from "@sporeboard/shared";
@@ -7,12 +7,7 @@ import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
-
-const SHAPE_OPTIONS: { kind: ShapeKind; label: string }[] = [
-  { kind: "rectangle", label: "Persegi" },
-  { kind: "ellipse", label: "Elips" },
-  { kind: "diamond", label: "Belah ketupat" },
-];
+import { findShapeDefinition, SHAPE_CATALOG, SHAPE_CATEGORIES } from "./shapeCatalog.js";
 
 function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
@@ -27,9 +22,11 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   } = useBoardContext();
 
   const isEditing = !readOnly && activeEditItemId === id;
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const itemMap = nodeData.itemMap;
-  const shapeKind = (String(itemMap.get("shapeKind") ?? "rectangle") as ShapeKind);
+  const shapeKind = String(itemMap.get("shapeKind") ?? "rectangle") as ShapeKind;
+  const shapeDefinition = findShapeDefinition(shapeKind);
   const label = String(itemMap.get("label") ?? itemMap.get("title") ?? "Bentuk");
 
   const stroke = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
@@ -64,38 +61,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
         style={{ position: "absolute", inset: 0, overflow: "visible" }}
         aria-hidden="true"
       >
-        {shapeKind === "rectangle" && (
-          <rect
-            x="2"
-            y="2"
-            width="196"
-            height="116"
-            rx="12"
-            fill="var(--sb-bg-surface)"
-            stroke={stroke}
-            strokeWidth={selected ? 2 : 1.5}
-          />
-        )}
-        {shapeKind === "ellipse" && (
-          <ellipse
-            cx="100"
-            cy="60"
-            rx="98"
-            ry="58"
-            fill="var(--sb-bg-surface)"
-            stroke={stroke}
-            strokeWidth={selected ? 2 : 1.5}
-          />
-        )}
-        {shapeKind === "diamond" && (
-          <polygon
-            points="100,2 198,60 100,118 2,60"
-            fill="var(--sb-bg-surface)"
-            stroke={stroke}
-            strokeWidth={selected ? 2 : 1.5}
-            strokeLinejoin="round"
-          />
-        )}
+        {shapeDefinition.render(stroke)}
       </svg>
 
       <div
@@ -154,25 +120,54 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
             zIndex: 10,
           }}
         >
-          {SHAPE_OPTIONS.map((opt) => (
+          <div style={{ position: "relative" }}>
             <button
-              key={opt.kind}
               type="button"
               className="sb-icon-btn"
-              style={{
-                fontSize: 11,
-                padding: "2px 6px",
-                background: shapeKind === opt.kind ? "var(--sb-accent-sage-soft)" : "transparent",
-                color: shapeKind === opt.kind ? "var(--sb-accent-sage)" : "var(--sb-text-secondary)",
-              }}
+              style={{ fontSize: 11, padding: "2px 8px", gap: 4 }}
+              aria-expanded={pickerOpen}
+              aria-label="Pilih bentuk"
+              title="Pilih bentuk diagram"
               onClick={(e) => {
                 e.stopPropagation();
-                boardDoc.updateItemField(id, "shapeKind", opt.kind);
+                setPickerOpen((open) => !open);
               }}
             >
-              {opt.label}
+              <svg width="14" height="10" viewBox="0 0 200 120" aria-hidden="true">
+                {shapeDefinition.render("currentColor")}
+              </svg>
+              Bentuk
             </button>
-          ))}
+            {pickerOpen && (
+              <div className="sb-shape-picker" role="dialog" aria-label="Katalog bentuk">
+                {SHAPE_CATEGORIES.map((category) => (
+                  <div key={category} className="sb-shape-picker-section">
+                    <span className="sb-shape-picker-cat">{category}</span>
+                    <div className="sb-shape-picker-grid">
+                      {SHAPE_CATALOG.filter((entry) => entry.category === category).map((entry) => (
+                        <button
+                          key={entry.kind}
+                          type="button"
+                          className={`sb-shape-picker-item ${shapeKind === entry.kind ? "is-active" : ""}`}
+                          title={entry.label}
+                          aria-label={entry.label}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            boardDoc.updateItemField(id, "shapeKind", entry.kind);
+                            setPickerOpen(false);
+                          }}
+                        >
+                          <svg viewBox="0 0 200 120" width="38" height="23" aria-hidden="true">
+                            {entry.render("currentColor")}
+                          </svg>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <VotePill itemId={id} itemMap={itemMap} />
           <button
             type="button"
