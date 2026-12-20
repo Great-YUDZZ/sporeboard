@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::Serialize;
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
 // Folder yang boleh dibaca aplikasi. Hanya folder yang dipilih user lewat dialog
@@ -108,14 +109,22 @@ pub fn read_dropped_file(
 
 #[tauri::command]
 pub async fn pick_project_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let folder = app.dialog().file().blocking_pick_folder();
-        folder
-            .and_then(|path| path.into_path().ok())
-            .map(|path| path.to_string_lossy().to_string())
-    })
-    .await
-    .map_err(|e| format!("Dialog folder gagal: {e}"))
+    #[cfg(desktop)]
+    {
+        return tauri::async_runtime::spawn_blocking(move || {
+            let folder = app.dialog().file().blocking_pick_folder();
+            folder
+                .and_then(|path| path.into_path().ok())
+                .map(|path| path.to_string_lossy().to_string())
+        })
+        .await
+        .map_err(|e| format!("Dialog folder gagal: {e}"));
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Ok(None)
+    }
 }
 
 #[tauri::command]

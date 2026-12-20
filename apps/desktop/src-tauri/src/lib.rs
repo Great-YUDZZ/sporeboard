@@ -6,7 +6,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 mod discovery;
-#[cfg(desktop)]
 mod project_files;
 #[cfg(desktop)]
 mod sidecar;
@@ -468,14 +467,16 @@ pub fn run() {
             project_files::read_dropped_file
         ])
         .setup(|app| {
+            // State folder project dipakai command di semua target; isinya hanya
+            // relevan di desktop, tapi tipe harus tersedia agar handler bisa dikompilasi.
+            app.manage(project_files::ProjectRootState::default());
+            app.manage(project_files::DroppedPathsState::default());
             #[cfg(desktop)]
             {
                 app.manage(DesktopHostState {
                     sidecar: SidecarManager::new(),
                     tunnel: TunnelManager::new(),
                 });
-                app.manage(project_files::ProjectRootState::default());
-                app.manage(project_files::DroppedPathsState::default());
                 setup_desktop_tray(app)?;
                 let app_handle = app.handle().clone();
                 std::thread::spawn(move || {
