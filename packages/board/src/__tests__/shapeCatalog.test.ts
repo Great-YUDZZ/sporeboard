@@ -26,6 +26,18 @@ describe("Katalog bentuk diagram", () => {
     }
   });
 
+  it("geometri bentuk drawio tetap di dalam viewBox-nya", () => {
+    for (const id of ["umum/banner", "umum/wave", "diagram-alir/process"]) {
+      const shape = DRAWIO_SHAPES.find((entry) => entry.id === id);
+      expect(shape).toBeTruthy();
+      const numbers =
+        `${shape!.background} ${shape!.foreground}`.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+      expect(Math.max(...numbers.map(Math.abs))).toBeLessThanOrEqual(
+        Math.max(shape!.width, shape!.height) + 2,
+      );
+    }
+  });
+
   it("menyediakan bentuk dasar flowchart, UML, dan ERD", () => {
     for (const kind of ["rectangle", "terminator", "diamond", "database", "actor", "class", "entity"]) {
       expect(SHAPE_CATALOG.some((entry) => entry.kind === kind)).toBe(true);

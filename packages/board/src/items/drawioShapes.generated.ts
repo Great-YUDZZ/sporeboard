@@ -46,8 +46,8 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 96,
     "height": 50,
-    "background": "M 0 50 L 38 50 A 2.5 2.5 0 0 0 78.5 97.5 L 40.5 40 L 55.5 40 L 55.5 47.5 A 2.5 2.5 0 0 0 113.5 97.5 L 96 50 L 83 30 L 96 10 L 70.5 10 L 70.5 2.5 A 2.5 2.5 0 0 0 138.5 2.5 L 28 0 A 2.5 2.5 0 0 0 53.5 2.5 L 25.5 10 L 0 10 L 13 30 Z",
-    "foreground": "M 40.5 47.5 A 2.5 2.5 0 0 0 78.5 92.5 L 28 45 A 2.5 2.5 0 1 1 56 85 L 68 40 A 2.5 2.5 0 0 1 136 85 L 58 45 A 2.5 2.5 0 0 0 113.5 92.5 M 25.5 42.5 L 25.5 10 M 70.5 42.5 L 70.5 10"
+    "background": "M 0 50 L 38 50 A 2.5 2.5 0 0 0 40.5 47.5 L 40.5 40 L 55.5 40 L 55.5 47.5 A 2.5 2.5 0 0 0 58 50 L 96 50 L 83 30 L 96 10 L 70.5 10 L 70.5 2.5 A 2.5 2.5 0 0 0 68 0 L 28 0 A 2.5 2.5 0 0 0 25.5 2.5 L 25.5 10 L 0 10 L 13 30 Z",
+    "foreground": "M 40.5 47.5 A 2.5 2.5 0 0 0 38 45 L 28 45 A 2.5 2.5 0 1 1 28 40 L 68 40 A 2.5 2.5 0 0 1 68 45 L 58 45 A 2.5 2.5 0 0 0 55.5 47.5 M 25.5 42.5 L 25.5 10 M 70.5 42.5 L 70.5 10"
   },
   {
     "id": "umum/cloud-callout",
@@ -55,7 +55,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 90.41,
     "height": 61.4,
-    "background": "M 12.1 31.8 A 8 8 0 1 1 24.2 48.6 A 12 12 0 0 1 57.3 57.400000000000006 A 14 14 0 0 1 116.4 66.2 A 12 12 0 0 1 195.5 83 A 8 8 0 1 1 274.6 114.8 A 12 12 0 0 1 332.70000000000005 153.6 A 14 14 0 0 1 366.80000000000007 192.39999999999998 A 10 8 0 0 1 378.9000000000001 224.2 Z",
+    "background": "M 12.1 31.8 A 8 8 0 1 1 12.1 16.8 A 12 12 0 0 1 33.1 8.8 A 14 14 0 0 1 59.1 8.8 A 12 12 0 0 1 79.1 16.8 A 8 8 0 1 1 79.1 31.8 A 12 12 0 0 1 58.1 38.8 A 14 14 0 0 1 34.1 38.8 A 10 8 0 0 1 12.1 31.8 Z",
     "foreground": "M 0 0 L 0 0 L 0 0 L 0 0 Z M 9.1 48.800000000000004 A 6 2.7 0 1 0 21.1 48.800000000000004 A 6 2.7 0 1 0 9.1 48.800000000000004 Z M 4.3 55.3 A 3.8 1.8 0 1 0 11.899999999999999 55.3 A 3.8 1.8 0 1 0 4.3 55.3 Z M 0 60.099999999999994 A 2.4 1.3 0 1 0 4.8 60.099999999999994 A 2.4 1.3 0 1 0 0 60.099999999999994 Z"
   },
   {
@@ -73,8 +73,8 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 99,
     "height": 96.91,
-    "background": "M 49.5 0 L 99 88 A 25 4.5 0 1 1 99 176 Z",
-    "foreground": "M 0 88 A 25 4.5 0 1 1 99 176"
+    "background": "M 49.5 0 L 99 88 A 25 4.5 0 1 1 0 88 Z",
+    "foreground": "M 0 88 A 25 4.5 0 1 1 99 88"
   },
   {
     "id": "umum/cross",
@@ -92,7 +92,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "width": 99,
     "height": 98,
     "background": "M 98 14 L 98 98 L 0 98 L 0 0 L 84 0 Z",
-    "foreground": "M 84 0 A 18 10 0 0 1 163 9 L 98 14.3"
+    "foreground": "M 84 0 A 18 10 0 0 1 79 9 L 98 14.3"
   },
   {
     "id": "umum/flash",
@@ -136,7 +136,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 77.05,
     "height": 103.05,
-    "background": "M 37.05 0 A 48 48 0 1 0 114.1 92 A 60 60 0 0 1 151.14999999999998 92 Z",
+    "background": "M 37.05 0 A 48 48 0 1 0 77.05 92 A 60 60 0 0 1 37.05 0 Z",
     "foreground": ""
   },
   {
@@ -145,7 +145,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 100,
     "height": 100,
-    "background": "M 0 50 A 35 35 0 0 1 100 100 A 35 35 0 0 1 100 150 Z M 78.95 69.7 A 35 35 0 0 0 109.25 90.75 Z M 21.15 30.3 A 35 35 0 0 0 90.85 109.3 Z",
+    "background": "M 0 50 A 35 35 0 0 1 100 50 A 35 35 0 0 1 0 50 Z M 78.95 69.7 A 35 35 0 0 0 30.3 21.05 Z M 21.15 30.3 A 35 35 0 0 0 69.7 79 Z",
     "foreground": ""
   },
   {
@@ -172,7 +172,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 109.43,
     "height": 63.15,
-    "background": "M 20.53 46.15 A 49 25 0 1 1 52.06 96.3 A 30 30 0 0 1 61.09 159.45 A 30 30 0 0 0 81.62 205.6 Z",
+    "background": "M 20.53 46.15 A 49 25 0 1 1 31.53 50.15 A 30 30 0 0 1 9.03 63.15 A 30 30 0 0 0 20.53 46.15 Z",
     "foreground": ""
   },
   {
@@ -199,7 +199,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 50.93,
     "height": 100,
-    "background": "M 25.46 0 A 75 75 0 0 0 50.92 100 A 75 75 0 0 0 76.38 100 Z",
+    "background": "M 25.46 0 A 75 75 0 0 0 25.46 100 A 75 75 0 0 0 25.46 0 Z",
     "foreground": ""
   },
   {
@@ -217,7 +217,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 98,
     "height": 60,
-    "background": "M 15.5 43 L 5 43 A 5 5 0 0 1 5 81 L 0 5 A 5 5 0 0 1 5 5 L 93 0 A 5 5 0 0 1 191 5 L 98 38 A 5 5 0 0 1 191 81 L 29 43 A 30 30 0 0 1 33 103 A 30 30 0 0 0 48.5 146 Z",
+    "background": "M 15.5 43 L 5 43 A 5 5 0 0 1 0 38 L 0 5 A 5 5 0 0 1 5 0 L 93 0 A 5 5 0 0 1 98 5 L 98 38 A 5 5 0 0 1 93 43 L 29 43 A 30 30 0 0 1 4 60 A 30 30 0 0 0 15.5 43 Z",
     "foreground": ""
   },
   {
@@ -227,7 +227,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "width": 98,
     "height": 98,
     "background": "M 0 49 A 49 49 0 1 0 98 49 A 49 49 0 1 0 0 49 Z",
-    "foreground": "M 11 54 A 38 27 0 1 0 98 108 M 0 0 L 0 0 L 0 0 L 0 0 Z M 16 51 L 6 57 M 82 51 L 92 57 M 24 35 A 3 8 0 1 0 30 35 A 3 8 0 1 0 24 35 Z M 68 35 A 3 8 0 1 0 74 35 A 3 8 0 1 0 68 35 Z"
+    "foreground": "M 11 54 A 38 27 0 1 0 87 54 M 0 0 L 0 0 L 0 0 L 0 0 Z M 16 51 L 6 57 M 82 51 L 92 57 M 24 35 A 3 8 0 1 0 30 35 A 3 8 0 1 0 24 35 Z M 68 35 A 3 8 0 1 0 74 35 A 3 8 0 1 0 68 35 Z"
   },
   {
     "id": "umum/star",
@@ -253,7 +253,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 84.4,
     "height": 97.54,
-    "background": "M 0.36 66.69 A 12 12 0 0 1 16.72 125.38 A 20 20 0 0 1 43.08 195.07 A 200 200 0 0 1 106.44 200.76 A 18 18 0 0 1 186.8 202.45 A 4.5 4.5 0 0 1 270.16 211.14 A 230 230 0 0 0 305.52000000000004 305.83 A 20 20 0 0 1 322.88000000000005 400.52 A 100 100 0 0 0 323.24000000000007 469.21 A 2 2 0 0 1 323.6000000000001 535.9 Z",
+    "background": "M 0.36 66.69 A 12 12 0 0 1 16.36 58.69 A 20 20 0 0 1 26.36 69.69 A 200 200 0 0 1 63.36 5.69 A 18 18 0 0 1 80.36 1.69 A 4.5 4.5 0 0 1 83.36 8.69 A 230 230 0 0 0 35.36 94.69 A 20 20 0 0 1 17.36 94.69 A 100 100 0 0 0 0.36 68.69 A 2 2 0 0 1 0.36 66.69 Z",
     "foreground": ""
   },
   {
@@ -271,7 +271,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Umum",
     "width": 98,
     "height": 56.7,
-    "background": "M 0 8.7 A 20 20 0 0 1 33 17.4 A 20 20 0 0 0 98 26.099999999999998 A 20 20 0 0 1 196 34.8 L 98 48.7 A 20 20 0 0 0 163 97.4 A 20 20 0 0 1 196 146.10000000000002 A 20 20 0 0 0 196 194.8 Z",
+    "background": "M 0 8.7 A 20 20 0 0 1 33 8.7 A 20 20 0 0 0 65 8.7 A 20 20 0 0 1 98 8.7 L 98 48.7 A 20 20 0 0 0 65 48.7 A 20 20 0 0 1 33 48.7 A 20 20 0 0 0 0 48.7 Z",
     "foreground": ""
   },
   {
@@ -307,7 +307,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98,
     "height": 60,
-    "background": "M 19 0 L 93 0 A 5 5 0 0 1 191 5 L 98 55 A 5 5 0 0 1 191 115 L 5 60 A 5 5 0 0 1 5 115 L 0 20 L 19 0 Z",
+    "background": "M 19 0 L 93 0 A 5 5 0 0 1 98 5 L 98 55 A 5 5 0 0 1 93 60 L 5 60 A 5 5 0 0 1 0 55 L 0 20 L 19 0 Z",
     "foreground": ""
   },
   {
@@ -316,7 +316,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 96.82,
     "height": 98,
-    "background": "M 92.41 0 A 6 3.5 -15 0 1 187.82 5 L 1.41 93 A 6 3.5 -15 0 0 5.82 191 L 92.41 98 A 6 3.5 15 0 0 187.82 191 L 1.41 5 A 6 3.5 15 0 1 5.82 5 L 92.41 0 Z",
+    "background": "M 92.41 0 A 6 3.5 -15 0 1 95.41 5 L 1.41 93 A 6 3.5 -15 0 0 4.41 98 L 92.41 98 A 6 3.5 15 0 0 95.41 93 L 1.41 5 A 6 3.5 15 0 1 4.41 0 L 92.41 0 Z",
     "foreground": ""
   },
   {
@@ -325,7 +325,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98.77,
     "height": 60.24,
-    "background": "M 19.37 5.12 A 6 12 0 0 1 43.74 5.24 L 93.37 0.12 A 5 4 0 0 1 191.74 5.24 L 79.37 55.12 A 6 12 0 0 1 153.74 115.24 L 4.37 60.12 A 5 4 0 0 1 4.74 115.24 Z",
+    "background": "M 19.37 5.12 A 6 12 0 0 1 24.37 0.12 L 93.37 0.12 A 5 4 0 0 1 98.37 5.12 L 79.37 55.12 A 6 12 0 0 1 74.37 60.12 L 4.37 60.12 A 5 4 0 0 1 0.37 55.12 Z",
     "foreground": ""
   },
   {
@@ -334,8 +334,8 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 60,
     "height": 60,
-    "background": "M 0 50 L 0 10 A 30 10 0 0 1 60 20 L 60 50 A 30 10 0 0 1 60 100 Z",
-    "foreground": "M 0 10 A 30 10 0 0 0 60 20"
+    "background": "M 0 50 L 0 10 A 30 10 0 0 1 60 10 L 60 50 A 30 10 0 0 1 0 50 Z",
+    "foreground": "M 0 10 A 30 10 0 0 0 60 10"
   },
   {
     "id": "diagram-alir/decision",
@@ -352,7 +352,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98.25,
     "height": 60,
-    "background": "M 0 5 A 5 5 0 0 1 5 5 L 79 0 A 33 33 0 0 1 158 60 L 5 60 A 5 5 0 0 1 5 115 L 0 5 Z",
+    "background": "M 0 5 A 5 5 0 0 1 5 0 L 79 0 A 33 33 0 0 1 79 60 L 5 60 A 5 5 0 0 1 0 55 L 0 5 Z",
     "foreground": ""
   },
   {
@@ -361,8 +361,8 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98,
     "height": 60,
-    "background": "M 9 0 L 89 0 A 9 30 0 1 1 178 60 L 9 60 A 9 30 0 1 1 18 60 Z",
-    "foreground": "M 89 0 A 9 30 0 1 0 178 60"
+    "background": "M 9 0 L 89 0 A 9 30 0 1 1 89 60 L 9 60 A 9 30 0 1 1 9 0 Z",
+    "foreground": "M 89 0 A 9 30 0 1 0 89 60"
   },
   {
     "id": "diagram-alir/display",
@@ -370,7 +370,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98.25,
     "height": 60,
-    "background": "M 0 30 A 60 60 0 0 1 39 30 L 79 0 A 33 33 0 0 1 158 60 L 39 60 A 60 60 0 0 1 39 90 Z",
+    "background": "M 0 30 A 60 60 0 0 1 39 0 L 79 0 A 33 33 0 0 1 79 60 L 39 60 A 60 60 0 0 1 0 30 Z",
     "foreground": ""
   },
   {
@@ -379,7 +379,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98,
     "height": 60.9,
-    "background": "M 0 5 A 5 5 0 0 1 5 5 L 93 0 A 5 5 0 0 1 191 5 L 98 55 A 70 70 0 0 0 147 110 A 70 70 0 0 1 147 165 Z",
+    "background": "M 0 5 A 5 5 0 0 1 5 0 L 93 0 A 5 5 0 0 1 98 5 L 98 55 A 70 70 0 0 0 49 55 A 70 70 0 0 1 0 55 Z",
     "foreground": ""
   },
   {
@@ -388,7 +388,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 95.01,
     "height": 60.84,
-    "background": "M 3.5 60.84 L 91.5 60.84 A 3.5 3.5 0 0 0 186 116.68 L 49.5 0.84 A 3.5 3.5 0 0 0 95 1.68 L 0.5 55.84 A 3.5 3.5 0 0 0 4 116.68 Z",
+    "background": "M 3.5 60.84 L 91.5 60.84 A 3.5 3.5 0 0 0 94.5 55.84 L 49.5 0.84 A 3.5 3.5 0 0 0 45.5 0.84 L 0.5 55.84 A 3.5 3.5 0 0 0 3.5 60.84 Z",
     "foreground": ""
   },
   {
@@ -406,7 +406,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98,
     "height": 60,
-    "background": "M 19 0 L 79 0 L 98 20 L 98 55 A 5 5 0 0 1 191 115 L 5 60 A 5 5 0 0 1 5 115 L 0 20 L 19 0 Z",
+    "background": "M 19 0 L 79 0 L 98 20 L 98 55 A 5 5 0 0 1 93 60 L 5 60 A 5 5 0 0 1 0 55 L 0 20 L 19 0 Z",
     "foreground": ""
   },
   {
@@ -415,7 +415,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98.05,
     "height": 60,
-    "background": "M 0 28.73 A 5 5 0 0 1 3.7 52.730000000000004 L 91.7 0.17 A 5 5 0 0 1 189.7 5.17 L 98 55 A 5 5 0 0 1 192 115 L 5 60 A 5 5 0 0 1 5 115 L 0 28.73 Z",
+    "background": "M 0 28.73 A 5 5 0 0 1 3.7 24 L 91.7 0.17 A 5 5 0 0 1 98 5 L 98 55 A 5 5 0 0 1 94 60 L 5 60 A 5 5 0 0 1 0 55 L 0 28.73 Z",
     "foreground": ""
   },
   {
@@ -424,7 +424,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98.79,
     "height": 60.04,
-    "background": "M 0.39 5.04 A 5 4 0 0 1 5.779999999999999 5.08 L 93.39 0.04 A 5 4 0 0 1 191.78 5.08 L 79.39 55.04 A 6.5 6.5 0 0 1 153.78 115.08 L 24.39 60.04 A 6.5 6.5 0 0 1 43.78 115.08 L 0.39 5.04 Z",
+    "background": "M 0.39 5.04 A 5 4 0 0 1 5.39 0.04 L 93.39 0.04 A 5 4 0 0 1 98.39 5.04 L 79.39 55.04 A 6.5 6.5 0 0 1 74.39 60.04 L 24.39 60.04 A 6.5 6.5 0 0 1 19.39 55.04 L 0.39 5.04 Z",
     "foreground": ""
   },
   {
@@ -433,7 +433,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 95.01,
     "height": 60.84,
-    "background": "M 3.5 0 L 91.5 0 A 3.5 3.5 0 0 1 186 5 L 49.5 60 A 3.5 3.5 0 0 1 95 120 L 0.5 5 A 3.5 3.5 0 0 1 4 5 Z",
+    "background": "M 3.5 0 L 91.5 0 A 3.5 3.5 0 0 1 94.5 5 L 49.5 60 A 3.5 3.5 0 0 1 45.5 60 L 0.5 5 A 3.5 3.5 0 0 1 3.5 0 Z",
     "foreground": ""
   },
   {
@@ -442,8 +442,8 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 88,
     "height": 60.28,
-    "background": "M 10 5 A 5 5 0 0 1 25 5 L 83 0 A 5 5 0 0 1 171 5 L 88 45 A 50 50 0 0 0 137 90 A 50 50 0 0 1 147 135 Z",
-    "foreground": "M 5 10 A 5 5 0 0 1 15 15 L 78 5 A 5 5 0 0 1 161 15 L 83 50 A 50 50 0 0 0 127 100 A 50 50 0 0 1 132 150 Z M 0 15 A 5 5 0 0 1 5 25 L 73 10 A 5 5 0 0 1 151 25 L 78 55 A 50 50 0 0 0 117 110 A 50 50 0 0 1 117 165 Z"
+    "background": "M 10 5 A 5 5 0 0 1 15 0 L 83 0 A 5 5 0 0 1 88 5 L 88 45 A 50 50 0 0 0 49 45 A 50 50 0 0 1 10 45 Z",
+    "foreground": "M 5 10 A 5 5 0 0 1 10 5 L 78 5 A 5 5 0 0 1 83 10 L 83 50 A 50 50 0 0 0 44 50 A 50 50 0 0 1 5 50 Z M 0 15 A 5 5 0 0 1 5 10 L 73 10 A 5 5 0 0 1 78 15 L 78 55 A 50 50 0 0 0 39 55 A 50 50 0 0 1 0 55 Z"
   },
   {
     "id": "diagram-alir/off-page-reference",
@@ -487,7 +487,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98,
     "height": 61.81,
-    "background": "M 0 5.9 A 70 70 0 0 0 49 11.8 A 70 70 0 0 1 147 17.700000000000003 L 98 55.9 A 70 70 0 0 0 147 111.8 A 70 70 0 0 1 147 167.7 L 0 5.9 Z",
+    "background": "M 0 5.9 A 70 70 0 0 0 49 5.9 A 70 70 0 0 1 98 5.9 L 98 55.9 A 70 70 0 0 0 49 55.9 A 70 70 0 0 1 0 55.9 L 0 5.9 Z",
     "foreground": ""
   },
   {
@@ -514,7 +514,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 97.11,
     "height": 60,
-    "background": "M 20.56 5 A 15 15 0 0 1 52.12 5 L 65.56 0 A 15 15 0 0 1 142.12 5 L 96.56 28 A 5 5 0 0 1 193.12 60 L 76.56 55 A 15 15 0 0 1 142.12 115 L 31.56 60 A 15 15 0 0 1 52.12 115 L 0.56 32 A 5 5 0 0 1 1.12 60 L 20.56 5 Z",
+    "background": "M 20.56 5 A 15 15 0 0 1 31.56 0 L 65.56 0 A 15 15 0 0 1 76.56 5 L 96.56 28 A 5 5 0 0 1 96.56 32 L 76.56 55 A 15 15 0 0 1 65.56 60 L 31.56 60 A 15 15 0 0 1 20.56 55 L 0.56 32 A 5 5 0 0 1 0.56 28 L 20.56 5 Z",
     "foreground": ""
   },
   {
@@ -541,7 +541,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98,
     "height": 98,
-    "background": "M 51 1 L 97 47 A 2.5 2.5 0 0 1 194 98 L 51 97 A 2.5 2.5 0 0 1 98 194 L 1 51 A 2.5 2.5 0 0 1 2 98 L 47 1 A 2.5 2.5 0 0 1 98 2 Z",
+    "background": "M 51 1 L 97 47 A 2.5 2.5 0 0 1 97 51 L 51 97 A 2.5 2.5 0 0 1 47 97 L 1 51 A 2.5 2.5 0 0 1 1 47 L 47 1 A 2.5 2.5 0 0 1 51 1 Z",
     "foreground": "M 0 49 L 98 49"
   },
   {
@@ -568,7 +568,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 96.51,
     "height": 60,
-    "background": "M 10 0 L 96 0 A 1.5 1.5 0 0 1 192 2 A 10 30 0 0 0 288 60 A 1.5 1.5 0 0 1 384 120 L 10 60 A 10 30 0 0 1 20 60 Z",
+    "background": "M 10 0 L 96 0 A 1.5 1.5 0 0 1 96 2 A 10 30 0 0 0 96 58 A 1.5 1.5 0 0 1 96 60 L 10 60 A 10 30 0 0 1 10 0 Z",
     "foreground": ""
   },
   {
@@ -595,7 +595,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Diagram Alir",
     "width": 98,
     "height": 60,
-    "background": "M 30 0 L 68 0 A 30 30 0 0 1 136 60 L 30 60 A 30 30 0 0 1 60 60 Z",
+    "background": "M 30 0 L 68 0 A 30 30 0 0 1 68 60 L 30 60 A 30 30 0 0 1 30 0 Z",
     "foreground": ""
   },
   {
@@ -649,7 +649,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 97.01,
     "height": 97,
-    "background": "M 68 97 L 68 48 A 5 5 0 0 0 131 91 L 38 43 L 38 56 L 0 28 L 38 0 L 38 13 L 63 13 A 35 35 0 0 1 160 61 L 97 97 Z",
+    "background": "M 68 97 L 68 48 A 5 5 0 0 0 63 43 L 38 43 L 38 56 L 0 28 L 38 0 L 38 13 L 63 13 A 35 35 0 0 1 97 48 L 97 97 Z",
     "foreground": ""
   },
   {
@@ -658,7 +658,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 97.01,
     "height": 97,
-    "background": "M 29.01 97 L 29.01 48 A 5 5 0 0 1 63.019999999999996 91 L 59.01 43 L 59.01 56 L 97.01 28 L 59.01 0 L 59.01 13 L 34.01 13 A 35 35 0 0 0 34.019999999999996 61 L 0.01 97 Z",
+    "background": "M 29.01 97 L 29.01 48 A 5 5 0 0 1 34.01 43 L 59.01 43 L 59.01 56 L 97.01 28 L 59.01 0 L 59.01 13 L 34.01 13 A 35 35 0 0 0 0.01 48 L 0.01 97 Z",
     "foreground": ""
   },
   {
@@ -712,7 +712,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 97,
     "height": 69.5,
-    "background": "M 0 44.5 A 44.5 44.5 0 0 1 89 89 L 97 44.5 L 77 69.5 L 57 44.5 L 65 44.5 A 20.5 20.5 0 0 0 89 89 Z",
+    "background": "M 0 44.5 A 44.5 44.5 0 0 1 89 44.5 L 97 44.5 L 77 69.5 L 57 44.5 L 65 44.5 A 20.5 20.5 0 0 0 24 44.5 Z",
     "foreground": ""
   },
   {
@@ -721,7 +721,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 96,
     "height": 99.41,
-    "background": "M 30 60.41 L 48 60.41 A 60 60 0 0 0 48 62.81999999999999 A 75 75 0 0 1 126 123.22999999999999 L 96 60.41 L 63 99.41 Z",
+    "background": "M 30 60.41 L 48 60.41 A 60 60 0 0 0 0 2.41 A 75 75 0 0 1 78 60.41 L 96 60.41 L 63 99.41 Z",
     "foreground": ""
   },
   {
@@ -730,7 +730,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 96,
     "height": 99.41,
-    "background": "M 66 60.41 L 48 60.41 A 60 60 0 0 1 144 62.81999999999999 A 75 75 0 0 0 162 123.22999999999999 L 0 60.41 L 33 99.41 Z",
+    "background": "M 66 60.41 L 48 60.41 A 60 60 0 0 1 96 2.41 A 75 75 0 0 0 18 60.41 L 0 60.41 L 33 99.41 Z",
     "foreground": ""
   },
   {
@@ -874,7 +874,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 97,
     "height": 98,
-    "background": "M 0 44.5 A 44.5 44.5 0 0 1 89 89 L 97 44.5 L 77 69.5 L 57 44.5 L 65 44.5 A 20.5 20.5 0 0 0 89 89.33 L 24 98 L 0 98 Z",
+    "background": "M 0 44.5 A 44.5 44.5 0 0 1 89 44.5 L 97 44.5 L 77 69.5 L 57 44.5 L 65 44.5 A 20.5 20.5 0 0 0 24 44.83 L 24 98 L 0 98 Z",
     "foreground": ""
   },
   {
@@ -883,7 +883,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 97,
     "height": 62,
-    "background": "M 97 62 L 97 32 A 30 30 0 0 0 130 64 L 46 32 L 23 62 L 0 32 L 13 32 A 32 32 0 0 1 58 32 L 65 0 A 30 30 0 0 0 118 3 A 30 30 0 0 1 196 35 L 78 62 Z",
+    "background": "M 97 62 L 97 32 A 30 30 0 0 0 33 32 L 46 32 L 23 62 L 0 32 L 13 32 A 32 32 0 0 1 45 0 L 65 0 A 30 30 0 0 0 53 3 A 30 30 0 0 1 78 32 L 78 62 Z",
     "foreground": ""
   },
   {
@@ -892,7 +892,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 62,
     "height": 97,
-    "background": "M 0 0 L 30 0 A 30 30 0 0 1 60 64 L 30 51 L 0 74 L 30 97 L 30 84 A 32 32 0 0 0 92 136 L 62 32 A 30 30 0 0 1 121 76 A 30 30 0 0 0 151 95 L 0 19 Z",
+    "background": "M 0 0 L 30 0 A 30 30 0 0 1 30 64 L 30 51 L 0 74 L 30 97 L 30 84 A 32 32 0 0 0 62 52 L 62 32 A 30 30 0 0 1 59 44 A 30 30 0 0 0 30 19 L 0 19 Z",
     "foreground": ""
   },
   {
@@ -901,7 +901,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 62,
     "height": 97,
-    "background": "M 62 0 L 32 0 A 30 30 0 0 0 64 64 L 32 51 L 62 74 L 32 97 L 32 84 A 32 32 0 0 1 32 136 L 0 32 A 30 30 0 0 0 3 76 A 30 30 0 0 1 35 95 L 62 19 Z",
+    "background": "M 62 0 L 32 0 A 30 30 0 0 0 32 64 L 32 51 L 62 74 L 32 97 L 32 84 A 32 32 0 0 1 0 52 L 0 32 A 30 30 0 0 0 3 44 A 30 30 0 0 1 32 19 L 62 19 Z",
     "foreground": ""
   },
   {
@@ -910,7 +910,7 @@ export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [
     "category": "Panah",
     "width": 97,
     "height": 62,
-    "background": "M 97 0 L 97 30 A 30 30 0 0 1 130 60 L 46 30 L 23 0 L 0 30 L 13 30 A 32 32 0 0 0 58 92 L 65 62 A 30 30 0 0 1 118 121 A 30 30 0 0 0 196 151 L 78 0 Z",
+    "background": "M 97 0 L 97 30 A 30 30 0 0 1 33 30 L 46 30 L 23 0 L 0 30 L 13 30 A 32 32 0 0 0 45 62 L 65 62 A 30 30 0 0 1 53 59 A 30 30 0 0 0 78 30 L 78 0 Z",
     "foreground": ""
   }
 ];

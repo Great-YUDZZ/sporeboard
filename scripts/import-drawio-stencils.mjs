@@ -84,14 +84,14 @@ function convertBlock(block) {
         currentY = num(attrs.y3);
         break;
       case "arc": {
-        // mxStencil arc memakai titik akhir relatif terhadap posisi sekarang.
+        // mxStencil arc memakai koordinat titik akhir absolut (x, y).
         const rx = num(attrs.rx);
         const ry = num(attrs.ry);
         const rotation = num(attrs["x-axis-rotation"]);
         const largeArc = num(attrs["large-arc-flag"]);
         const sweep = num(attrs["sweep-flag"]);
-        currentX += num(attrs.x);
-        currentY += num(attrs.y);
+        currentX = num(attrs.x);
+        currentY = num(attrs.y);
         d += ` A ${rx} ${ry} ${rotation} ${largeArc} ${sweep} ${currentX} ${currentY}`;
         break;
       }

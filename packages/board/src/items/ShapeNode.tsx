@@ -223,8 +223,21 @@ export const shapeItemKind: ItemKindDefinition = {
   }),
   createYMap: (id, position, author, extra) => {
     const label = String(extra?.label ?? "Langkah alur");
-    const map = buildBaseItemMap(id, "shape", position, { width: 204, height: 120 }, author, label);
-    map.set("shapeKind", String(extra?.shapeKind ?? "rectangle"));
+    const shapeKind = String(extra?.shapeKind ?? "rectangle") as ShapeKind;
+    // Ukuran awal mengikuti proporsi bentuk aslinya agar tidak gepeng.
+    const viewBox = shapeViewBox(findShapeDefinition(shapeKind));
+    const scale = Math.min(2.5, Math.max(1, 180 / Math.max(viewBox.width, viewBox.height)));
+    const width = Number(extra?.width ?? Math.round(viewBox.width * scale));
+    const height = Number(extra?.height ?? Math.round(viewBox.height * scale));
+    const map = buildBaseItemMap(
+      id,
+      "shape",
+      position,
+      { width: Math.max(120, width), height: Math.max(80, height) },
+      author,
+      label,
+    );
+    map.set("shapeKind", shapeKind);
     map.set("label", label);
     return map;
   },
