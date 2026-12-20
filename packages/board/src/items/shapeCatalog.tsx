@@ -1,52 +1,59 @@
 import type { ReactNode } from "react";
 import type { ShapeKind } from "@sporeboard/shared";
+import { DRAWIO_SHAPES } from "./drawioShapes.generated.js";
 
 // Katalog bentuk diagram untuk kartu Bentuk. Semua digambar pada viewBox
 // 200 x 120 yang sama dengan ShapeNode, jadi ukuran kartu berapa pun tetap rapi.
 // Kategori mengikuti kebutuhan diagram alur sistem: flowchart, UML, dan ERD.
 
-export type ShapeCategory = "Flowchart" | "UML" | "ERD";
-
 export interface ShapeDefinition {
   kind: ShapeKind;
   label: string;
-  category: ShapeCategory;
+  category: string;
   // Posisi label di dalam kartu; aktor butuh label di bawah karena gambarnya di tengah.
   labelPlacement?: "center" | "bottom";
+  // Sistem koordinat gambar; bawaan 200 x 120.
+  viewBox?: { width: number; height: number };
   render: (stroke: string) => ReactNode;
+}
+
+export const DEFAULT_SHAPE_VIEWBOX = { width: 200, height: 120 };
+
+export function shapeViewBox(definition: ShapeDefinition): { width: number; height: number } {
+  return definition.viewBox ?? DEFAULT_SHAPE_VIEWBOX;
 }
 
 const surface = "var(--sb-bg-surface)";
 
-export const SHAPE_CATALOG: readonly ShapeDefinition[] = [
+const CORE_SHAPES: readonly ShapeDefinition[] = [
   {
     kind: "rectangle",
     label: "Proses",
-    category: "Flowchart",
+    category: "Diagram Alir",
     render: (stroke) => <rect x="2" y="2" width="196" height="116" rx="12" fill={surface} stroke={stroke} strokeWidth="2" />,
   },
   {
     kind: "terminator",
     label: "Mulai / selesai",
-    category: "Flowchart",
+    category: "Diagram Alir",
     render: (stroke) => <rect x="2" y="2" width="196" height="116" rx="58" fill={surface} stroke={stroke} strokeWidth="2" />,
   },
   {
     kind: "diamond",
     label: "Keputusan",
-    category: "Flowchart",
+    category: "Diagram Alir",
     render: (stroke) => <polygon points="100,2 198,60 100,118 2,60" fill={surface} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />,
   },
   {
     kind: "data",
     label: "Data",
-    category: "Flowchart",
+    category: "Diagram Alir",
     render: (stroke) => <polygon points="34,2 198,2 166,118 2,118" fill={surface} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />,
   },
   {
     kind: "document",
     label: "Dokumen",
-    category: "Flowchart",
+    category: "Diagram Alir",
     render: (stroke) => (
       <path
         d="M2 2 H198 V98 C150 120 50 76 2 98 Z"
@@ -60,7 +67,7 @@ export const SHAPE_CATALOG: readonly ShapeDefinition[] = [
   {
     kind: "database",
     label: "Database",
-    category: "Flowchart",
+    category: "Diagram Alir",
     render: (stroke) => (
       <>
         <path
@@ -76,7 +83,7 @@ export const SHAPE_CATALOG: readonly ShapeDefinition[] = [
   {
     kind: "connector",
     label: "Konektor",
-    category: "Flowchart",
+    category: "Diagram Alir",
     render: (stroke) => <circle cx="100" cy="60" r="40" fill={surface} stroke={stroke} strokeWidth="2" />,
   },
   {
@@ -148,7 +155,48 @@ export const SHAPE_CATALOG: readonly ShapeDefinition[] = [
   },
 ];
 
-export const SHAPE_CATEGORIES: readonly ShapeCategory[] = ["Flowchart", "UML", "ERD"];
+// Bentuk hasil impor draw.io digambar pada viewBox aslinya masing-masing.
+const DRAWIO_DEFINITIONS: ShapeDefinition[] = DRAWIO_SHAPES.map((entry) => ({
+  kind: `drawio:${entry.id}` as ShapeKind,
+  label: entry.label,
+  category: entry.category,
+  viewBox: { width: entry.width, height: entry.height },
+  render: (stroke) => (
+    <>
+      {entry.background && (
+        <path
+          d={entry.background}
+          fill="var(--sb-bg-surface)"
+          stroke={stroke}
+          strokeWidth={1}
+          strokeLinejoin="round"
+        />
+      )}
+      {entry.foreground && (
+        <path
+          d={entry.foreground}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={1}
+          strokeLinejoin="round"
+        />
+      )}
+    </>
+  ),
+}));
+
+export const SHAPE_CATALOG: readonly ShapeDefinition[] = [
+  ...DRAWIO_DEFINITIONS,
+  ...CORE_SHAPES,
+];
+
+export const SHAPE_CATEGORIES: readonly string[] = [
+  "Diagram Alir",
+  "Umum",
+  "Panah",
+  "UML",
+  "ERD",
+];
 
 export function findShapeDefinition(kind: ShapeKind): ShapeDefinition {
   return SHAPE_CATALOG.find((entry) => entry.kind === kind) ?? SHAPE_CATALOG[0];

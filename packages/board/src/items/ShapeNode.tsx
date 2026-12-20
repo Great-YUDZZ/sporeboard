@@ -7,7 +7,7 @@ import { ItemTimestampTag } from "../components/ItemTimestampTag.js";
 import { NodeHandles } from "../components/NodeHandles.js";
 import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
-import { findShapeDefinition, SHAPE_CATALOG, SHAPE_CATEGORIES } from "./shapeCatalog.js";
+import { findShapeDefinition, shapeViewBox, SHAPE_CATALOG, SHAPE_CATEGORIES } from "./shapeCatalog.js";
 
 function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
@@ -27,6 +27,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const itemMap = nodeData.itemMap;
   const shapeKind = String(itemMap.get("shapeKind") ?? "rectangle") as ShapeKind;
   const shapeDefinition = findShapeDefinition(shapeKind);
+  const viewBox = shapeViewBox(shapeDefinition);
   const labelPlacement = shapeDefinition.labelPlacement ?? "center";
   const label = String(itemMap.get("label") ?? itemMap.get("title") ?? "Bentuk");
 
@@ -57,7 +58,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       <svg
         width="100%"
         height="100%"
-        viewBox="0 0 200 120"
+        viewBox={`0 0 ${viewBox.width} ${viewBox.height}`}
         preserveAspectRatio="none"
         style={{ position: "absolute", inset: 0, overflow: "visible" }}
         aria-hidden="true"
@@ -134,7 +135,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
                 setPickerOpen((open) => !open);
               }}
             >
-              <svg width="14" height="10" viewBox="0 0 200 120" aria-hidden="true">
+              <svg width="14" height="10" viewBox={`0 0 ${viewBox.width} ${viewBox.height}`} aria-hidden="true">
                 {shapeDefinition.render("currentColor")}
               </svg>
               Bentuk
@@ -158,7 +159,12 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
                             setPickerOpen(false);
                           }}
                         >
-                          <svg viewBox="0 0 200 120" width="38" height="23" aria-hidden="true">
+                          <svg
+                            viewBox={`0 0 ${(entry.viewBox ?? { width: 200, height: 120 }).width} ${(entry.viewBox ?? { width: 200, height: 120 }).height}`}
+                            width="38"
+                            height="23"
+                            aria-hidden="true"
+                          >
                             {entry.render("currentColor")}
                           </svg>
                         </button>

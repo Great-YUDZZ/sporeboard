@@ -40,6 +40,7 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Sumber | Lisensi | Lokasi di Sporeboard | Catatan |
 | :--- | :--- | :--- | :--- |
 | `excalidraw/excalidraw` (`packages/math/src/curveToBezier.ts`) | MIT | `packages/board/src/edges/arrowGeometry.ts` (`buildSmoothPath`) | Konversi Catmull-Rom ke cubic bezier untuk kurva panah, diterjemahkan ke TypeScript tanpa menambah dependensi baru |
+| `jgraph/drawio` (stencil shape library) | Apache-2.0 | `packages/board/src/items/drawioShapes.generated.ts` | Geometri bentuk stencil draw.io dikonversi ke path SVG lewat `scripts/import-drawio-stencils.mjs`; atribusi Apache-2.0 dipertahankan |
 
 ## Rencana Dependensi Tahap Berikutnya (Wajib Verifikasi Sebelum Install)
 

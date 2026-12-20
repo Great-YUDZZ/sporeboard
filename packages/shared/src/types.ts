@@ -15,7 +15,8 @@ export type ItemType =
 
 export type ProgressStatus = "idea" | "progress" | "blocker" | "resolved";
 
-export type ShapeKind =
+// Bentuk bawaan ditambah bentuk hasil impor stencil draw.io ("drawio:<set>/<nama>").
+export type BuiltinShapeKind =
   | "rectangle"
   | "ellipse"
   | "diamond"
@@ -30,6 +31,8 @@ export type ShapeKind =
   | "component"
   | "entity"
   | "relationship";
+
+export type ShapeKind = BuiltinShapeKind | `drawio:${string}`;
 
 export type TaskStatus = "todo" | "doing" | "review" | "done";
 

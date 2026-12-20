@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ShapeKind } from "@sporeboard/shared";
 import { useHoverScrollRef } from "./useHoverScroll.js";
-import { SHAPE_CATALOG, SHAPE_CATEGORIES } from "../items/shapeCatalog.js";
+import { shapeViewBox, SHAPE_CATALOG, SHAPE_CATEGORIES } from "../items/shapeCatalog.js";
 
 export interface ShapeLibraryPanelProps {
   onAddShape: (kind: ShapeKind, label: string) => void;
@@ -68,7 +68,12 @@ export function ShapeLibraryPanel({ onAddShape, onClose }: ShapeLibraryPanelProp
                       aria-label={definition.label}
                       onClick={() => onAddShape(definition.kind, definition.label)}
                     >
-                      <svg viewBox="0 0 200 120" width="42" height="25" aria-hidden="true">
+                      <svg
+                        viewBox={`0 0 ${shapeViewBox(definition).width} ${shapeViewBox(definition).height}`}
+                        width="42"
+                        height="25"
+                        aria-hidden="true"
+                      >
                         {definition.render("currentColor")}
                       </svg>
                     </button>

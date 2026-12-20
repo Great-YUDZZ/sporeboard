@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DRAWIO_SHAPES } from "../items/drawioShapes.generated.js";
 import {
   findShapeDefinition,
   SHAPE_CATALOG,
@@ -11,6 +12,17 @@ describe("Katalog bentuk diagram", () => {
     expect(new Set(kinds).size).toBe(kinds.length);
     for (const category of SHAPE_CATEGORIES) {
       expect(SHAPE_CATALOG.some((entry) => entry.category === category)).toBe(true);
+    }
+  });
+
+  it("setiap bentuk drawio punya id unik dan geometri valid", () => {
+    const ids = DRAWIO_SHAPES.map((shape) => shape.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(DRAWIO_SHAPES.length).toBeGreaterThan(50);
+    for (const shape of DRAWIO_SHAPES) {
+      expect(shape.width).toBeGreaterThan(0);
+      expect(shape.height).toBeGreaterThan(0);
+      expect(shape.background.length + shape.foreground.length).toBeGreaterThan(0);
     }
   });
 
