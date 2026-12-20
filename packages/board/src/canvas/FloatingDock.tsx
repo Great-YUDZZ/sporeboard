@@ -267,6 +267,24 @@ export function FloatingDock({
             </button>
           )}
 
+          {has("git") && (
+            <button
+              type="button"
+              className="sb-dock-btn"
+              onClick={() => onAddItem("git")}
+              title="Tambah kartu status Git"
+              aria-label="Tambah status Git"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <circle cx="5" cy="3.5" r="1.6" />
+                <circle cx="5" cy="12.5" r="1.6" />
+                <circle cx="11" cy="6.5" r="1.6" />
+                <path d="M5 5.1v5.8M11 8.1c0 2-1.4 2.6-3.2 3.2" strokeLinecap="round" />
+              </svg>
+              <span className="sb-dock-label">Git</span>
+            </button>
+          )}
+
           <div className="sb-dock-sep" aria-hidden="true" />
 
           <button

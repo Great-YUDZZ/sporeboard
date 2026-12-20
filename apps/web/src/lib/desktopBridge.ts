@@ -263,6 +263,26 @@ export async function readDroppedFile(path: string): Promise<ArrayBuffer> {
   return invokeDesktop<ArrayBuffer>("read_dropped_file", { path });
 }
 
+export interface GitStatus {
+  isRepo: boolean;
+  branch: string;
+  lastCommitHash: string;
+  lastCommitMessage: string;
+  lastCommitDate: string;
+  changedFiles: number;
+  stagedFiles: number;
+  untrackedFiles: number;
+  ahead: number;
+  behind: number;
+}
+
+export async function readGitStatus(root: string): Promise<GitStatus> {
+  if (!isTauriDesktop()) {
+    throw new Error("Status Git hanya tersedia di aplikasi desktop.");
+  }
+  return invokeDesktop<GitStatus>("read_git_status", { root });
+}
+
 export async function listenDesktopEvent<T>(
   eventName: string,
   handler: (payload: T) => void,

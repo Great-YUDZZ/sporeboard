@@ -53,7 +53,7 @@ function FileIcon() {
 function FileTreeCardInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
   const entryMotion = useNodeEntryMotion(id);
-  const { boardDoc, readOnly, onCreateCodeFromText, onPickProjectFolder, onReadProjectFile, onNotify } =
+  const { boardDoc, readOnly, isDesktopHost, onCreateCodeFromText, onPickProjectFolder, onReadProjectFile, onNotify } =
     useBoardContext();
 
   const itemMap = nodeData.itemMap;
@@ -70,7 +70,8 @@ function FileTreeCardInner({ id, data, selected }: NodeProps) {
   const bodyScrollRef = useHoverScrollRef();
 
   const openPicker = () => {
-    if (onPickProjectFolder) {
+    // Picker native hanya di desktop; web dan IDE memakai input folder HTML.
+    if (isDesktopHost && onPickProjectFolder) {
       void handlePickNative();
       return;
     }

@@ -9,7 +9,8 @@ export type ItemType =
   | "kanban"
   | "progress"
   | "arrow"
-  | "filetree";
+  | "filetree"
+  | "git";
 
 export type ProgressStatus = "idea" | "progress" | "blocker" | "resolved";
 

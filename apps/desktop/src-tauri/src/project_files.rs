@@ -240,3 +240,117 @@ pub fn read_project_file(
     }
     String::from_utf8(bytes).map_err(|_| "Berkas bukan teks UTF-8".to_string())
 }
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitStatus {
+    pub is_repo: bool,
+    pub branch: String,
+    pub last_commit_hash: String,
+    pub last_commit_message: String,
+    pub last_commit_date: String,
+    pub changed_files: u32,
+    pub staged_files: u32,
+    pub untracked_files: u32,
+    pub ahead: u32,
+    pub behind: u32,
+}
+
+fn run_git(root: &std::path::Path, args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+fn read_git_status_inner(root: &std::path::Path) -> GitStatus {
+    let inside = run_git(root, &["rev-parse", "--is-inside-work-tree"]);
+    if !matches!(inside.as_deref(), Some("true")) {
+        return GitStatus::default();
+    }
+
+    let branch = run_git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    let last = run_git(root, &["log", "-1", "--pretty=%h%x1f%s%x1f%ad", "--date=short"])
+        .unwrap_or_default();
+    let mut parts = last.split('\u{1f}');
+    let last_commit_hash = parts.next().unwrap_or("").to_string();
+    let last_commit_message = parts.next().unwrap_or("").to_string();
+    let last_commit_date = parts.next().unwrap_or("").to_string();
+
+    let status = run_git(root, &["status", "--porcelain"]).unwrap_or_default();
+    let mut changed_files = 0u32;
+    let mut staged_files = 0u32;
+    let mut untracked_files = 0u32;
+    for line in status.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        if line.starts_with("??") {
+            untracked_files += 1;
+            continue;
+        }
+        changed_files += 1;
+        if !line.starts_with(' ') {
+            staged_files += 1;
+        }
+    }
+
+    let (ahead, behind) = run_git(root, &["rev-list", "--left-right", "--count", "@{u}...HEAD"])
+        .and_then(|text| {
+            let mut parts = text.split_whitespace();
+            let behind = parts.next()?.parse::<u32>().ok()?;
+            let ahead = parts.next()?.parse::<u32>().ok()?;
+            Some((ahead, behind))
+        })
+        .unwrap_or((0, 0));
+
+    GitStatus {
+        is_repo: true,
+        branch,
+        last_commit_hash,
+        last_commit_message,
+        last_commit_date,
+        changed_files,
+        staged_files,
+        untracked_files,
+        ahead,
+        behind,
+    }
+}
+
+// Ringkasan Git untuk kartu Git. Folder harus sudah dipilih user di perangkat ini.
+#[tauri::command]
+pub async fn read_git_status(
+    root: String,
+    state: tauri::State<'_, ProjectRootState>,
+) -> Result<GitStatus, String> {
+    let root_path = PathBuf::from(&root)
+        .canonicalize()
+        .map_err(|e| format!("Folder tidak bisa dibuka: {e}"))?;
+    if !state.is_allowed(&root_path)? {
+        return Err("Folder belum dipilih di perangkat ini".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || read_git_status_inner(&root_path))
+        .await
+        .map_err(|e| format!("Membaca Git gagal: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    // Membaca status Git dari repo Sporeboard sendiri untuk memastikan parsing
+    // branch, commit terakhir, dan hitungan perubahan bekerja.
+    #[test]
+    fn reads_git_status_of_current_repo() {
+        let root = std::env::current_dir().expect("direktori kerja tersedia");
+        let status = super::read_git_status_inner(&root);
+        assert!(status.is_repo, "src-tauri berada di dalam repo git");
+        assert!(!status.branch.is_empty(), "branch terbaca");
+        assert!(!status.last_commit_hash.is_empty(), "commit terakhir terbaca");
+    }
+}

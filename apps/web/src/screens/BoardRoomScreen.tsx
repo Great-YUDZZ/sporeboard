@@ -14,6 +14,7 @@ import {
   enqueueNativeOutboxUpdate,
   fileItemKind,
   fileTreeItemKind,
+  gitItemKind,
   imageItemKind,
   ItemKindRegistry,
   kanbanItemKind,
@@ -36,7 +37,7 @@ import {
 } from "@sporeboard/board";
 import type { AgentMessage } from "@sporeboard/shared";
 import { apiClient, type BoardDTO } from "../lib/api.js";
-import { onDesktopFileDrop, pickProjectFolder, readDroppedFile, readProjectFile, scanProjectTree } from "../lib/desktopBridge.js";
+import { onDesktopFileDrop, isTauriDesktop, pickProjectFolder, readDroppedFile, readGitStatus, readProjectFile, scanProjectTree } from "../lib/desktopBridge.js";
 import type { StoredSession } from "../lib/storage.js";
 import { renameLocalBoard } from "../lib/localBoards.js";
 import { getLocalFileUrl, loadLocalFileUrls, putLocalFile } from "../lib/localMedia.js";
@@ -70,6 +71,7 @@ export function buildBoardRegistry(): ItemKindRegistry {
   reg.register(fileItemKind);
   reg.register(arrowItemKind);
   reg.register(fileTreeItemKind);
+  reg.register(gitItemKind);
   return reg;
 }
 
@@ -667,6 +669,8 @@ export function BoardRoomScreen({
           onReadProjectFile={(rootPath, relPath) => readProjectFile(rootPath, relPath)}
           onSubscribeFileDrop={onDesktopFileDrop}
           onReadDroppedFile={readDroppedFile}
+          isDesktopHost={isTauriDesktop()}
+          onReadGitStatus={(root) => readGitStatus(root)}
           renderOverlay={renderCursorOverlay}
           emptyState={emptyStateNode}
         />

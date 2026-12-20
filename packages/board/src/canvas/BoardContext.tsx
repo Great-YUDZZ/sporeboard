@@ -32,6 +32,20 @@ export interface ProjectTreeData {
   truncated: boolean;
 }
 
+// Ringkasan Git untuk kartu Git ringkas.
+export interface GitStatusData {
+  isRepo: boolean;
+  branch: string;
+  lastCommitHash: string;
+  lastCommitMessage: string;
+  lastCommitDate: string;
+  changedFiles: number;
+  stagedFiles: number;
+  untrackedFiles: number;
+  ahead: number;
+  behind: number;
+}
+
 export interface BoardContextValue {
   boardDoc: SporeBoardDoc;
   awareness: Awareness | null;
@@ -72,6 +86,9 @@ export interface BoardContextValue {
   // Folder project lokal, hanya diisi shell desktop Tauri.
   onPickProjectFolder?: () => Promise<ProjectTreeData | null>;
   onReadProjectFile?: (rootPath: string, relPath: string) => Promise<string>;
+  // Status Git ringkas untuk kartu Git, desktop only.
+  isDesktopHost?: boolean;
+  onReadGitStatus?: (rootPath: string) => Promise<GitStatusData>;
   onRequestUploadMedia?: (kind: "image" | "video" | "file", itemId: string, file: File) => Promise<void>;
   onOpenLightbox?: (url: string, title: string) => void;
   onKanbanHumanAction?: (
