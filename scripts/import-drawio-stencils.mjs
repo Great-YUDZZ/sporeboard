@@ -159,6 +159,24 @@ for (const set of sets) {
     const foreground = foregroundMatch ? convertBlock(foregroundMatch[1]) : "";
     if (!background && !foreground) continue;
 
+    // Titik koneksi bawaan stencil: inilah "ujung panah" yang dimaksud draw.io.
+    const connectionsMatch = block.match(/<connections>([\s\S]*?)<\/connections>/);
+    const connections = [];
+    if (connectionsMatch) {
+      for (const constraint of connectionsMatch[1].matchAll(/<constraint\b([^>]*?)\/>/g)) {
+        const attrs = parseAttributes(constraint[1]);
+        const cx = Number(attrs.x);
+        const cy = Number(attrs.y);
+        if (Number.isFinite(cx) && Number.isFinite(cy)) {
+          connections.push({
+            name: attrs.name ?? "",
+            x: Number(cx.toFixed(4)),
+            y: Number(cy.toFixed(4)),
+          });
+        }
+      }
+    }
+
     // Kotak teks stencil (bila ada) jadi acuan awal posisi label di dalam bentuk.
     const textMatch = block.match(/<text\b([^>]*?)\/?>/);
     let textX;
@@ -183,6 +201,7 @@ for (const set of sets) {
       height,
       background,
       foreground,
+      ...(connections.length > 0 ? { connections } : {}),
       ...(textX !== undefined && textY !== undefined ? { textX, textY } : {}),
     });
   }
@@ -200,6 +219,8 @@ export interface DrawioShapeData {
   height: number;
   background: string;
   foreground: string;
+  // Titik koneksi bawaan stencil sebagai fraksi 0..1.
+  connections?: Array<{ name: string; x: number; y: number }>;
   // Posisi tengah kotak teks stencil sebagai fraksi 0..1 (bila stencil mendefinisikannya).
   textX?: number;
   textY?: number;

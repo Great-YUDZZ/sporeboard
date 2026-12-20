@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { NodeResizer, type NodeProps } from "@xyflow/react";
+import { NodeResizer, useUpdateNodeInternals, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ShapeKind } from "@sporeboard/shared";
 import { useBoardContext, useNodeEntryMotion } from "../canvas/BoardContext.js";
@@ -116,8 +116,68 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
 
   const isArrowShape = shapeDefinition.category === "Panah";
 
-  // Bentuk Panah hanya punya titik di ujung depan dan belakang (dua sisi
-  // sepanjang sumbu panah); bentuk lain memakai empat titik yang mengikuti outline.
+  // Titik koneksi bawaan stencil draw.io: untuk bentuk Panah inilah ujung depan
+  // dan belakang yang dimaksud (mis. Circular Arrow: SW dan SE).
+  const connectionAnchors = useMemo<
+    Partial<Record<HandleSide, { x: number; y: number }>> | null
+  >(() => {
+    const connections = shapeDefinition.connections;
+    if (!connections || connections.length === 0) return null;
+    const points = connections
+      .map((entry) => ({ x: entry.x * 100, y: entry.y * 100 }))
+      .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
+    if (points.length === 0) return null;
+
+    const allSides: HandleSide[] = ["left", "right", "top", "bottom"];
+    const sideDistance = (point: { x: number; y: number }, side: HandleSide): number => {
+      switch (side) {
+        case "left":
+          return Math.abs(point.x);
+        case "right":
+          return Math.abs(point.x - 100);
+        case "top":
+          return Math.abs(point.y);
+        case "bottom":
+          return Math.abs(point.y - 100);
+      }
+    };
+
+    // Bentuk Panah cukup dua titik: ambil pasangan terjauh (ujung depan dan belakang).
+    let chosen = points;
+    if (isArrowShape && points.length > 2) {
+      let best: [number, number] = [0, 1];
+      let bestDistance = -1;
+      for (let i = 0; i < points.length; i += 1) {
+        for (let j = i + 1; j < points.length; j += 1) {
+          const distance = Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y);
+          if (distance > bestDistance) {
+            bestDistance = distance;
+            best = [i, j];
+          }
+        }
+      }
+      chosen = [points[best[0]], points[best[1]]];
+    }
+
+    const limit = isArrowShape ? 2 : 4;
+    const out: Partial<Record<HandleSide, { x: number; y: number }>> = {};
+    const used = new Set<HandleSide>();
+    for (const point of chosen) {
+      if (used.size >= limit) break;
+      const ordered = [...allSides].sort((a, b) => sideDistance(point, a) - sideDistance(point, b));
+      const side = ordered.find((candidate) => !used.has(candidate));
+      if (!side) break;
+      used.add(side);
+      out[side] = {
+        x: Math.min(100, Math.max(0, point.x)),
+        y: Math.min(100, Math.max(0, point.y)),
+      };
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  }, [shapeDefinition, isArrowShape]);
+
+  // Tanpa titik koneksi stencil: bentuk Panah memakai dua sisi sumbu panah,
+  // bentuk lain memakai empat titik yang mengikuti outline.
   const baseAnchors = useMemo<Partial<Record<HandleSide, { x: number; y: number }>>>(() => {
     const symmetric: Partial<Record<HandleSide, { x: number; y: number }>> = {
       top: { x: 50, y: 0 },
@@ -125,12 +185,13 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       bottom: { x: 50, y: 100 },
       left: { x: 0, y: 50 },
     };
+    if (connectionAnchors) return connectionAnchors;
     if (!extremes) return symmetric;
     if (!isArrowShape) return extremes.anchors;
     return extremes.spanX >= extremes.spanY
       ? { left: extremes.anchors.left, right: extremes.anchors.right }
       : { top: extremes.anchors.top, bottom: extremes.anchors.bottom };
-  }, [isArrowShape, extremes]);
+  }, [connectionAnchors, isArrowShape, extremes]);
 
   const visibleSides = useMemo(() => Object.keys(baseAnchors) as HandleSide[], [baseAnchors]);
 
@@ -157,6 +218,13 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
     }
     return out;
   }, [baseAnchors, effectiveRotation, nodeWidth, nodeHeight]);
+
+  // Posisi handle berubah mengikuti bentuk: minta React Flow mengukur ulang
+  // agar garis panah ikut menempel ke titik yang baru.
+  const updateNodeInternals = useUpdateNodeInternals();
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [id, rotatedAnchors, updateNodeInternals]);
 
   // Seret knob untuk memutar bentuk; Shift mengunci ke kelipatan 15 derajat.
   const startRotate = (e: ReactPointerEvent<HTMLButtonElement>) => {

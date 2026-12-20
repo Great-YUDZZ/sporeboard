@@ -15,6 +15,8 @@ export interface ShapeDefinition {
   labelPosition?: { x: number; y: number };
   // Sistem koordinat gambar; bawaan 200 x 120.
   viewBox?: { width: number; height: number };
+  // Titik koneksi bawaan stencil (fraksi 0..1), dipakai sebagai titik panah.
+  connections?: Array<{ name: string; x: number; y: number }>;
   render: (stroke: string) => ReactNode;
 }
 
@@ -162,6 +164,7 @@ const DRAWIO_DEFINITIONS: ShapeDefinition[] = DRAWIO_SHAPES.map((entry) => ({
   label: entry.label,
   category: entry.category,
   viewBox: { width: entry.width, height: entry.height },
+  ...(entry.connections ? { connections: entry.connections } : {}),
   ...(entry.textX !== undefined && entry.textY !== undefined
     ? { labelPosition: { x: entry.textX, y: entry.textY } }
     : {}),
