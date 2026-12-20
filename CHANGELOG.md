@@ -4,6 +4,44 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.5.0] - 2026-12-20
+
+Rilis besar kanvas diagram: Mode Flow dengan perpustakaan bentuk draw.io, bentuk sejati (hit area, titik koneksi, label di dalam outline), rotasi bentuk, kartu Git dengan riwayat, pencarian item, serta alat tata letak seperti alignment, smart guides, grouping, copy-paste, dan export PNG.
+
+### Fitur Baru & Peningkatan
+- **Mode Flow (`ShapeLibraryPanel.tsx`, `FloatingDock.tsx`, `SporeCanvas.tsx`)**:
+  - Tombol Flow menampilkan perpustakaan bentuk di kiri, meringkas dock bawah, dan menampilkan grid titik di kanvas. `Esc` keluar mode.
+  - Panel gaya pindah ke kanan saat Mode Flow aktif.
+- **Perpustakaan bentuk draw.io (`drawioShapes.generated.ts`, `scripts/import-drawio-stencils.mjs`)**:
+  - 100 bentuk dari 3 set stencil draw.io: Umum, Diagram Alir, dan Panah, dikonversi dari XML mxStencil ke path SVG.
+  - Tiap bentuk memakai viewBox aslinya sendiri dan ukuran kartu awal mengikuti proporsinya.
+- **Bentuk sejati (`ShapeNode.tsx`, `shapeGeometry.ts`)**:
+  - Hit area mengikuti jalur bentuk, outline seleksi mengikuti bentuk, bukan kotak.
+  - Empat titik panah diambil dari titik koneksi stencil (N/S/E/W), atau titik ekstrem outline untuk bentuk tanpa data koneksi.
+  - Label ditempatkan di titik yang benar-benar berada di dalam bentuk (uji poligon, fallback grid).
+  - Rotasi bentuk lewat knob ikon di bawah kartu, dengan magnet ke kelipatan 90 derajat dan `Shift` untuk kelipatan 15 derajat. Titik panah dan label ikut berputar.
+- **Shape pack inti (`shapeCatalog.tsx`)**: flowchart, UML, dan ERD dasar.
+- **Tata letak (`alignment.ts`)**: alignment dan distribute untuk multi-seleksi, plus smart guides yang menempelkan tepi atau titik tengah saat item digeser.
+- **Grouping dan frame (`FrameNode.tsx`)**: item bisa dikelompokkan ke frame berjudul; anak frame ikut bergeser saat frame digeser dan bisa dilepas kembali.
+- **Copy/paste item umum (`doc.ts`)**: `Ctrl+C` / `Ctrl+V` untuk item apa pun, dengan kloning `Y.Text` dan `Y.Array` agar isi tidak saling terhubung.
+- **Export PNG papan (`modern-screenshot`)**: seluruh isi papan diekspor menjadi PNG, disimpan lewat dialog native di desktop.
+- **Kartu Git ringkas (`GitNode.tsx`, `project_files.rs`)**: branch, commit terakhir, hitungan perubahan, ahead/behind, plus riwayat sampai 60 commit dengan graf branch, penulis, dan tanggal.
+- **Pencarian item (`SporeCanvas.tsx`)**: kotak cari di papan yang sedang dibuka, `Ctrl+F`, maksimal 8 hasil dengan cuplikan, klik hasil memusatkan kamera dan memilih item.
+- **Struktur project (`FileTreeNode.tsx`)**: muat ulang struktur folder di desktop tanpa dialog, pemilih folder native Tauri, dan drag and drop berkas dari OS ke kanvas.
+
+### Perbaikan
+- Parser atribut stencil sekarang membaca nama seperti `x1`, `y1`, `x2` sehingga bentuk seperti Heart tidak lagi tampil sebagai garis.
+- Koordinat `arc` stencil diperlakukan absolut sesuai format mxStencil.
+- Titik sisi kartu menerima pointer di atas isi kartu dan kontrol resize.
+- Garis panah menempel ke titik bentuk setelah posisi handle berubah.
+- Drop berkas di desktop tidak lagi membuka berkas penuh layar (ditangani Tauri lalu dibaca Rust).
+
+### Lisensi & Versi
+- `modern-screenshot` (MIT) dan `tauri-plugin-dialog` (Apache-2.0 OR MIT) dicatat di `docs/LICENSE_AUDIT.md`, berikut atribusi stencil draw.io (Apache-2.0) dan kurva Excalidraw (MIT).
+- Nomor versi diselaraskan ke `1.5.0` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.4.0] - 2026-12-19
 
 Rilis fitur dokumentasi project: kartu struktur project, pemilih folder native di desktop, dan drag and drop berkas dari OS ke kanvas.
