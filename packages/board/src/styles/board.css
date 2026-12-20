@@ -2945,3 +2945,26 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
 .sb-floating-dock.is-flow-mode button[aria-label="Tambah status Git"] {
   display: none;
 }
+
+/* Bentuk sejati: hanya jalur bentuk yang menerima pointer, bukan kotak bbox */
+.react-flow__node:has(.sb-shape-node) {
+  pointer-events: none;
+}
+
+.sb-shape-node-svg path {
+  pointer-events: visiblePainted;
+  cursor: grab;
+}
+
+.sb-shape-node-svg path:active {
+  cursor: grabbing;
+}
+
+/* Outline seleksi mengikuti bentuk, bukan kotak */
+.sb-shape-node.is-selected .sb-shape-node-svg path {
+  stroke: var(--sb-accent-sage);
+}
+
+.sb-shape-node .react-flow__resize-control {
+  pointer-events: auto;
+}

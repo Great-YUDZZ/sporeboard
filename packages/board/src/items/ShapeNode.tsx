@@ -36,7 +36,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   return (
     <motion.div
       className={selected ? "sb-shape-node is-selected" : "sb-shape-node"}
-      style={{ position: "relative", width: "100%", height: "100%", minWidth: 160, minHeight: 100 }}
+      style={{ position: "relative", width: "100%", height: "100%", minWidth: 160, minHeight: 100, pointerEvents: "none" }}
       {...entryMotion}
       onDoubleClick={(e) => {
         if (!readOnly && !connectMode) {
@@ -49,18 +49,19 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
         isVisible={Boolean(selected) && !readOnly}
         minWidth={150}
         minHeight={96}
-        lineStyle={{ borderColor: "var(--sb-accent-sage)" }}
+        lineStyle={{ borderColor: "transparent" }}
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
       <NodeHandles nodeId={id} />
 
       <svg
+        className="sb-shape-node-svg"
         width="100%"
         height="100%"
         viewBox={`0 0 ${viewBox.width} ${viewBox.height}`}
         preserveAspectRatio="none"
-        style={{ position: "absolute", inset: 0, overflow: "visible" }}
+        style={{ position: "absolute", inset: 0, overflow: "visible", pointerEvents: "none" }}
         aria-hidden="true"
       >
         {shapeDefinition.render(stroke)}
@@ -77,6 +78,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
           alignItems: "center",
           justifyContent: labelPlacement === "bottom" ? "flex-end" : "center",
           padding: labelPlacement === "bottom" ? "12px 16px 6px" : "16px 24px",
+          pointerEvents: "none",
         }}
       >
         <input
@@ -120,6 +122,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
             border: "1px solid var(--sb-border-hairline)",
             boxShadow: "var(--sb-shadow-card)",
             zIndex: 10,
+            pointerEvents: "auto",
           }}
         >
           <div style={{ position: "relative" }}>
