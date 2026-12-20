@@ -2968,3 +2968,28 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
 .sb-shape-node .react-flow__resize-control {
   pointer-events: auto;
 }
+
+/* Knob rotasi bentuk */
+.sb-rotate-knob {
+  position: absolute;
+  top: -34px;
+  right: 0;
+  z-index: 11;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-secondary);
+  font-family: var(--sb-font-mono);
+  font-size: 10.5px;
+  cursor: grab;
+  pointer-events: auto;
+  box-shadow: var(--sb-shadow-card);
+}
+
+.sb-rotate-knob:active {
+  cursor: grabbing;
+}

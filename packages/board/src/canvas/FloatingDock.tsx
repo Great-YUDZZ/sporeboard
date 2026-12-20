@@ -226,21 +226,6 @@ export function FloatingDock({
             </button>
           )}
 
-          {has("shape") && (
-            <button
-              type="button"
-              className="sb-dock-btn"
-              onClick={() => onAddItem("shape")}
-              title="Tambah bentuk diagram"
-              aria-label="Tambah bentuk"
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M8 2.2l5.8 5.8L8 13.8 2.2 8 8 2.2z" strokeLinejoin="round" />
-              </svg>
-              <span className="sb-dock-label">Bentuk</span>
-            </button>
-          )}
-
           {has("kanban") && (            <button
               type="button"
               className="sb-dock-btn"

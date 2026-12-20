@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
 import type { ShapeKind } from "@sporeboard/shared";
@@ -31,6 +31,12 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const shapeDefinition = findShapeDefinition(shapeKind);
   const viewBox = shapeViewBox(shapeDefinition);
   const label = String(itemMap.get("label") ?? itemMap.get("title") ?? "Bentuk");
+  const rotation = Number(itemMap.get("rotation") ?? 0) || 0;
+  const nodeWidth = Number(itemMap.get("width") ?? 200);
+  const nodeHeight = Number(itemMap.get("height") ?? 120);
+  const [draftRotation, setDraftRotation] = useState<number | null>(null);
+  const draftRotationRef = useRef<number | null>(null);
+  const effectiveRotation = draftRotation ?? rotation;
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [anchors, setAnchors] = useState<Partial<Record<HandleSide, { x: number; y: number }>> | null>(
@@ -102,6 +108,68 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
     });
   }, [shapeKind, viewBox.width, viewBox.height, shapeDefinition]);
 
+  // Titik panah ikut berputar bersama bentuk (rotasi dihitung di ruang piksel kartu).
+  const rotatedAnchors = useMemo(() => {
+    if (!anchors) return undefined;
+    if (!effectiveRotation) return anchors;
+    const radians = (effectiveRotation * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const centerX = nodeWidth / 2;
+    const centerY = nodeHeight / 2;
+    const rotate = (anchor: { x: number; y: number }) => {
+      const px = (anchor.x / 100) * nodeWidth;
+      const py = (anchor.y / 100) * nodeHeight;
+      const rx = centerX + (px - centerX) * cos - (py - centerY) * sin;
+      const ry = centerY + (px - centerX) * sin + (py - centerY) * cos;
+      return {
+        x: Math.min(100, Math.max(0, (rx / nodeWidth) * 100)),
+        y: Math.min(100, Math.max(0, (ry / nodeHeight) * 100)),
+      };
+    };
+    const out: Partial<Record<HandleSide, { x: number; y: number }>> = {};
+    for (const side of ["top", "right", "bottom", "left"] as HandleSide[]) {
+      const anchor = anchors[side];
+      if (anchor) out[side] = rotate(anchor);
+    }
+    return out;
+  }, [anchors, effectiveRotation, nodeWidth, nodeHeight]);
+
+  // Seret knob untuk memutar bentuk; Shift mengunci ke kelipatan 15 derajat.
+  const startRotate = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (readOnly) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const nodeEl = e.currentTarget.closest(".react-flow__node") as HTMLElement | null;
+    if (!nodeEl) return;
+    const rect = nodeEl.getBoundingClientRect();
+    const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const startPointerAngle = Math.atan2(e.clientY - center.y, e.clientX - center.x);
+    const startRotation = effectiveRotation;
+    draftRotationRef.current = startRotation;
+    setDraftRotation(startRotation);
+
+    const onMove = (ev: PointerEvent) => {
+      const pointerAngle = Math.atan2(ev.clientY - center.y, ev.clientX - center.x);
+      let degrees = startRotation + ((pointerAngle - startPointerAngle) * 180) / Math.PI;
+      degrees = ((degrees % 360) + 360) % 360;
+      if (ev.shiftKey) degrees = Math.round(degrees / 15) * 15;
+      const rounded = Math.round(degrees);
+      draftRotationRef.current = rounded;
+      setDraftRotation(rounded);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      const finalRotation = draftRotationRef.current;
+      draftRotationRef.current = null;
+      setDraftRotation(null);
+      if (finalRotation !== null) boardDoc.updateItemField(id, "rotation", finalRotation);
+    };
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+  };
+
   const stroke = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
 
   return (
@@ -124,7 +192,22 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
         onResizeEnd={(_ev, params) => boardDoc.resizeItem(id, params.width, params.height)}
       />
 
-      <NodeHandles nodeId={id} anchors={anchors ?? undefined} />
+      {selected && !readOnly && (
+        <button
+          type="button"
+          className="sb-rotate-knob nodrag"
+          aria-label="Rotasi bentuk"
+          title="Seret untuk memutar (Shift untuk kelipatan 15 derajat)"
+          onPointerDown={startRotate}
+        >
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <path d="M13 8a5 5 0 11-1.5-3.5M13 3v3h-3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>{Math.round(effectiveRotation)}°</span>
+        </button>
+      )}
+
+      <NodeHandles nodeId={id} anchors={rotatedAnchors} />
 
       <svg
         ref={svgRef}
@@ -133,7 +216,14 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
         height="100%"
         viewBox={`0 0 ${viewBox.width} ${viewBox.height}`}
         preserveAspectRatio="none"
-        style={{ position: "absolute", inset: 0, overflow: "visible", pointerEvents: "none" }}
+        style={{
+          position: "absolute",
+          inset: 0,
+          overflow: "visible",
+          pointerEvents: "none",
+          transform: effectiveRotation ? `rotate(${effectiveRotation}deg)` : undefined,
+          transformOrigin: "center",
+        }}
         aria-hidden="true"
       >
         {shapeDefinition.render(stroke)}
@@ -142,16 +232,24 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       <div
         style={{
           position: "absolute",
-          left: `${textAnchor.x}%`,
-          top: `${textAnchor.y}%`,
-          transform: "translate(-50%, -50%)",
-          width: "72%",
+          inset: 0,
           zIndex: 2,
-          display: "flex",
-          justifyContent: "center",
           pointerEvents: "none",
+          transform: effectiveRotation ? `rotate(${effectiveRotation}deg)` : undefined,
+          transformOrigin: "center",
         }}
       >
+        <div
+          style={{
+            position: "absolute",
+            left: `${textAnchor.x}%`,
+            top: `${textAnchor.y}%`,
+            transform: "translate(-50%, -50%)",
+            width: "72%",
+            display: "flex",
+            justifyContent: "center",
+          }}
+        >
         <input
           type="text"
           className={isEditing ? "nodrag" : undefined}
@@ -174,6 +272,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
             boardDoc.updateItemField(id, "title", e.target.value);
           }}
         />
+        </div>
       </div>
 
       {selected && !readOnly && (
