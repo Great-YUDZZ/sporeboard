@@ -322,6 +322,33 @@ export class SporeBoardDoc {
     });
   }
 
+  // Menduplikasi item apa pun beserta isinya (Y.Text dan Y.Array dikloning),
+  // dengan offset posisi dan tanpa membawa suara voting.
+  duplicateItem(itemId: string, offsetX = 24, offsetY = 20): string | null {
+    const source = this.items.get(itemId);
+    if (!source) return null;
+    const type = String(source.get("type") ?? "note") as ItemType;
+    const id = generateClientId(type);
+    this.undoManager.stopCapturing();
+    this.transactLocal(() => {
+      const copy = new Y.Map<unknown>();
+      source.forEach((value, key) => {
+        if (key === "votes") return;
+        copy.set(key, cloneYValue(value));
+      });
+      copy.set("id", id);
+      copy.set("x", Math.round(Number(source.get("x") ?? 0) + offsetX));
+      copy.set("y", Math.round(Number(source.get("y") ?? 0) + offsetY));
+      copy.set("createdAt", Date.now());
+      copy.set("updatedAt", Date.now());
+      copy.set("deleted", false);
+      copy.set("deletedAt", 0);
+      copy.set("votes", new Y.Map<boolean>());
+      this.items.set(id, copy);
+    });
+    return id;
+  }
+
   createEdge(
     from: string,
     to: string,
@@ -675,6 +702,31 @@ export class SporeBoardDoc {
     this.contentTouchTimers.clear();
     this.undoManager.destroy();
   }
+}
+
+// Kloning nilai Yjs untuk duplikasi item: Y.Text, Y.Array, dan Y.Map harus jadi
+// instance baru, kalau tidak dua kartu akan berbagi isi yang sama.
+function cloneYValue(value: unknown): unknown {
+  if (value instanceof Y.Text) {
+    const text = new Y.Text();
+    const content = value.toString();
+    if (content.length > 0) text.insert(0, content);
+    return text;
+  }
+  if (value instanceof Y.Array) {
+    const entries = value.toArray().map(cloneYValue);
+    const array = new Y.Array<unknown>();
+    array.push(entries);
+    return array;
+  }
+  if (value instanceof Y.Map) {
+    const map = new Y.Map<unknown>();
+    value.forEach((entry, key) => map.set(key, cloneYValue(entry)));
+    return map;
+  }
+  if (Array.isArray(value)) return value.map(cloneYValue);
+  if (value && typeof value === "object") return { ...(value as Record<string, unknown>) };
+  return value;
 }
 
 export function getVoterIds(itemMap: Y.Map<unknown>): string[] {

@@ -1299,23 +1299,21 @@ function SporeCanvasInner({
     },
   ];
 
-  const arrowClipboardRef = useRef<{ edgeIds: string[]; arrowItemIds: string[] } | null>(null);
+  const clipboardRef = useRef<{ edgeIds: string[]; itemIds: string[] } | null>(null);
 
-  const copyArrowSelection = useCallback(() => {
+  const copySelection = useCallback(() => {
     const edgeIds = [...selectedEdgeIds];
-    const arrowItemIds = nodes
-      .filter((n) => n.selected && n.data.itemType === "arrow")
-      .map((n) => n.id);
-    if (edgeIds.length === 0 && arrowItemIds.length === 0) return;
-    arrowClipboardRef.current = { edgeIds, arrowItemIds };
+    const itemIds = nodes.filter((n) => n.selected).map((n) => n.id);
+    if (edgeIds.length === 0 && itemIds.length === 0) return;
+    clipboardRef.current = { edgeIds, itemIds };
   }, [selectedEdgeIds, nodes]);
 
-  const pasteArrowSelection = useCallback(() => {
-    const clip = arrowClipboardRef.current;
+  const pasteSelection = useCallback(() => {
+    const clip = clipboardRef.current;
     if (!clip) return;
     for (const edgeId of clip.edgeIds) boardDoc.duplicateEdge(edgeId, 24);
-    for (const itemId of clip.arrowItemIds) handleDuplicateArrowItem(itemId);
-  }, [boardDoc, handleDuplicateArrowItem]);
+    for (const itemId of clip.itemIds) boardDoc.duplicateItem(itemId, 24, 20);
+  }, [boardDoc]);
 
   useEffect(() => {
     if (readOnly) return;
@@ -1331,15 +1329,15 @@ function SporeCanvasInner({
       if (inEditable) return;
       const key = e.key.toLowerCase();
       if (key === "c") {
-        copyArrowSelection();
+        copySelection();
       } else if (key === "v") {
         e.preventDefault();
-        pasteArrowSelection();
+        pasteSelection();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [readOnly, copyArrowSelection, pasteArrowSelection]);
+  }, [readOnly, copySelection, pasteSelection]);
 
   const contextValue = useMemo(
     () => ({

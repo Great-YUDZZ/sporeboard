@@ -255,6 +255,34 @@ describe("SporeBoardDoc, ItemKindRegistry, Notes Y.Text, dan Panah Hifa", () => 
     expect(duplicate.shape).toEqual(shape.map(([x, y]) => [x + 20, y + 20]));
   });
 
+  it("menduplikasi item dengan kloning Y.Text yang independen", () => {
+    const registry = new ItemKindRegistry();
+    registry.register(noteItemKind);
+    const board = new SporeBoardDoc("board-duplicate-item");
+    const note = registry.createItemYMap("note", { x: 40, y: 60 }, authorA, {
+      title: "Asli",
+      text: "isi awal",
+    });
+    board.insertItemMap(note.id, note.map);
+
+    const duplicateId = board.duplicateItem(note.id, 30, 25);
+    expect(duplicateId).toBeTruthy();
+    const items = board.listItems();
+    expect(items).toHaveLength(2);
+    const original = items.find((i) => i.id === note.id)!;
+    const copy = items.find((i) => i.id === duplicateId)!;
+    expect(copy.x).toBe(70);
+    expect(copy.y).toBe(85);
+    expect(copy.title).toBe("Asli");
+
+    const originalText = original.rawMap.get("text") as Y.Text;
+    const copyText = copy.rawMap.get("text") as Y.Text;
+    expect(copyText).not.toBe(originalText);
+    expect(copyText.toString()).toBe("isi awal");
+    originalText.insert(0, "ubah ");
+    expect(copyText.toString()).toBe("isi awal");
+  });
+
   it("reconcileNodesFromYjs selalu menjaga measured/width/height saat drag agar tidak flicker visibility:hidden", () => {
     const registry = new ItemKindRegistry();
     registry.register(noteItemKind);
