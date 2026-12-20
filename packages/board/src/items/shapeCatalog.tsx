@@ -11,6 +11,8 @@ export interface ShapeDefinition {
   kind: ShapeKind;
   label: string;
   category: ShapeCategory;
+  // Posisi label di dalam kartu; aktor butuh label di bawah karena gambarnya di tengah.
+  labelPlacement?: "center" | "bottom";
   render: (stroke: string) => ReactNode;
 }
 
@@ -81,8 +83,9 @@ export const SHAPE_CATALOG: readonly ShapeDefinition[] = [
     kind: "actor",
     label: "Aktor",
     category: "UML",
+    labelPlacement: "bottom",
     render: (stroke) => (
-      <g fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round">
+      <g fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" transform="translate(0,-16)">
         <circle cx="100" cy="30" r="13" />
         <path d="M100 43 V80" />
         <path d="M70 56 H130" />

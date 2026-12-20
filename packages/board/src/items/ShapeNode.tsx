@@ -27,6 +27,7 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const itemMap = nodeData.itemMap;
   const shapeKind = String(itemMap.get("shapeKind") ?? "rectangle") as ShapeKind;
   const shapeDefinition = findShapeDefinition(shapeKind);
+  const labelPlacement = shapeDefinition.labelPlacement ?? "center";
   const label = String(itemMap.get("label") ?? itemMap.get("title") ?? "Bentuk");
 
   const stroke = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
@@ -73,8 +74,8 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          justifyContent: "center",
-          padding: "16px 24px",
+          justifyContent: labelPlacement === "bottom" ? "flex-end" : "center",
+          padding: labelPlacement === "bottom" ? "12px 16px 6px" : "16px 24px",
         }}
       >
         <input
