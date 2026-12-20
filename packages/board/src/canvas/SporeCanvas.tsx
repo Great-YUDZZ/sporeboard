@@ -10,6 +10,8 @@ import {
 } from "react";
 import {
   applyNodeChanges,
+  Background,
+  BackgroundVariant,
   ConnectionMode,
   Controls,
   MiniMap,
@@ -26,7 +28,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { Awareness } from "y-protocols/awareness";
-import type { ItemType, PresenceState } from "@sporeboard/shared";
+import type { ItemType, PresenceState, ShapeKind } from "@sporeboard/shared";
 import { ArrowDraftOverlay, PendingHyphaOverlay } from "../edges/HyphaConnectionLine.js";
 import { HyphaEdge } from "../edges/HyphaEdge.js";
 import * as Y from "yjs";
@@ -54,6 +56,7 @@ import {
 } from "./BoardContext.js";
 import { FloatingDock } from "./FloatingDock.js";
 import { StylePanel, type StylePanelTarget } from "./StylePanel.js";
+import { ShapeLibraryPanel } from "./ShapeLibraryPanel.js";
 import { computeAlignmentSnap, type AlignmentGuide } from "./alignment.js";
 import { reconcileNodesFromYjs } from "./nodeReconcile.js";
 
@@ -162,6 +165,9 @@ function SporeCanvasInner({
   const [connectMode, setConnectMode] = useState(false);
   // Mode panah: hifa menempel ke kartu, bebas berdiri sendiri sebagai item.
   const [arrowMode, setArrowMode] = useState<"hypha" | "free">("hypha");
+  // Mode Flow: perpustakaan bentuk di kiri dan dock bawah diringkas.
+  const [flowMode, setFlowMode] = useState(false);
+  const [shapeLibraryOpen, setShapeLibraryOpen] = useState(true);
   const [editingDocItemId, setEditingDocItemId] = useState<string | null>(null);
   const [pendingConnection, setPendingConnection] = useState<PendingConnectionState | null>(null);
   const [hoveredTargetHandle, setHoveredTargetHandle] = useState<HandleTargetRef | null>(null);
@@ -289,6 +295,9 @@ function SporeCanvasInner({
             document.activeElement.blur();
           }
         }
+        if (flowMode) {
+          setFlowMode(false);
+        }
         // Esc juga menutup mode edit panah: batalkan seleksi panah dan kartu.
         setSelectedEdgeIds((prev) => (prev.size > 0 ? new Set() : prev));
         setNodes((prev) =>
@@ -333,7 +342,7 @@ function SporeCanvasInner({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [boardDoc, readOnly, connectMode, selectionMode, pendingConnection, activeEditItemId]);
+  }, [boardDoc, readOnly, connectMode, selectionMode, pendingConnection, activeEditItemId, flowMode]);
 
   // Fokus kamera ke item tertentu saat diklik dari panel Diskusi / Obrolan Agent.
   useEffect(() => {
@@ -801,6 +810,22 @@ function SporeCanvasInner({
       });
     },
     [readOnly, rf, registry, author, boardDoc, revision],
+  );
+
+  // Menambah bentuk dari perpustakaan Mode Flow.
+  const handleAddShape = useCallback(
+    (kind: ShapeKind, label: string) => {
+      if (readOnly) return;
+      const vp = rf.getViewport();
+      const x = (-vp.x + window.innerWidth * 0.42) / vp.zoom + (Math.random() * 40 - 20);
+      const y = (-vp.y + window.innerHeight * 0.36) / vp.zoom + (Math.random() * 40 - 20);
+      const { id, map } = registry.createItemYMap("shape", { x, y }, author, {
+        shapeKind: kind,
+        label,
+      });
+      boardDoc.insertItemMap(id, map);
+    },
+    [readOnly, rf, registry, author, boardDoc],
   );
 
   const handlePointerMove = useCallback(
@@ -1563,6 +1588,9 @@ function SporeCanvasInner({
             }}
             nodeColor="var(--sb-border-strong)"
           />
+          {flowMode && (
+            <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--sb-border-strong)" />
+          )}
           {pendingConnection && (
             <PendingHyphaOverlay
               pendingConnection={pendingConnection}
@@ -1716,7 +1744,15 @@ function SporeCanvasInner({
           target={styleTarget}
           onClose={handleCloseStylePanel}
           onDuplicate={handleDuplicateArrowItem}
+          side={flowMode ? "right" : "left"}
         />
+
+        {flowMode && shapeLibraryOpen && (
+          <ShapeLibraryPanel
+            onAddShape={handleAddShape}
+            onClose={() => setShapeLibraryOpen(false)}
+          />
+        )}
 
         {selectedNodeRects.length >= 2 && (
           <div className="sb-align-bar" role="toolbar" aria-label="Ratakan item">
@@ -1785,6 +1821,7 @@ function SporeCanvasInner({
           availableTypes={availableTypes}
           connectMode={connectMode}
           arrowMode={arrowMode}
+          flowMode={flowMode}
           selectionMode={selectionMode}
           snapToGrid={snapToGrid}
           canUndo={boardDoc.canUndo()}
@@ -1809,6 +1846,13 @@ function SporeCanvasInner({
             setHoveredTargetHandle(null);
           }}
           onChangeArrowMode={setArrowMode}
+          onToggleFlowMode={() => {
+            setFlowMode((prev) => {
+              const next = !prev;
+              if (next) setShapeLibraryOpen(true);
+              return next;
+            });
+          }}
           onToggleSnapToGrid={() => setSnapToGrid((prev) => !prev)}
           onAddItem={handleAddItem}
           onTriggerUpload={onTriggerUpload}

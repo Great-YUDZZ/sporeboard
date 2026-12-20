@@ -5,6 +5,7 @@ export interface FloatingDockProps {
   availableTypes: ItemType[];
   connectMode: boolean;
   arrowMode: "hypha" | "free";
+  flowMode: boolean;
   selectionMode: boolean;
   snapToGrid: boolean;
   canUndo: boolean;
@@ -13,6 +14,7 @@ export interface FloatingDockProps {
   onSelectDefaultMode: () => void;
   onToggleSelectionMode: () => void;
   onToggleConnectMode: () => void;
+  onToggleFlowMode: () => void;
   onChangeArrowMode: (mode: "hypha" | "free") => void;
   onToggleSnapToGrid: () => void;
   onAddItem: (type: ItemType) => void;
@@ -26,6 +28,7 @@ export function FloatingDock({
   availableTypes,
   connectMode,
   arrowMode,
+  flowMode,
   selectionMode,
   snapToGrid,
   canUndo,
@@ -34,6 +37,7 @@ export function FloatingDock({
   onSelectDefaultMode,
   onToggleSelectionMode,
   onToggleConnectMode,
+  onToggleFlowMode,
   onChangeArrowMode,
   onToggleSnapToGrid,
   onAddItem,
@@ -98,7 +102,7 @@ export function FloatingDock({
           </button>
         </div>
       )}
-      <div className="sb-floating-dock" role="toolbar" aria-label="Alat kanvas">
+      <div className={`sb-floating-dock ${flowMode ? "is-flow-mode" : ""}`} role="toolbar" aria-label="Alat kanvas">
       <button
         type="button"
         className={`sb-dock-btn ${!connectMode && !selectionMode ? "is-active" : ""}`}
@@ -124,6 +128,21 @@ export function FloatingDock({
           <path d="M7.5 3h1M7.5 13h1M3 7.5v1M13 7.5v1" strokeLinecap="round" />
         </svg>
         <span className="sb-dock-label">Seleksi</span>
+      </button>
+
+      <button
+        type="button"
+        className={`sb-dock-btn ${flowMode ? "is-active" : ""}`}
+        onClick={onToggleFlowMode}
+        title="Mode Flow: perpustakaan bentuk diagram"
+        aria-label="Mode Flow"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+          <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
+          <path d="M7 4.75h2.5a1 1 0 011 1V9" strokeLinecap="round" />
+        </svg>
+        <span className="sb-dock-label">Flow</span>
       </button>
 
       {!readOnly && (

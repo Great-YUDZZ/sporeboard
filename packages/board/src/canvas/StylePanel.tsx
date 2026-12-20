@@ -18,6 +18,8 @@ export interface StylePanelProps {
   target: StylePanelTarget | null;
   onClose: () => void;
   onDuplicate?: (itemId: string) => void;
+  // Panel gaya pindah ke kanan saat Mode Flow memakai sisi kiri untuk perpustakaan bentuk.
+  side?: "left" | "right";
 }
 
 function readColor(map: { get: (key: string) => unknown }): string | null {
@@ -131,15 +133,16 @@ function LayerAndLinkSections({ layer, link, onLayer, onLink }: SharedSectionPro
 
 // Panel gaya di sisi kiri kanvas, muncul saat panah hifa atau panah bebas dipilih.
 // Nilai dibaca langsung dari Y.Map sehingga selalu mengikuti perubahan terbaru.
-export function StylePanel({ boardDoc, target, onClose, onDuplicate }: StylePanelProps) {
+export function StylePanel({ boardDoc, target, onClose, onDuplicate, side = "left" }: StylePanelProps) {
   if (!target) return null;
+  const panelClass = side === "right" ? "sb-style-panel is-right" : "sb-style-panel";
 
   if (target.kind === "edges") {
     const first = boardDoc.edges.get(target.ids[0]);
     if (!first) return null;
     const ids = target.ids;
     return (
-      <aside className="sb-style-panel" aria-label="Pengaturan gaya panah">
+      <aside className={panelClass} aria-label="Pengaturan gaya panah">
         <header className="sb-style-panel-head">
           <span className="sb-style-panel-title">
             Panah hifa{ids.length > 1 ? ` (${ids.length})` : ""}
@@ -192,7 +195,7 @@ export function StylePanel({ boardDoc, target, onClose, onDuplicate }: StylePane
   const item = boardDoc.items.get(target.id);
   if (!item) return null;
   return (
-    <aside className="sb-style-panel" aria-label="Pengaturan gaya panah bebas">
+    <aside className={panelClass} aria-label="Pengaturan gaya panah bebas">
       <header className="sb-style-panel-head">
         <span className="sb-style-panel-title">Panah bebas</span>
         <button type="button" className="sb-icon-btn" aria-label="Tutup panel gaya" onClick={onClose}>

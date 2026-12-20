@@ -2841,3 +2841,107 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
 .sb-frame-title-input:not([readonly]) {
   width: 150px;
 }
+
+/* Mode Flow: perpustakaan bentuk dan dock ringkas */
+.sb-shape-library {
+  position: absolute;
+  left: 16px;
+  top: 76px;
+  bottom: 90px;
+  z-index: 24;
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid var(--sb-border-hairline);
+  background: var(--sb-bg-surface);
+  box-shadow: var(--sb-shadow-card);
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.sb-shape-library-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--sb-border-hairline);
+}
+
+.sb-shape-library-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sb-text-primary);
+}
+
+.sb-shape-library-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.sb-shape-library-section + .sb-shape-library-section {
+  margin-top: 6px;
+}
+
+.sb-shape-library-cat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 5px 6px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sb-text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sb-shape-library-cat:hover {
+  background: var(--sb-bg-elevated);
+  color: var(--sb-text-primary);
+}
+
+.sb-shape-library-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 0 2px;
+}
+
+.sb-shape-library-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: var(--sb-bg-canvas);
+  color: var(--sb-text-secondary);
+  cursor: pointer;
+}
+
+.sb-shape-library-item:hover {
+  border-color: var(--sb-border-strong);
+  color: var(--sb-text-primary);
+}
+
+.sb-style-panel.is-right {
+  left: auto;
+  right: 16px;
+}
+
+/* Dock diringkas saat Mode Flow: bentuk ditambah dari perpustakaan kiri */
+.sb-floating-dock.is-flow-mode button[aria-label="Tambah item kode"],
+.sb-floating-dock.is-flow-mode button[aria-label="Tambah progres atau hambatan"],
+.sb-floating-dock.is-flow-mode button[aria-label="Tambah daftar tugas"],
+.sb-floating-dock.is-flow-mode button[aria-label="Tambah bentuk"],
+.sb-floating-dock.is-flow-mode button[aria-label="Tambah papan tugas"],
+.sb-floating-dock.is-flow-mode button[aria-label="Tambah struktur project"],
+.sb-floating-dock.is-flow-mode button[aria-label="Tambah status Git"] {
+  display: none;
+}
