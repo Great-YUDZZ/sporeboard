@@ -10,8 +10,9 @@ export interface ShapeDefinition {
   kind: ShapeKind;
   label: string;
   category: string;
-  // Posisi label di dalam kartu; aktor butuh label di bawah karena gambarnya di tengah.
-  labelPlacement?: "center" | "bottom";
+  // Posisi label sebagai fraksi kartu; dipakai sebagai titik awal sebelum
+  // dicek terhadap outline bentuk.
+  labelPosition?: { x: number; y: number };
   // Sistem koordinat gambar; bawaan 200 x 120.
   viewBox?: { width: number; height: number };
   render: (stroke: string) => ReactNode;
@@ -90,7 +91,7 @@ const CORE_SHAPES: readonly ShapeDefinition[] = [
     kind: "actor",
     label: "Aktor",
     category: "UML",
-    labelPlacement: "bottom",
+    labelPosition: { x: 0.5, y: 0.93 },
     render: (stroke) => (
       <g fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" transform="translate(0,-16)">
         <circle cx="100" cy="30" r="13" />
@@ -161,6 +162,9 @@ const DRAWIO_DEFINITIONS: ShapeDefinition[] = DRAWIO_SHAPES.map((entry) => ({
   label: entry.label,
   category: entry.category,
   viewBox: { width: entry.width, height: entry.height },
+  ...(entry.textX !== undefined && entry.textY !== undefined
+    ? { labelPosition: { x: entry.textX, y: entry.textY } }
+    : {}),
   render: (stroke) => (
     <>
       {entry.background && (

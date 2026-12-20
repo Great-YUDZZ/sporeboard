@@ -10,6 +10,9 @@ export interface DrawioShapeData {
   height: number;
   background: string;
   foreground: string;
+  // Posisi tengah kotak teks stencil sebagai fraksi 0..1 (bila stencil mendefinisikannya).
+  textX?: number;
+  textY?: number;
 }
 
 export const DRAWIO_SHAPES: readonly DrawioShapeData[] = [

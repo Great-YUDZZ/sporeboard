@@ -9,6 +9,7 @@ import { VotePill } from "../components/VotePill.js";
 import { buildBaseItemMap, type ItemKindDefinition, type SporeNodeData } from "../registry.js";
 import { findShapeDefinition, shapeViewBox, SHAPE_CATALOG, SHAPE_CATEGORIES } from "./shapeCatalog.js";
 import type { HandleSide } from "../yjs/doc.js";
+import { pickLabelAnchor } from "./shapeGeometry.js";
 
 function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const nodeData = data as SporeNodeData;
@@ -29,28 +30,36 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
   const shapeKind = String(itemMap.get("shapeKind") ?? "rectangle") as ShapeKind;
   const shapeDefinition = findShapeDefinition(shapeKind);
   const viewBox = shapeViewBox(shapeDefinition);
-  const labelPlacement = shapeDefinition.labelPlacement ?? "center";
   const label = String(itemMap.get("label") ?? itemMap.get("title") ?? "Bentuk");
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [anchors, setAnchors] = useState<Partial<Record<HandleSide, { x: number; y: number }>> | null>(
     null,
   );
+  const [textAnchor, setTextAnchor] = useState({ x: 50, y: 50 });
 
-  // Ukur outline asli bentuk lalu pasang 4 titik panah di titik ekstremnya
-  // (paling kiri, kanan, atas, bawah), bukan di tengah kotak bounding box.
+  // Ukur outline asli bentuk: titik panah diletakkan di titik ekstrem tiap sisi
+  // dan label diletakkan di titik yang benar-benar berada di dalam bentuk.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
     const paths = Array.from(svg.querySelectorAll("path"));
     const points: Array<{ x: number; y: number }> = [];
+    let longestPolygon: Array<{ x: number; y: number }> = [];
+    let longestLength = -1;
     for (const path of paths) {
       const length = path.getTotalLength();
       if (!Number.isFinite(length) || length <= 0) continue;
       const steps = Math.max(24, Math.min(300, Math.round(length)));
+      const polygon: Array<{ x: number; y: number }> = [];
       for (let i = 0; i <= steps; i += 1) {
         const point = path.getPointAtLength((i / steps) * length);
+        polygon.push({ x: point.x, y: point.y });
         points.push({ x: point.x, y: point.y });
+      }
+      if (length > longestLength) {
+        longestLength = length;
+        longestPolygon = polygon;
       }
     }
     if (points.length === 0) {
@@ -78,7 +87,20 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
       top: { x: toPercent(median(top.map((p) => p.x)), viewBox.width), y: toPercent(minY, viewBox.height) },
       bottom: { x: toPercent(median(bottom.map((p) => p.x)), viewBox.width), y: toPercent(maxY, viewBox.height) },
     });
-  }, [shapeKind, viewBox.width, viewBox.height]);
+
+    // Label: posisi khusus penulis stencil dipakai apa adanya, selain itu cari
+    // titik di dalam bentuk.
+    const labelAnchor = shapeDefinition.labelPosition
+      ? {
+          x: shapeDefinition.labelPosition.x * viewBox.width,
+          y: shapeDefinition.labelPosition.y * viewBox.height,
+        }
+      : pickLabelAnchor(longestPolygon, { minX, minY, maxX, maxY });
+    setTextAnchor({
+      x: toPercent(labelAnchor.x, viewBox.width),
+      y: toPercent(labelAnchor.y, viewBox.height),
+    });
+  }, [shapeKind, viewBox.width, viewBox.height, shapeDefinition]);
 
   const stroke = selected ? "var(--sb-accent-sage)" : "var(--sb-border-strong)";
 
@@ -119,15 +141,14 @@ function ShapeNodeInner({ id, data, selected }: NodeProps) {
 
       <div
         style={{
-          position: "relative",
+          position: "absolute",
+          left: `${textAnchor.x}%`,
+          top: `${textAnchor.y}%`,
+          transform: "translate(-50%, -50%)",
+          width: "72%",
           zIndex: 2,
-          width: "100%",
-          height: "100%",
           display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: labelPlacement === "bottom" ? "flex-end" : "center",
-          padding: labelPlacement === "bottom" ? "12px 16px 6px" : "16px 24px",
+          justifyContent: "center",
           pointerEvents: "none",
         }}
       >

@@ -158,6 +158,23 @@ for (const set of sets) {
     const background = backgroundMatch ? convertBlock(backgroundMatch[1]) : "";
     const foreground = foregroundMatch ? convertBlock(foregroundMatch[1]) : "";
     if (!background && !foreground) continue;
+
+    // Kotak teks stencil (bila ada) jadi acuan awal posisi label di dalam bentuk.
+    const textMatch = block.match(/<text\b([^>]*?)\/?>/);
+    let textX;
+    let textY;
+    if (textMatch) {
+      const textAttrs = parseAttributes(textMatch[1]);
+      if (textAttrs.x !== undefined && textAttrs.y !== undefined) {
+        const tx = Number(textAttrs.x) || 0;
+        const ty = Number(textAttrs.y) || 0;
+        const tw = Number(textAttrs.w) || 0;
+        const th = Number(textAttrs.h) || 0;
+        textX = Number(((tx + tw / 2) / width).toFixed(4));
+        textY = Number(((ty + th / 2) / height).toFixed(4));
+      }
+    }
+
     shapes.push({
       id: `${slugify(set.category)}/${slugify(name)}`,
       label: name,
@@ -166,6 +183,7 @@ for (const set of sets) {
       height,
       background,
       foreground,
+      ...(textX !== undefined && textY !== undefined ? { textX, textY } : {}),
     });
   }
 }
@@ -182,6 +200,9 @@ export interface DrawioShapeData {
   height: number;
   background: string;
   foreground: string;
+  // Posisi tengah kotak teks stencil sebagai fraksi 0..1 (bila stencil mendefinisikannya).
+  textX?: number;
+  textY?: number;
 }
 
 export const DRAWIO_SHAPES: readonly DrawioShapeData[] = `;
