@@ -23,7 +23,6 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Node / TS | `marked` | `^18.4.0` | MIT | Kompatibel | Parser Markdown untuk pratinjau langsung editor `.md` |
 | Node / TS | `dompurify` | `^3.5.1` | MPL-2.0 OR Apache-2.0 | Kompatibel | Sanitasi HTML hasil konversi `.docx` dan Markdown sebelum dirender |
 | Node / TS | `vitest`, `jsdom` | `^3.2.4`, `^26.1.0` | MIT | Kompatibel | Dev dependency pengujian unit frontend |
-| Node / TS | `esbuild`, `@vscode/vsce`, `@types/vscode`, `@types/node` | `^0.25.0`, `^3.3.2`, `^1.95.0`, `^22.10.0` | MIT | Kompatibel | Bundler, tipe API, dan pengemasan `.vsix` ekstensi VS Code & Antigravity IDE |
 | Go | Standard library | Go 1.23.4 | BSD-3-Clause | Kompatibel | Fondasi server HTTP, kripto, dan CLI |
 | Go | `github.com/Deln0r/ygo` | `v1.56.1` | MIT | Kompatibel | Implementasi pure-Go Yjs V1/V2, Awareness, dan WebSocket server |
 | Go | `github.com/coder/websocket` | `v1.8.15` (via `ygo`) | ISC | Kompatibel | Transport WebSocket Go |
@@ -47,5 +46,4 @@ Sporeboard dirilis dengan lisensi **GNU Affero General Public License v3.0 (AGPL
 | Tahap | Paket Target | Lisensi Diharapkan | Catatan |
 | :--- | :--- | :--- | :--- |
 | Tahap 5 (Task 09) | `github.com/modelcontextprotocol/go-sdk` (`v1.1.0`) | MIT / Apache-2.0 | SDK resmi MCP Go untuk endpoint `/mcp` |
-| Tahap 6 (Task 11) | `esbuild`, `@vscode/vsce`, `@types/vscode` | MIT | Bundling dan pengemasan `.vsix` ekstensi VS Code & Antigravity IDE |
 | Tahap 7 (Task 10) | `tauri`, `serde`, `serde_json`, `@tauri-apps/cli`, `@tauri-apps/api` | MIT / Apache-2.0 | Packaging native Desktop (Linux/Windows) dan Android |

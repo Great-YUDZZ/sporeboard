@@ -5,10 +5,9 @@ Panduan kerja untuk AI coding agent dan kontributor yang menulis kode di reposit
 ## 1. Struktur Repositori
 
 - `packages/shared/`: Konstanta terpusat (`APP_NAME`, `ROOM_TERM`, `SOURCE_REPO_URL`, `ANDROID_PACKAGE_ID`) dan kontrak tipe data bersama antara frontend dan protokol agent. Jangan menduplikasi nama aplikasi secara hardcode di file lain.
-- `packages/board/`: Komponen kanvas tunggal yang dipakai ulang di `apps/web`, `apps/desktop`, dan `apps/vscode`. Semua tipe node kanvas wajib didaftarkan lewat antarmuka `ItemKind`.
+- `packages/board/`: Komponen kanvas tunggal yang dipakai ulang di `apps/web` dan `apps/desktop`. Semua tipe node kanvas wajib didaftarkan lewat antarmuka `ItemKind`.
 - `apps/web/`: Shell aplikasi web Vite + React + TypeScript.
 - `apps/desktop/`: Wrapper Tauri 2 untuk Windows, Linux, dan Android.
-- `apps/vscode/`: Ekstensi webview untuk VS Code dan Antigravity IDE.
 - `server/`: Server Go single binary (`cmd/sporeboard/` dan `internal/`).
 - `docs/LICENSE_AUDIT.md`: Daftar audit kecocokan lisensi dependensi terhadap AGPL-3.0.
 

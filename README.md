@@ -2,7 +2,7 @@
   <img src="apps/desktop/src-tauri/icons/128x128.png" alt="Logo Sporeboard" width="96" height="96" />
   <h1>Sporeboard</h1>
   <p>
-    Whiteboard kolaboratif open source (AGPL-3.0) yang berjalan otomatis di perangkat pemilik koloni maupun server mandiri, mendukung lintas platform (Windows, Linux, Android, Web, serta ekstensi VS Code dan Antigravity IDE), dan dirancang untuk kolaborasi manusia bersama AI agent lewat protokol MCP.
+    Whiteboard kolaboratif open source (AGPL-3.0) yang berjalan otomatis di perangkat pemilik koloni maupun server mandiri, mendukung lintas platform (Windows, Linux, Android, dan Web), dan dirancang untuk kolaborasi manusia bersama AI agent lewat protokol MCP.
   </p>
 
   <p>
@@ -17,7 +17,6 @@
     <a href="https://sqlite.org"><img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite WAL" /></a>
     <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-Go_SDK-26684E?style=flat-square" alt="Model Context Protocol" /></a>
     <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri&logoColor=171715" alt="Tauri 2" /></a>
-    <a href="https://code.visualstudio.com/api/extension-guides/webview"><img src="https://img.shields.io/badge/VS_Code-Webview-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" alt="VS Code Webview" /></a>
   </p>
 </div>
 
@@ -35,7 +34,6 @@ Untuk pengguna laptop/PC biasa, cukup unduh dan pasang aplikasi desktop sesuai s
 | **Linux (Ubuntu / Debian)** | [Sporeboard_1.5.0_amd64.deb](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.5.0/Sporeboard_1.5.0_amd64.deb) | Paket `.deb` (server lokal otomatis aktif) |
 | **Linux (Portable)** | [Sporeboard_1.5.0_amd64.AppImage](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.5.0/Sporeboard_1.5.0_amd64.AppImage) | Jalankan langsung tanpa install (`chmod +x`) |
 | **Android** | [Sporeboard_1.5.0_android.apk](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.5.0/Sporeboard_1.5.0_android.apk) | Aplikasi klien Android + sinkronisasi latar belakang |
-| **VS Code & Antigravity IDE** | [sporeboard-ide-1.5.0.vsix](https://github.com/Great-YUDZZ/sporeboard/releases/download/v1.5.0/sporeboard-ide-1.5.0.vsix) | Ekstensi webview kanvas + generator config MCP |
 
 Seluruh rilis dan daftar aset juga tersedia di halaman [GitHub Releases](https://github.com/Great-YUDZZ/sporeboard/releases/tag/v1.5.0).
 
@@ -92,7 +90,7 @@ Pengguna desktop tidak perlu mengunduh berkas di bawah ini. Binary headless ini 
 
 1. Buka tab **AI Agent** di sidebar koloni (khusus Pemilik atau Admin).
 2. Buat identitas agent baru untuk mendapatkan token akses dan alamat endpoint `/mcp`.
-3. Tempel konfigurasi MCP tersebut ke klien AI pilihanmu (VS Code, Antigravity IDE, atau agen MCP lainnya). Jika memakai ekstensi **Sporeboard IDE** (`.vsix`), kamu bisa langsung menyalin konfigurasi MCP lewat perintah `Sporeboard: Copy MCP Config`.
+3. Tempel konfigurasi MCP tersebut ke klien AI pilihanmu (VS Code, Antigravity IDE, atau agen MCP lainnya).
 4. AI agent dapat membaca ringkasan papan, mengklaim tugas Kanban secara atomik (maksimal memindahkan sampai tahap Tinjau), dan meninggalkan pembaruan progres di utas agent.
 
 ### 5. Membuat Server yang Bisa Diakses Orang Lain
@@ -186,7 +184,6 @@ Setelah server aktif, buka `PUBLIC_URL` di browser, buat koloni pertama, lalu ba
 - **Klien aplikasi**:
   - `apps/web`: Aplikasi web Vite + React (Dual Mode: Quiet Stone Paper & Quiet Graphite Studio).
   - `apps/desktop`: Pembungkus Tauri 2 untuk Windows, Linux (dengan sidecar otomatis), dan Android.
-  - `apps/vscode`: Ekstensi webview untuk VS Code dan Antigravity IDE.
 - **Server tunggal (`server/`)**: Go single binary dengan SQLite (WAL mode), Web UI tertanam (`-tags embedweb`), penyimpanan file di balik interface `FileStore`, sinkronisasi realtime, hak akses koloni, dan endpoint `/mcp`.
 
 ## Struktur Direktori
@@ -225,7 +222,6 @@ sporeboard/
 │   │           ├── lib.rs                # IPC Tauri, System Tray, dan lifecycle desktop
 │   │           ├── sidecar.rs            # Manajer auto-start server Go dan pencarian port
 │   │           └── tunnel.rs             # Cloudflare Quick Tunnel (auto-unduh) dan Tailscale
-│   └── vscode/                           # Ekstensi Webview untuk VS Code dan Antigravity IDE
 ├── server/                               # Server Go Single Binary (HTTP, WebSocket, SQLite, MCP)
 │   ├── cmd/
 │   │   └── sporeboard/                   # Entrypoint server dan CLI (recover-owner, backup, restore)

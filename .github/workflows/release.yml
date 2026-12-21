@@ -54,22 +54,6 @@ jobs:
           name: server-binaries
           path: release-assets/*
 
-  build-vscode:
-    needs: verify
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: npm ci
-      - run: npm run typecheck
-      - run: cd apps/vscode && npm run package
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vscode-vsix
-          path: apps/vscode/*.vsix
-
   build-desktop:
     needs: [verify, build-server]
     strategy:
@@ -297,7 +281,7 @@ jobs:
           path: release-android/*.apk
 
   publish-release:
-    needs: [build-server, build-vscode, build-desktop, build-android]
+    needs: [build-server, build-desktop, build-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
