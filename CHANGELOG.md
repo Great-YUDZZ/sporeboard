@@ -4,6 +4,19 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.6.1] - 2026-12-21
+
+Rilis perbaikan tata letak kotak pencarian.
+
+### Perbaikan
+- Kotak pencarian dipindah dari lapisan mengambang di kanvas ke topbar, sehingga tidak lagi bertumpuk dengan pill topbar.
+- Daftar hasil pencarian muncul tepat di bawah input, dan fokus hasil tetap memusatkan kamera ke item.
+
+### Versi
+- Nomor versi diselaraskan ke `1.6.1` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.6.0] - 2026-12-21
 
 Rilis kanvas dokumentasi: kartu sketsa bebas, perpustakaan bentuk draw.io yang jauh lebih lengkap, bentuk UML/ERD tambahan, dan wiki-link antar kartu dengan garis otomatis.
