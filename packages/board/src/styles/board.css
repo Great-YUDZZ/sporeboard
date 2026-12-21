@@ -3033,3 +3033,44 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   border-color: var(--sb-accent-sage);
   color: var(--sb-accent-sage);
 }
+
+/* Kartu sketsa bebas */
+.sb-sketch-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sb-text-primary);
+}
+
+.sb-sketch-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sb-sketch-color {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--sb-border-strong);
+  cursor: pointer;
+}
+
+.sb-sketch-color.is-active {
+  box-shadow: 0 0 0 2px var(--sb-bg-surface), 0 0 0 3.5px var(--sb-accent-sage);
+}
+
+.sb-sketch-body {
+  position: relative;
+  padding: 0;
+}
+
+.sb-sketch-surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  background: var(--sb-bg-canvas);
+}

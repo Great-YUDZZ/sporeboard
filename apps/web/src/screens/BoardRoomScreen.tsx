@@ -25,6 +25,7 @@ import {
   progressItemKind,
   seedBoardTemplate,
   shapeItemKind,
+  sketchItemKind,
   SporeBoardDoc,
   SporeCanvas,
   SporeCursors,
@@ -74,6 +75,7 @@ export function buildBoardRegistry(): ItemKindRegistry {
   reg.register(fileTreeItemKind);
   reg.register(gitItemKind);
   reg.register(frameItemKind);
+  reg.register(sketchItemKind);
   return reg;
 }
 

@@ -725,7 +725,13 @@ function cloneYValue(value: unknown): unknown {
     return map;
   }
   if (Array.isArray(value)) return value.map(cloneYValue);
-  if (value && typeof value === "object") return { ...(value as Record<string, unknown>) };
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = cloneYValue(entry);
+    }
+    return out;
+  }
   return value;
 }
 

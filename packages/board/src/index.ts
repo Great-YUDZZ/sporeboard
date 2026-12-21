@@ -18,6 +18,7 @@ export * from "./items/FileTreeNode.js";
 export * from "./items/fileTreeModel.js";
 export * from "./items/GitNode.js";
 export * from "./items/FrameNode.js";
+export * from "./items/SketchNode.js";
 export * from "./components/VotePill.js";
 export * from "./media/chunkUploader.js";
 export * from "./panel/DeletedItemsPanel.js";
