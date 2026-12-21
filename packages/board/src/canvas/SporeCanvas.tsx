@@ -161,11 +161,6 @@ function SporeCanvasInner({
   const [activeEditItemId, setActiveEditItemId] = useState<string | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(false);
-  // Pencarian hanya untuk papan yang sedang terbuka.
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<Set<string>>(() => new Set());
   const [awarenessColorsById, setAwarenessColorsById] = useState<Record<string, string>>({});
   const draggingIdsRef = useRef<Set<string>>(new Set());
@@ -302,14 +297,6 @@ function SporeCanvasInner({
           target.isContentEditable ||
           Boolean(target.closest(".cm-editor")));
       if (inEditable) return;
-
-      // Ctrl+F fokus ke pencarian papan ini.
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        setSearchOpen(true);
-        return;
-      }
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -1022,34 +1009,6 @@ function SporeCanvasInner({
     setNodes((prev) => prev.map((n) => (n.selected ? { ...n, selected: false } : n)));
   }, []);
 
-  // Hasil pencarian hanya dari item di papan yang sedang dibuka.
-  const searchResults = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (query.length < 2) return [];
-    const results: Array<{ id: string; type: string; title: string; snippet: string }> = [];
-    for (const item of boardDoc.listItems()) {
-      const title = String(
-        item.title || item.rawMap.get("label") || item.rawMap.get("rootName") || "",
-      );
-      const rawText = item.rawMap.get("text");
-      const text =
-        rawText instanceof Y.Text ? rawText.toString() : typeof rawText === "string" ? rawText : "";
-      const label = String(item.rawMap.get("label") ?? "");
-      const extras = `${String(item.rawMap.get("fileName") ?? "")} ${String(item.rawMap.get("rootName") ?? "")}`;
-      const haystack = `${title}\n${label}\n${text}\n${extras}`.toLowerCase();
-      const index = haystack.indexOf(query);
-      if (index === -1) continue;
-      const start = Math.max(0, index - 20);
-      const snippet = haystack
-        .slice(start, index + query.length + 42)
-        .replace(/\s+/g, " ")
-        .trim();
-      results.push({ id: item.id, type: item.type, title: title || "(tanpa judul)", snippet });
-      if (results.length >= 8) break;
-    }
-    return results;
-  }, [searchQuery, boardDoc, revision]);
-
   const focusBoardItem = useCallback(
     (itemId: string) => {
       const node = nodes.find((n) => n.id === itemId);
@@ -1067,27 +1026,10 @@ function SporeCanvasInner({
         prev.map((n) => (n.selected === (n.id === itemId) ? n : { ...n, selected: n.id === itemId })),
       );
       setSelectedEdgeIds(new Set());
-      setSearchOpen(false);
     },
     [nodes, rf, reduceMotion],
   );
 
-  // Klik di luar kotak pencarian menutup daftar hasil.
-  useEffect(() => {
-    if (!searchOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      // `Node` di file ini adalah tipe React Flow, jadi pakai Node DOM global.
-      if (
-        searchBoxRef.current &&
-        e.target instanceof globalThis.Node &&
-        !searchBoxRef.current.contains(e.target)
-      ) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [searchOpen]);
 
   // Duplikat panah bebas: salin titik dan gayanya dengan offset kecil.
   const handleDuplicateArrowItem = useCallback(
@@ -1644,60 +1586,6 @@ function SporeCanvasInner({
         </ReactFlow>
 
         {nodes.length === 0 && emptyState}
-
-        <div className="sb-board-search" ref={searchBoxRef} role="search">
-          <span className="sb-board-search-icon" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="7" cy="7" r="4.2" />
-              <path d="M10.2 10.2L13.5 13.5" strokeLinecap="round" />
-            </svg>
-          </span>
-          <input
-            ref={searchInputRef}
-            className="sb-board-search-input"
-            type="search"
-            value={searchQuery}
-            placeholder="Cari di papan ini..."
-            aria-label="Cari item di papan ini"
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setSearchOpen(true);
-            }}
-            onFocus={() => setSearchOpen(true)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                setSearchQuery("");
-                setSearchOpen(false);
-                e.currentTarget.blur();
-              } else if (e.key === "Enter" && searchResults[0]) {
-                focusBoardItem(searchResults[0].id);
-              }
-            }}
-          />
-          {searchOpen && searchQuery.trim().length >= 2 && (
-            <div className="sb-board-search-results">
-              {searchResults.length === 0 ? (
-                <div className="sb-board-search-empty">Tidak ada yang cocok.</div>
-              ) : (
-                searchResults.map((result) => (
-                  <button
-                    key={result.id}
-                    type="button"
-                    className="sb-board-search-row"
-                    onClick={() => focusBoardItem(result.id)}
-                  >
-                    <span className="sb-board-search-type">{result.type}</span>
-                    <span className="sb-board-search-title">{result.title}</span>
-                    {result.snippet && (
-                      <span className="sb-board-search-snippet">{result.snippet}</span>
-                    )}
-                  </button>
-                ))
-              )}
-            </div>
-          )}
-        </div>
 
         {(connectMode || pendingConnection || arrowDraft) && (
           <div

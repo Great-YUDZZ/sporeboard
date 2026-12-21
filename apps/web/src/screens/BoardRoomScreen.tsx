@@ -469,6 +469,84 @@ export function BoardRoomScreen({
     [remotePeers, reduceMotion],
   );
 
+  // Pencarian item hanya untuk papan yang sedang dibuka.
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchRevision, setSearchRevision] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const bump = () => setSearchRevision((r) => r + 1);
+    boardDoc.items.observeDeep(bump);
+    return () => boardDoc.items.unobserveDeep(bump);
+  }, [boardDoc]);
+
+  // Ctrl+F fokus ke pencarian papan.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "f") return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          target.closest(".cm-editor"))
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      setSearchOpen(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Klik di luar kotak pencarian menutup daftar hasil.
+  useEffect(() => {
+    if (!searchOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        searchBoxRef.current &&
+        e.target instanceof globalThis.Node &&
+        !searchBoxRef.current.contains(e.target)
+      ) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [searchOpen]);
+
+  const searchResults = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (query.length < 2) return [];
+    const results: Array<{ id: string; type: string; title: string; snippet: string }> = [];
+    for (const item of boardDoc.listItems()) {
+      const title = String(
+        item.title || item.rawMap.get("label") || item.rawMap.get("rootName") || "",
+      );
+      const rawText = item.rawMap.get("text");
+      const text = typeof rawText === "string" ? rawText : rawText ? String(rawText) : "";
+      const label = String(item.rawMap.get("label") ?? "");
+      const extras = `${String(item.rawMap.get("fileName") ?? "")} ${String(item.rawMap.get("rootName") ?? "")}`;
+      const haystack = `${title}\n${label}\n${text}\n${extras}`.toLowerCase();
+      const index = haystack.indexOf(query);
+      if (index === -1) continue;
+      const start = Math.max(0, index - 20);
+      const snippet = haystack
+        .slice(start, index + query.length + 42)
+        .replace(/\s+/g, " ")
+        .trim();
+      results.push({ id: item.id, type: item.type, title: title || "(tanpa judul)", snippet });
+      if (results.length >= 8) break;
+    }
+    return results;
+    // searchRevision memaksa hasil segar saat isi papan berubah.
+  }, [searchQuery, boardDoc, searchRevision]);
+
   const emptyStateNode = useMemo(
     () => (
       <div className="sb-empty-overlay">
@@ -580,6 +658,64 @@ export function BoardRoomScreen({
               />
               <span className="board-status-label">{statusText[syncStatus]}</span>
             </span>
+          </div>
+
+          <div className="board-topbar-pill board-search" ref={searchBoxRef}>
+            <span className="board-search-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <circle cx="7" cy="7" r="4.2" />
+                <path d="M10.2 10.2L13.5 13.5" strokeLinecap="round" />
+              </svg>
+            </span>
+            <input
+              ref={searchInputRef}
+              className="board-search-input"
+              type="search"
+              value={searchQuery}
+              placeholder="Cari di papan ini..."
+              aria-label="Cari item di papan ini"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchOpen(true);
+              }}
+              onFocus={() => setSearchOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setSearchQuery("");
+                  setSearchOpen(false);
+                  e.currentTarget.blur();
+                } else if (e.key === "Enter" && searchResults[0]) {
+                  setFocusItemId(searchResults[0].id);
+                  setSearchOpen(false);
+                }
+              }}
+            />
+            {searchOpen && searchQuery.trim().length >= 2 && (
+              <div className="board-search-results">
+                {searchResults.length === 0 ? (
+                  <div className="board-search-empty">Tidak ada yang cocok.</div>
+                ) : (
+                  searchResults.map((result) => (
+                    <button
+                      key={result.id}
+                      type="button"
+                      className="board-search-row"
+                      onClick={() => {
+                        setFocusItemId(result.id);
+                        setSearchOpen(false);
+                      }}
+                    >
+                      <span className="board-search-type">{result.type}</span>
+                      <span className="board-search-title">{result.title}</span>
+                      {result.snippet && (
+                        <span className="board-search-snippet">{result.snippet}</span>
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
 
           <div className="board-topbar-pill board-topbar-right">
