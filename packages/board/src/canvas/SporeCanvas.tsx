@@ -60,6 +60,7 @@ import { StylePanel, type StylePanelTarget } from "./StylePanel.js";
 import { ShapeLibraryPanel } from "./ShapeLibraryPanel.js";
 import { computeAlignmentSnap, type AlignmentGuide } from "./alignment.js";
 import { reconcileNodesFromYjs } from "./nodeReconcile.js";
+import { absoluteNodePosition } from "./nodePosition.js";
 import { buildWikiGraph } from "../links/wikiLinks.js";
 
 export interface SporeCanvasProps {
@@ -112,24 +113,6 @@ const edgeTypes = {
   hypha: HyphaEdge,
   wiki: WikiEdge,
 };
-
-// Posisi absolut node, menjumlahkan posisi parent frame.
-function absolutePositionOf(
-  node: Node<SporeNodeData>,
-  byId: Map<string, Node<SporeNodeData>>,
-): { x: number; y: number } {
-  let x = node.position.x;
-  let y = node.position.y;
-  let parentId = node.parentId;
-  while (parentId) {
-    const parent = byId.get(parentId);
-    if (!parent) break;
-    x += parent.position.x;
-    y += parent.position.y;
-    parentId = parent.parentId;
-  }
-  return { x, y };
-}
 
 function SporeCanvasInner({
   boardDoc,
@@ -413,7 +396,7 @@ function SporeCanvasInner({
       selectable: false,
       focusable: false,
       deletable: false,
-      data: { label: link.label },
+      data: { label: link.label, fromId: link.fromId, toId: link.toId },
     }));
 
     return [...hyphaEdges, ...wikiEdges];
@@ -1075,17 +1058,8 @@ function SporeCanvasInner({
       const height = node.measured?.height ?? Number(node.style?.height ?? 160);
       // Child frame menyimpan posisi relatif, jadi jumlahkan posisi parent-nya.
       const byId = new Map(nodes.map((n) => [n.id, n]));
-      let absoluteX = node.position.x;
-      let absoluteY = node.position.y;
-      let parentId = node.parentId;
-      while (parentId) {
-        const parent = byId.get(parentId);
-        if (!parent) break;
-        absoluteX += parent.position.x;
-        absoluteY += parent.position.y;
-        parentId = parent.parentId;
-      }
-      rf.setCenter(absoluteX + width / 2, absoluteY + height / 2, {
+      const absolute = absoluteNodePosition(node, byId);
+      rf.setCenter(absolute.x + width / 2, absolute.y + height / 2, {
         zoom: 1,
         duration: reduceMotion ? 0 : 220,
       });
@@ -1376,7 +1350,7 @@ function SporeCanvasInner({
     }
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const rects = nodes.map((n) => {
-      const absolute = absolutePositionOf(n, byId);
+      const absolute = absoluteNodePosition(n, byId);
       return {
         x: absolute.x,
         y: absolute.y,
