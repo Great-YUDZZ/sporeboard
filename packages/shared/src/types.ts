@@ -31,7 +31,17 @@ export type BuiltinShapeKind =
   | "class"
   | "component"
   | "entity"
-  | "relationship";
+  | "relationship"
+  | "package"
+  | "uml-note"
+  | "interface"
+  | "state-initial"
+  | "state-final"
+  | "lifeline"
+  | "fork-join"
+  | "weak-entity"
+  | "multi-attribute"
+  | "identifying-relationship";
 
 export type ShapeKind = BuiltinShapeKind | `drawio:${string}`;
 

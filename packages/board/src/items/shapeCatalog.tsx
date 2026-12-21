@@ -156,6 +156,107 @@ const CORE_SHAPES: readonly ShapeDefinition[] = [
     category: "ERD",
     render: (stroke) => <ellipse cx="100" cy="60" rx="98" ry="58" fill={surface} stroke={stroke} strokeWidth="2" />,
   },
+  {
+    kind: "package",
+    label: "Paket",
+    category: "UML",
+    render: (stroke) => (
+      <>
+        <path d="M2 20 V4 H80 V20 Z" fill={surface} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+        <rect x="2" y="20" width="196" height="98" fill={surface} stroke={stroke} strokeWidth="2" />
+      </>
+    ),
+  },
+  {
+    kind: "uml-note",
+    label: "Catatan UML",
+    category: "UML",
+    render: (stroke) => (
+      <>
+        <path d="M2 2 H170 L198 30 V118 H2 Z" fill={surface} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+        <path d="M170 2 V30 H198" fill="none" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  {
+    kind: "interface",
+    label: "Interface (lollipop)",
+    category: "UML",
+    render: (stroke) => (
+      <>
+        <circle cx="150" cy="60" r="18" fill={surface} stroke={stroke} strokeWidth="2" />
+        <path d="M2 60 H132" stroke={stroke} strokeWidth="2" />
+      </>
+    ),
+  },
+  {
+    kind: "state-initial",
+    label: "State awal",
+    category: "UML",
+    render: (stroke) => <circle cx="100" cy="60" r="18" fill={stroke} stroke={stroke} strokeWidth="2" />,
+  },
+  {
+    kind: "state-final",
+    label: "State akhir",
+    category: "UML",
+    render: (stroke) => (
+      <>
+        <circle cx="100" cy="60" r="22" fill={surface} stroke={stroke} strokeWidth="2" />
+        <circle cx="100" cy="60" r="14" fill={stroke} />
+      </>
+    ),
+  },
+  {
+    kind: "lifeline",
+    label: "Lifeline",
+    category: "UML",
+    render: (stroke) => (
+      <>
+        <rect x="60" y="2" width="80" height="30" fill={surface} stroke={stroke} strokeWidth="2" />
+        <path d="M100 32 V118" stroke={stroke} strokeWidth="2" strokeDasharray="5 4" />
+      </>
+    ),
+  },
+  {
+    kind: "fork-join",
+    label: "Fork / join",
+    category: "UML",
+    render: (stroke) => <rect x="40" y="52" width="120" height="16" rx="2" fill={stroke} />,
+  },
+  {
+    kind: "weak-entity",
+    label: "Entitas lemah",
+    category: "ERD",
+    render: (stroke) => (
+      <>
+        <rect x="2" y="2" width="196" height="116" fill={surface} stroke={stroke} strokeWidth="2" />
+        <rect x="8" y="8" width="184" height="104" fill="none" stroke={stroke} strokeWidth="1.5" />
+        <path d="M2 30 H198" stroke={stroke} strokeWidth="2" />
+      </>
+    ),
+  },
+  {
+    kind: "multi-attribute",
+    label: "Atribut multinilai",
+    category: "ERD",
+    render: (stroke) => (
+      <>
+        <ellipse cx="100" cy="60" rx="98" ry="58" fill={surface} stroke={stroke} strokeWidth="2" />
+        <ellipse cx="100" cy="60" rx="90" ry="50" fill="none" stroke={stroke} strokeWidth="1.5" />
+      </>
+    ),
+  },
+  {
+    kind: "identifying-relationship",
+    label: "Relasi identifikasi",
+    category: "ERD",
+    render: (stroke) => (
+      <>
+        <polygon points="100,2 198,60 100,118 2,60" fill={surface} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+        <polygon points="100,16 182,60 100,104 18,60" fill="none" stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />
+      </>
+    ),
+  },
 ];
 
 // Bentuk hasil impor draw.io digambar pada viewBox aslinya masing-masing.
