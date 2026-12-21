@@ -35,6 +35,7 @@ Rilis besar kanvas diagram: Mode Flow dengan perpustakaan bentuk draw.io, bentuk
 - Titik sisi kartu menerima pointer di atas isi kartu dan kontrol resize.
 - Garis panah menempel ke titik bentuk setelah posisi handle berubah.
 - Drop berkas di desktop tidak lagi membuka berkas penuh layar (ditangani Tauri lalu dibaca Rust).
+- Command dialog desktop (`pick_project_folder`, `save_export_file`) dijaga `#[cfg(desktop)]` agar build Android tetap kompilasi.
 
 ### Lisensi & Versi
 - `modern-screenshot` (MIT) dan `tauri-plugin-dialog` (Apache-2.0 OR MIT) dicatat di `docs/LICENSE_AUDIT.md`, berikut atribusi stencil draw.io (Apache-2.0) dan kurva Excalidraw (MIT).

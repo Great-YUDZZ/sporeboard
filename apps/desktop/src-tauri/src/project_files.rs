@@ -415,6 +415,7 @@ mod tests {
 }
 
 // Menyimpan hasil export (mis. PNG) ke lokasi pilihan user lewat dialog simpan.
+// Dialog hanya tersedia di desktop; di mobile ekspor memakai unduhan web.
 #[tauri::command]
 pub async fn save_export_file(
     app: tauri::AppHandle,
@@ -425,18 +426,28 @@ pub async fn save_export_file(
     let bytes = STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|e| format!("Data export tidak valid: {e}"))?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let target = app
-            .dialog()
-            .file()
-            .set_file_name(&file_name)
-            .blocking_save_file();
-        let Some(path) = target.and_then(|p| p.into_path().ok()) else {
-            return Ok(None);
-        };
-        std::fs::write(&path, bytes).map_err(|e| format!("Gagal menyimpan: {e}"))?;
-        Ok(Some(path.to_string_lossy().to_string()))
-    })
-    .await
-    .map_err(|e| format!("Dialog simpan gagal: {e}"))?
+
+    #[cfg(desktop)]
+    {
+        return tauri::async_runtime::spawn_blocking(move || {
+            let target = app
+                .dialog()
+                .file()
+                .set_file_name(&file_name)
+                .blocking_save_file();
+            let Some(path) = target.and_then(|p| p.into_path().ok()) else {
+                return Ok(None);
+            };
+            std::fs::write(&path, bytes).map_err(|e| format!("Gagal menyimpan: {e}"))?;
+            Ok(Some(path.to_string_lossy().to_string()))
+        })
+        .await
+        .map_err(|e| format!("Dialog simpan gagal: {e}"))?;
+    }
+
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, file_name, bytes);
+        Err("Menyimpan berkas hanya tersedia di aplikasi desktop.".to_string())
+    }
 }
