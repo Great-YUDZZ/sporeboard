@@ -24,6 +24,8 @@ export * from "./panel/DeletedItemsPanel.js";
 export * from "./panel/DiscussionPanel.js";
 export * from "./panel/AgentChatPanel.js";
 export * from "./edges/HyphaEdge.js";
+export * from "./edges/WikiEdge.js";
+export * from "./links/wikiLinks.js";
 export * from "./canvas/BoardContext.js";
 export * from "./canvas/FloatingDock.js";
 export * from "./canvas/nodeReconcile.js";

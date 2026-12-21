@@ -3003,3 +3003,33 @@ html.sb-hw-cursor .sb-node-card:not(.is-editing):active .cm-editor * {
   padding: 0;
   justify-content: center;
 }
+
+/* Tautan wiki di panel gaya */
+.sb-link-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+
+.sb-link-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--sb-accent-sage);
+  background: var(--sb-accent-sage-soft);
+  color: var(--sb-accent-sage);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sb-link-chip.is-backlink {
+  border-color: var(--sb-border-strong);
+  background: var(--sb-bg-elevated);
+  color: var(--sb-text-secondary);
+}
+
+.sb-link-chip:hover {
+  border-color: var(--sb-accent-sage);
+  color: var(--sb-accent-sage);
+}

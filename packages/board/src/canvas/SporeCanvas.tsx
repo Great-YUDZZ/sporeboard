@@ -31,6 +31,7 @@ import type { Awareness } from "y-protocols/awareness";
 import type { ItemType, PresenceState, ShapeKind } from "@sporeboard/shared";
 import { ArrowDraftOverlay, PendingHyphaOverlay } from "../edges/HyphaConnectionLine.js";
 import { HyphaEdge } from "../edges/HyphaEdge.js";
+import { WikiEdge } from "../edges/WikiEdge.js";
 import * as Y from "yjs";
 import { domToPng } from "modern-screenshot";
 import {
@@ -59,6 +60,7 @@ import { StylePanel, type StylePanelTarget } from "./StylePanel.js";
 import { ShapeLibraryPanel } from "./ShapeLibraryPanel.js";
 import { computeAlignmentSnap, type AlignmentGuide } from "./alignment.js";
 import { reconcileNodesFromYjs } from "./nodeReconcile.js";
+import { buildWikiGraph } from "../links/wikiLinks.js";
 
 export interface SporeCanvasProps {
   boardDoc: SporeBoardDoc;
@@ -108,6 +110,7 @@ export interface SporeCanvasProps {
 
 const edgeTypes = {
   hypha: HyphaEdge,
+  wiki: WikiEdge,
 };
 
 // Posisi absolut node, menjumlahkan posisi parent frame.
@@ -365,9 +368,12 @@ function SporeCanvasInner({
   const nodeTypes = useMemo(() => registry.buildReactFlowNodeTypes(), [registry]);
   const availableTypes = useMemo(() => registry.list().map((k) => k.type), [registry]);
 
+  // Graf wiki-link diturunkan dari isi kartu, bukan disimpan terpisah.
+  const wikiGraph = useMemo(() => buildWikiGraph(boardDoc), [boardDoc, revision]);
+
   const edges: Edge[] = useMemo(() => {
     const localColor = normalizeHexColor(author.color);
-    return boardDoc.listActiveEdges().map((edge) => {
+    const hyphaEdges: Edge[] = boardDoc.listActiveEdges().map((edge) => {
       const isSelected = selectedEdgeIds.has(edge.id);
       // Warna pilihan manual menang; tanpa itu panah mengikuti warna kursor pemiliknya.
       const ownerColor =
@@ -397,7 +403,21 @@ function SporeCanvasInner({
         },
       };
     });
-  }, [boardDoc, revision, selectedEdgeIds, author.userId, author.color, awarenessColorsById, memberColorsById]);
+
+    // Garis putus-putus otomatis untuk setiap wiki-link yang valid.
+    const wikiEdges: Edge[] = wikiGraph.links.map((link) => ({
+      id: `wiki:${link.key}`,
+      source: link.fromId,
+      target: link.toId,
+      type: "wiki",
+      selectable: false,
+      focusable: false,
+      deletable: false,
+      data: { label: link.label },
+    }));
+
+    return [...hyphaEdges, ...wikiEdges];
+  }, [boardDoc, revision, selectedEdgeIds, author.userId, author.color, awarenessColorsById, memberColorsById, wikiGraph]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<Node<SporeNodeData>>[]) => {
@@ -1010,8 +1030,8 @@ function SporeCanvasInner({
     if (selectedEdgeIds.size > 0) {
       return { kind: "edges", ids: [...selectedEdgeIds] };
     }
-    const arrowNode = nodes.find((n) => n.selected && n.data.itemType === "arrow");
-    return arrowNode ? { kind: "arrow-item", id: arrowNode.id } : null;
+    const selectedNode = nodes.find((n) => n.selected);
+    return selectedNode ? { kind: "item", id: selectedNode.id } : null;
   }, [selectedEdgeIds, nodes]);
 
   const handleCloseStylePanel = useCallback(() => {
@@ -1047,7 +1067,7 @@ function SporeCanvasInner({
     return results;
   }, [searchQuery, boardDoc, revision]);
 
-  const focusSearchResult = useCallback(
+  const focusBoardItem = useCallback(
     (itemId: string) => {
       const node = nodes.find((n) => n.id === itemId);
       if (!node) return;
@@ -1677,7 +1697,7 @@ function SporeCanvasInner({
                 setSearchOpen(false);
                 e.currentTarget.blur();
               } else if (e.key === "Enter" && searchResults[0]) {
-                focusSearchResult(searchResults[0].id);
+                focusBoardItem(searchResults[0].id);
               }
             }}
           />
@@ -1691,7 +1711,7 @@ function SporeCanvasInner({
                     key={result.id}
                     type="button"
                     className="sb-board-search-row"
-                    onClick={() => focusSearchResult(result.id)}
+                    onClick={() => focusBoardItem(result.id)}
                   >
                     <span className="sb-board-search-type">{result.type}</span>
                     <span className="sb-board-search-title">{result.title}</span>
@@ -1745,6 +1765,8 @@ function SporeCanvasInner({
           onClose={handleCloseStylePanel}
           onDuplicate={handleDuplicateArrowItem}
           side={flowMode ? "right" : "left"}
+          wikiGraph={wikiGraph}
+          onFocusItem={focusBoardItem}
         />
 
         {flowMode && shapeLibraryOpen && (

@@ -1,5 +1,6 @@
 import { ArrowStyleControls } from "../edges/ArrowStyleControls.js";
 import { normalizeHexColor } from "../theme/cursorColor.js";
+import type { WikiGraph } from "../links/wikiLinks.js";
 import {
   readEdgeHeadType,
   readEdgeOpacity,
@@ -11,7 +12,7 @@ import {
 
 export type StylePanelTarget =
   | { kind: "edges"; ids: string[] }
-  | { kind: "arrow-item"; id: string };
+  | { kind: "item"; id: string };
 
 export interface StylePanelProps {
   boardDoc: SporeBoardDoc;
@@ -20,6 +21,9 @@ export interface StylePanelProps {
   onDuplicate?: (itemId: string) => void;
   // Panel gaya pindah ke kanan saat Mode Flow memakai sisi kiri untuk perpustakaan bentuk.
   side?: "left" | "right";
+  // Graf wiki-link untuk daftar tautan keluar dan backlink.
+  wikiGraph?: WikiGraph;
+  onFocusItem?: (itemId: string) => void;
 }
 
 function readColor(map: { get: (key: string) => unknown }): string | null {
@@ -131,9 +135,67 @@ function LayerAndLinkSections({ layer, link, onLayer, onLink }: SharedSectionPro
   );
 }
 
+// Daftar tautan keluar dan backlink untuk item terpilih.
+function LinkSection({
+  graph,
+  itemId,
+  onFocusItem,
+}: {
+  graph?: WikiGraph;
+  itemId: string;
+  onFocusItem?: (itemId: string) => void;
+}) {
+  if (!graph) return null;
+  const outgoing = graph.outgoingByItem.get(itemId) ?? [];
+  const backlinks = graph.backlinksByItem.get(itemId) ?? [];
+  if (outgoing.length === 0 && backlinks.length === 0) return null;
+  const titleOf = (id: string) => graph.titleById.get(id) || id;
+
+  return (
+    <div className="sb-hypha-toolbar-group" aria-label="Tautan wiki">
+      {outgoing.length > 0 && (
+        <>
+          <span className="sb-style-label">Tautan keluar</span>
+          <div className="sb-link-chips">
+            {outgoing.map((link) => (
+              <button
+                key={link.key}
+                type="button"
+                className="sb-link-chip"
+                title={`Buka ${titleOf(link.toId)}`}
+                onClick={() => onFocusItem?.(link.toId)}
+              >
+                {titleOf(link.toId)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {backlinks.length > 0 && (
+        <>
+          <span className="sb-style-label">Dirujuk oleh</span>
+          <div className="sb-link-chips">
+            {backlinks.map((link) => (
+              <button
+                key={link.key}
+                type="button"
+                className="sb-link-chip is-backlink"
+                title={`Buka ${titleOf(link.fromId)}`}
+                onClick={() => onFocusItem?.(link.fromId)}
+              >
+                {titleOf(link.fromId)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 // Panel gaya di sisi kiri kanvas, muncul saat panah hifa atau panah bebas dipilih.
 // Nilai dibaca langsung dari Y.Map sehingga selalu mengikuti perubahan terbaru.
-export function StylePanel({ boardDoc, target, onClose, onDuplicate, side = "left" }: StylePanelProps) {
+export function StylePanel({ boardDoc, target, onClose, onDuplicate, side = "left", wikiGraph, onFocusItem }: StylePanelProps) {
   if (!target) return null;
   const panelClass = side === "right" ? "sb-style-panel is-right" : "sb-style-panel";
 
@@ -194,57 +256,72 @@ export function StylePanel({ boardDoc, target, onClose, onDuplicate, side = "lef
 
   const item = boardDoc.items.get(target.id);
   if (!item) return null;
+  const itemType = String(item.get("type") ?? "note");
+  const isArrow = itemType === "arrow";
+  const outgoing = wikiGraph?.outgoingByItem.get(target.id) ?? [];
+  const backlinks = wikiGraph?.backlinksByItem.get(target.id) ?? [];
+  // Item biasa hanya menampilkan panel kalau punya tautan wiki.
+  if (!isArrow && outgoing.length === 0 && backlinks.length === 0) return null;
+
   return (
-    <aside className={panelClass} aria-label="Pengaturan gaya panah bebas">
+    <aside
+      className={panelClass}
+      aria-label={isArrow ? "Pengaturan gaya panah bebas" : "Tautan kartu"}
+    >
       <header className="sb-style-panel-head">
-        <span className="sb-style-panel-title">Panah bebas</span>
+        <span className="sb-style-panel-title">{isArrow ? "Panah bebas" : "Tautan kartu"}</span>
         <button type="button" className="sb-icon-btn" aria-label="Tutup panel gaya" onClick={onClose}>
           <CloseIcon />
         </button>
       </header>
       <div className="sb-style-panel-body">
-        <div className="sb-hypha-toolbar-group" aria-label="Label panah">
-          <span className="sb-style-label">Label</span>
-          <input
-            className="sb-style-input"
-            type="text"
-            value={String(item.get("label") ?? "")}
-            placeholder="Tulis label panah..."
-            maxLength={80}
-            aria-label="Label panah"
-            onChange={(e) => boardDoc.updateItemField(target.id, "label", e.target.value)}
-          />
-        </div>
-        <ArrowStyleControls
-          showLabels
-          value={{
-            strokeWidth: readEdgeStrokeWidth(item.get("strokeWidth")),
-            strokeStyle: readEdgeStrokeStyle(item.get("strokeStyle")),
-            headType: readEdgeHeadType(item.get("headType")),
-            pathType: readEdgePathType(item.get("pathType")),
-            opacity: readEdgeOpacity(item.get("opacity")),
-          }}
-          color={readColor(item)}
-          onColorAuto={() => boardDoc.updateItemField(target.id, "strokeColor", null)}
-          onChange={(key, value) => boardDoc.updateItemField(target.id, key, value)}
-          onDelete={() => boardDoc.softDeleteItem(target.id)}
-          deleteLabel="Hapus panah"
-        />
-        <LayerAndLinkSections
-          layer={readLayer(item)}
-          link={readLink(item)}
-          onLayer={(next) => boardDoc.updateItemField(target.id, "layer", next)}
-          onLink={(next) => boardDoc.updateItemField(target.id, "link", next)}
-        />
-        {onDuplicate && (
-          <button
-            type="button"
-            className="sb-style-action"
-            onClick={() => onDuplicate(target.id)}
-          >
-            Duplikat panah
-          </button>
+        {isArrow && (
+          <>
+            <div className="sb-hypha-toolbar-group" aria-label="Label panah">
+              <span className="sb-style-label">Label</span>
+              <input
+                className="sb-style-input"
+                type="text"
+                value={String(item.get("label") ?? "")}
+                placeholder="Tulis label panah..."
+                maxLength={80}
+                aria-label="Label panah"
+                onChange={(e) => boardDoc.updateItemField(target.id, "label", e.target.value)}
+              />
+            </div>
+            <ArrowStyleControls
+              showLabels
+              value={{
+                strokeWidth: readEdgeStrokeWidth(item.get("strokeWidth")),
+                strokeStyle: readEdgeStrokeStyle(item.get("strokeStyle")),
+                headType: readEdgeHeadType(item.get("headType")),
+                pathType: readEdgePathType(item.get("pathType")),
+                opacity: readEdgeOpacity(item.get("opacity")),
+              }}
+              color={readColor(item)}
+              onColorAuto={() => boardDoc.updateItemField(target.id, "strokeColor", null)}
+              onChange={(key, value) => boardDoc.updateItemField(target.id, key, value)}
+              onDelete={() => boardDoc.softDeleteItem(target.id)}
+              deleteLabel="Hapus panah"
+            />
+            <LayerAndLinkSections
+              layer={readLayer(item)}
+              link={readLink(item)}
+              onLayer={(next) => boardDoc.updateItemField(target.id, "layer", next)}
+              onLink={(next) => boardDoc.updateItemField(target.id, "link", next)}
+            />
+            {onDuplicate && (
+              <button
+                type="button"
+                className="sb-style-action"
+                onClick={() => onDuplicate(target.id)}
+              >
+                Duplikat panah
+              </button>
+            )}
+          </>
         )}
+        <LinkSection graph={wikiGraph} itemId={target.id} onFocusItem={onFocusItem} />
       </div>
     </aside>
   );
