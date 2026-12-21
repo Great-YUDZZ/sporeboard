@@ -4,6 +4,35 @@ Seluruh perubahan penting pada proyek **Sporeboard** dicatat pada berkas ini.
 
 ---
 
+## [v1.6.0] - 2026-12-21
+
+Rilis kanvas dokumentasi: kartu sketsa bebas, perpustakaan bentuk draw.io yang jauh lebih lengkap, bentuk UML/ERD tambahan, dan wiki-link antar kartu dengan garis otomatis.
+
+### Fitur Baru & Peningkatan
+- **Kartu sketsa bebas (`SketchNode.tsx`)**:
+  - Permukaan gambar tangan di dalam kartu, mendukung mouse dan sentuh.
+  - 4 pilihan warna, hapus goresan terakhir, bersihkan, dan hapus kartu.
+  - Goresan disimpan sebagai titik di `Y.Map`, ikut sinkron, offline, dan undo per goresan.
+- **Perpustakaan bentuk draw.io diperluas (`drawioShapes.generated.ts`)**:
+  - Dari 100 menjadi 259 bentuk, dengan kategori baru Jaringan, BPMN, Mockup UI, Ikon Teknologi, dan Cloud & Server.
+  - Id bentuk memakai prefix berkas set stencil agar unik antar set.
+- **Bentuk UML dan ERD terkurasi (`shapeCatalog.tsx`)**:
+  - Paket, Catatan UML, Interface, State awal, State akhir, Lifeline, Fork/join, Entitas lemah, Atribut multinilai, dan Relasi identifikasi.
+- **Wiki-link antar kartu (`links/wikiLinks.ts`, `WikiEdge.tsx`)**:
+  - Teks `[[Judul Kartu]]` otomatis menjadi garis putus-putus read-only di kanvas.
+  - Panel kiri menampilkan tautan keluar dan backlink yang bisa diklik untuk fokus ke kartu tujuan.
+  - Garis keluar-masuk dari sisi kartu yang menghadap lawannya (atas/bawah/kiri/kanan).
+- **Ekstensi VS Code dihapus**: workspace, skrip build, job workflow rilis, dan dokumentasinya dibersihkan.
+
+### Perbaikan
+- Garis wiki mengikuti sisi kartu yang menghadap, bukan selalu dari atas.
+- Test smart guides dibuat deterministik.
+
+### Versi
+- Nomor versi diselaraskan ke `1.6.0` di seluruh workspace npm, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, serta konstanta `APP_RELEASE_VERSION`.
+
+---
+
 ## [v1.5.0] - 2026-12-20
 
 Rilis besar kanvas diagram: Mode Flow dengan perpustakaan bentuk draw.io, bentuk sejati (hit area, titik koneksi, label di dalam outline), rotasi bentuk, kartu Git dengan riwayat, pencarian item, serta alat tata letak seperti alignment, smart guides, grouping, copy-paste, dan export PNG.
