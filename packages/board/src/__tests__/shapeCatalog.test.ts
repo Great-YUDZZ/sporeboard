@@ -27,7 +27,7 @@ describe("Katalog bentuk diagram", () => {
   });
 
   it("geometri bentuk drawio tetap di dalam viewBox-nya", () => {
-    for (const id of ["umum/banner", "umum/wave", "diagram-alir/process"]) {
+    for (const id of ["stencil-basic/banner", "stencil-basic/wave", "stencil-flowchart/process"]) {
       const shape = DRAWIO_SHAPES.find((entry) => entry.id === id);
       expect(shape).toBeTruthy();
       const numbers =

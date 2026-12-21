@@ -201,6 +201,11 @@ export const SHAPE_CATEGORIES: readonly string[] = [
   "Diagram Alir",
   "Umum",
   "Panah",
+  "Jaringan",
+  "BPMN",
+  "Mockup UI",
+  "Ikon Teknologi",
+  "Cloud & Server",
   "UML",
   "ERD",
 ];

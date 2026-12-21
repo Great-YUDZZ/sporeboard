@@ -12,7 +12,7 @@
 // packages/board/src/items/drawioShapes.generated.ts
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 const args = process.argv.slice(2);
 const sets = [];
@@ -193,8 +193,11 @@ for (const set of sets) {
       }
     }
 
+    // Prefix memakai nama berkas set agar id tetap unik walau satu kategori
+    // berisi beberapa set stencil.
+    const setKey = slugify(basename(set.file).replace(/\.xml$/, ""));
     shapes.push({
-      id: `${slugify(set.category)}/${slugify(name)}`,
+      id: `${setKey}/${slugify(name)}`,
       label: name,
       category: set.category,
       width,
